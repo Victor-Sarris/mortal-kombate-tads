@@ -1,27 +1,160 @@
-# Mortal Kode — Versão Web (HTML5, CSS3 e JavaScript Vanilla)
+# Mortal-Kombate TADS
 
-Migração fiel do protótipo **Mortal Kode** originalmente desenvolvido na
-**Godot Engine 4.7** (`project.godot`, `scenes/Main.tscn` e `src/*.gd`) para
-HTML5, CSS3, Canvas API e JavaScript puro (sem frameworks).
+![HTML5](https://img.shields.io/badge/HTML5-E34F26?style=for-the-badge&logo=html5&logoColor=white)
+![CSS3](https://img.shields.io/badge/CSS3-1572B6?style=for-the-badge&logo=css3&logoColor=white)
+![JavaScript](https://img.shields.io/badge/JavaScript-Vanilla-F7DF1E?style=for-the-badge&logo=javascript&logoColor=black)
+![Canvas API](https://img.shields.io/badge/Canvas-API-00FF88?style=for-the-badge)
+![Code License](https://img.shields.io/badge/Código-MIT-blue?style=for-the-badge)
+![Assets License](https://img.shields.io/badge/Assets-CC%20BY--NC%204.0-orange?style=for-the-badge)
 
-## Como executar
+Jogo de luta arcade 2D inspirado nos clássicos dos anos 90 com temática de **Análise e Desenvolvimento de Sistemas (TADS)** — desenvolvido em **HTML5, CSS3, Vanilla JavaScript e Canvas API**, sem frameworks externos.
 
-1. Extraia a pasta `mortal-kode-web/`.
-2. Abra o arquivo `index.html` diretamente em qualquer navegador moderno
-   (Chrome, Edge, Brave, Firefox ou Safari).
-   - Não requer servidor local, build ou instalação de dependências.
-   - Opcionalmente, pode ser servido via `python -m http.server 8000` ou Live Server.
+> _"Do código ao combate. Que comece a batalha!"_
+
+---
+
+## Funcionalidades
+
+- **Tela inicial estilo arcade** com navegação via clique, `Enter` ou `Espaço` (`welcome.js`).
+- **Seleção de personagens (P1 vs. P2)** com grade, retratos, prévia e painel de informações (`characterSelect.js`).
+- **Sistema modular de sprites** com carregamento dinâmico por ação (`characterLoader.js`, `characterRoster.js`).
+- **Combate 2D em Canvas API** com detecção de colisão, estados de lutador e interface de batalha (`combat.js`, `collision.js`, `player.js`, `renderer.js`, `ui.js`).
+- **Gerenciamento centralizado de estados e áudio** (`gameManager.js`, `game.js`, `audio.js`).
+- **Cenários personalizados** ambientados em locais do cotidiano universitário (`assets/cenarios/`).
+
+---
+
+## Personagens e Cenários
+
+### Lutadores disponíveis
+
+| Personagem  | Pasta                         | Retrato / Preview             | Animações                                                                                                                                      |
+| ----------- | ----------------------------- | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Sarris**  | `assets/personagens/sarris/`  | `portrait.png`, `preview.png` | `idle` (5), `walk` (6), `jump` (5), `crouch` (5), `block` (4), `punch` (6), `kick` (5), `special` (5), `hurt` (5), `defeat` (5), `victory` (4) |
+| **Sabrina** | `assets/personagens/sabrina/` | `portrait.png`, `preview.png` | `idle` (4), `walk` (6), `jump` (5), `crouch` (5), `block` (4), `punch` (6), `kick` (5), `special` (4), `hurt` (5), `defeat` (5), `victory` (5) |
+
+Cada lutador também mantém o arquivo `spritesheet_original.png` e um `README.txt` próprio com detalhes do conjunto de sprites.
+
+### Cenários (`assets/cenarios/`)
+
+- `biblioteca.png` — Biblioteca
+- `estacionamento.png` — Estacionamento
+- `estacionamento02.png` — Estacionamento (variação 02)
+- `igreja.png` — Igreja
+
+---
+
+## Como Executar Localmente
+
+Por utilizar carregamento dinâmico de imagens e módulos via navegador, prefira rodar o projeto com um servidor HTTP local (evita bloqueios de CORS ao carregar assets).
+
+### 1. Clone o repositório
+
+```bash
+git clone [https://github.com/Victor-Sarris/mortal-kombate-tads.git](https://github.com/Victor-Sarris/mortal-kombate-tads.git)
+cd mortal-kombate-tads
+```
+
+### 2. Suba um servidor local
+
+- **VS Code (recomendado):** abra a pasta no editor, ative a extensão **Live Server** e clique em _Go Live_ no arquivo `index.html`.
+- **Python 3:**
+  ```bash
+  python -m http.server 5500
+  ```
+  Depois acesse `http://localhost:5500` no navegador.
+- **Node.js (`npx`):**
+  ```bash
+  npx serve .
+  ```
+
+---
 
 ## Controles
 
-| Ação     | Jogador 1 | Jogador 2        |
-| -------- | --------- | ---------------- |
-| Andar    | `A` / `D` | `←` / `→`        |
-| Pular    | `W`       | `↑`              |
-| Agachar  | `S`       | `↓`              |
-| Soco     | `F`       | `Numpad 1`       |
-| Chute    | `G`       | `Numpad 2`       |
-| Defesa   | `H`       | `Numpad 3`       |
-| Especial | `S` + `F` | `↓` + `Numpad 1` |
+| Tela                      | Ação                            | Tecla / Entrada             |
+| ------------------------- | ------------------------------- | --------------------------- |
+| **Tela inicial**          | Iniciar (`PRESS START`)         | Clique, `Enter` ou `Espaço` |
+| **Seleção de personagem** | Navegar (Jogador 1 / Jogador 2) | `WASD` e `Setas`            |
+| **Seleção de personagem** | Confirmar escolha               | `Enter`                     |
+| **Seleção de personagem** | Voltar / Cancelar               | `Esc`                       |
 
-## Em consntrução.
+Para consultar ou personalizar o mapeamento completo das teclas de combate (soco, chute, defesa, pulo e especial), verifique o arquivo [`js/input.js`](js/input.js).
+
+---
+
+## Estrutura do Projeto
+
+```text
+mortal-kombate-tads/
+├── index.html                  # Estrutura principal e carregamento dos módulos
+├── license.md                  # Licenciamento duplo (MIT + CC BY-NC 4.0)
+├── README.md                   # Documentação principal
+├── css/
+│   ├── style.css               # Estilos globais
+│   ├── welcome.css             # Tela inicial arcade
+│   ├── characterSelect.css     # Tela de seleção de personagens
+│   └── game.css                # Arena, HUD e layout de combate
+├── js/
+│   ├── main.js                 # Ponto de entrada da aplicação
+│   ├── gameManager.js          # Fluxo entre telas e estados globais
+│   ├── welcome.js              # Lógica da tela inicial
+│   ├── characterSelect.js      # Lógica da seleção de lutadores
+│   ├── characterLoader.js      # Carregamento dinâmico de sprites
+│   ├── characterRoster.js      # Registro do elenco disponível
+│   ├── fighterData.js          # Metadados e atributos dos lutadores
+│   ├── roster.js               # Definições complementares de elenco
+│   ├── game.js                 # Loop principal da partida
+│   ├── player.js               # Entidade, estados e animações do lutador
+│   ├── input.js                # Leitura e mapeamento de teclado
+│   ├── combat.js               # Regras de golpe, dano e especial
+│   ├── collision.js            # Hitboxes e colisões
+│   ├── renderer.js             # Renderização no Canvas API
+│   ├── ui.js                   # HUD, barras de vida e cronômetro
+│   └── audio.js                # Controle de trilha e efeitos sonoros
+└── assets/
+    ├── favicon.ico
+    ├── README.md
+    ├── cenarios/
+    │   ├── biblioteca.png
+    │   ├── estacionamento.png
+    │   ├── estacionamento02.png
+    │   └── igreja.png
+    └── personagens/
+        ├── README.md
+        ├── sarris/
+        └── sabrina/
+```
+
+---
+
+## Como Adicionar um Novo Personagem
+
+1. Siga o guia em [`assets/personagens/README.md`](assets/personagens/README.md) para padronizar pastas e frames numerados (`01.png`, `02.png`, ...).
+2. Adicione `portrait.png` e `preview.png` dentro da nova pasta em `assets/personagens/<nome>/`.
+3. Cadastre o personagem nos arquivos de elenco e dados (`js/characterRoster.js`, `js/fighterData.js` e `js/roster.js`).
+4. Teste todas as animações e colisões diretamente no navegador.
+
+---
+
+## Como Contribuir
+
+1. Faça um **fork** do repositório.
+2. Crie uma branch para sua melhoria ou correção:
+   ```bash
+   git checkout -b feat/meu-novo-lutador
+   ```
+3. Faça o commit das alterações seguindo o padrão do projeto:
+   ```bash
+   git commit -m "feat: adiciona novo personagem ao elenco"
+   ```
+4. Envie para o seu fork (`git push origin feat/meu-novo-lutador`) e abra um **Pull Request**.
+
+---
+
+## Licença
+
+Este projeto utiliza **licenciamento duplo**, conforme detalhado em [`license.md`](license.md):
+
+- **Código-fonte (`index.html`, `js/`, `css/`):** licenciado sob a **Licença MIT**.
+- **Assets visuais e sonoros (`assets/`):** licenciados sob a **Creative Commons Atribuição-NãoComercial 4.0 Internacional ([CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/deed.pt-br))** — o uso comercial é proibido, exige-se atribuição aos autores e devem ser respeitados os direitos de imagem das pessoas retratadas nos personagens.
