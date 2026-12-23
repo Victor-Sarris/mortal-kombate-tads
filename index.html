@@ -3,12 +3,13 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Mortal Kode - TADS IFPI</title>
+    <title>Mortal-Kode - TADS EDITION | IFPI</title>
     <link rel="stylesheet" href="css/style.css" />
     <link rel="stylesheet" href="css/game.css" />
+    <link rel="stylesheet" href="css/welcome.css" />
   </head>
   <body>
-    <main id="viewport" aria-label="Mortal Kode">
+    <main id="viewport" aria-label="Mortal-Kode - TADS Edition">
       <div id="stage">
         <canvas id="game-canvas" width="640" height="360"></canvas>
         <div id="hud">
@@ -23,6 +24,345 @@
           <div id="center-label" class="hud-label"></div>
           <div id="subtitle-label" class="hud-label"></div>
         </div>
+
+        <section
+          id="welcome-screen"
+          aria-label="Tela inicial de Mortal-Kode: TADS Edition"
+        >
+          <canvas id="welcome-canvas" width="640" height="360"></canvas>
+          <div class="welcome-scanlines" aria-hidden="true"></div>
+          <div class="welcome-vignette" aria-hidden="true"></div>
+
+          <svg
+            class="arcade-frame"
+            viewBox="0 0 640 360"
+            width="640"
+            height="360"
+            aria-hidden="true"
+          >
+            <defs>
+              <linearGradient
+                id="mk-chrome-h"
+                x1="0%"
+                y1="0%"
+                x2="0%"
+                y2="100%"
+              >
+                <stop offset="0%" stop-color="#ffffff" />
+                <stop offset="35%" stop-color="#cfd5dc" />
+                <stop offset="55%" stop-color="#5d636b" />
+                <stop offset="100%" stop-color="#d8dde3" />
+              </linearGradient>
+              <linearGradient
+                id="mk-chrome-v"
+                x1="0%"
+                y1="0%"
+                x2="100%"
+                y2="0%"
+              >
+                <stop offset="0%" stop-color="#f7f9fc" />
+                <stop offset="45%" stop-color="#8b929b" />
+                <stop offset="70%" stop-color="#454a50" />
+                <stop offset="100%" stop-color="#e5e9ee" />
+              </linearGradient>
+            </defs>
+
+            <g fill="none" stroke-linecap="square">
+              <path
+                d="M254 18 H18 V342 H102 M538 342 H622 V18 H386"
+                stroke="#000000"
+                stroke-width="6"
+              />
+              <path
+                d="M254 18 H18 V342 H102 M538 342 H622 V18 H386"
+                stroke="url(#mk-chrome-h)"
+                stroke-width="2.5"
+              />
+              <path
+                d="M18 18 V342 M622 18 V342"
+                stroke="url(#mk-chrome-v)"
+                stroke-width="2.5"
+              />
+
+              <path
+                d="M262 30 H30 V326 H158 M482 326 H610 V30 H378"
+                stroke="#000000"
+                stroke-width="3.5"
+              />
+              <path
+                d="M262 30 H30 V326 H158 M482 326 H610 V30 H378"
+                stroke="url(#mk-chrome-h)"
+                stroke-width="1.2"
+              />
+            </g>
+
+            <g fill="#f0a83a" stroke="#180404" stroke-width="1">
+              <rect x="14" y="14" width="6" height="6" />
+              <rect x="620" y="14" width="6" height="6" />
+              <rect x="14" y="340" width="6" height="6" />
+              <rect x="620" y="340" width="6" height="6" />
+            </g>
+            <g stroke="#d97b24" stroke-width="1" opacity="0.65">
+              <path d="M24 38 H44 L50 44" fill="none" />
+              <path d="M616 38 H596 L590 44" fill="none" />
+              <path d="M24 318 H44 L50 312" fill="none" />
+              <path d="M616 318 H596 L590 312" fill="none" />
+            </g>
+          </svg>
+
+          <div class="welcome-topbar">
+            <span class="arcade-credits">CREDITS 02</span>
+            <button
+              id="btn-sfx"
+              class="arcade-sfx-btn"
+              type="button"
+              aria-pressed="true"
+              aria-label="Alternar efeitos sonoros"
+            >
+              SFX: ON
+            </button>
+          </div>
+
+          <div class="welcome-emblem-tads" title="TADS">
+            <svg
+              viewBox="0 0 400 120"
+              width="108"
+              height="32"
+              role="img"
+              aria-label="Logo TADS"
+            >
+              <defs>
+                <linearGradient
+                  id="tads-chrome"
+                  x1="0%"
+                  y1="0%"
+                  x2="0%"
+                  y2="100%"
+                >
+                  <stop offset="0%" stop-color="#ffffff" />
+                  <stop offset="28%" stop-color="#d8dde4" />
+                  <stop offset="48%" stop-color="#525760" />
+                  <stop offset="64%" stop-color="#eef2f6" />
+                  <stop offset="100%" stop-color="#7c828c" />
+                </linearGradient>
+                <filter
+                  id="tads-shadow"
+                  x="-10%"
+                  y="-10%"
+                  width="130%"
+                  height="140%"
+                >
+                  <feDropShadow
+                    dx="4"
+                    dy="4"
+                    stdDeviation="0"
+                    flood-color="#000000"
+                    flood-opacity="0.95"
+                  />
+                </filter>
+              </defs>
+              <g
+                fill="url(#tads-chrome)"
+                stroke="#000000"
+                stroke-width="6"
+                paint-order="stroke fill"
+                filter="url(#tads-shadow)"
+              >
+                <path d="M10 10 H94 V38 H66 V108 H38 V38 H10 Z" />
+                <path
+                  d="M106 10 H144 Q188 10 188 54 V108 H160 V76 H128 V108 H100 V40 H126 Z M128 38 V56 H160 V48 Q160 36 144 36 Z"
+                  fill-rule="evenodd"
+                />
+                <path
+                  d="M202 10 H248 Q292 10 292 58 Q292 108 248 108 H196 V38 H224 V80 H246 Q264 80 264 58 Q264 38 244 38 H222 Z"
+                />
+                <path
+                  d="M304 38 Q304 10 342 10 H390 V38 H344 Q332 38 332 45 Q332 52 344 52 H360 Q392 52 392 80 Q392 108 354 108 H302 V80 H352 Q364 80 364 73 Q364 66 352 66 H336 Q304 66 304 38 Z"
+                />
+              </g>
+            </svg>
+          </div>
+
+          <div class="welcome-content">
+            <h1 class="welcome-logo-wrap">
+              <span class="sr-only">MORTAL-KODE</span>
+              <svg
+                class="welcome-logo-svg"
+                viewBox="0 0 460 162"
+                aria-hidden="true"
+                overflow="visible"
+              >
+                <defs>
+                  <linearGradient
+                    id="mk-fire-fill"
+                    x1="0%"
+                    y1="0%"
+                    x2="0%"
+                    y2="100%"
+                  >
+                    <stop offset="0%" stop-color="#ffe259" />
+                    <stop offset="28%" stop-color="#ffaa1d" />
+                    <stop offset="62%" stop-color="#ff5e08" />
+                    <stop offset="100%" stop-color="#c41e00" />
+                  </linearGradient>
+                  <linearGradient
+                    id="mk-rim"
+                    x1="0%"
+                    y1="0%"
+                    x2="100%"
+                    y2="100%"
+                  >
+                    <stop offset="0%" stop-color="#ffffff" />
+                    <stop offset="35%" stop-color="#bfc6cf" />
+                    <stop offset="58%" stop-color="#4e535a" />
+                    <stop offset="100%" stop-color="#eceff2" />
+                  </linearGradient>
+                  <filter
+                    id="mk-logo-fx"
+                    x="-12%"
+                    y="-12%"
+                    width="130%"
+                    height="140%"
+                  >
+                    <feDropShadow
+                      dx="4"
+                      dy="5"
+                      stdDeviation="0"
+                      flood-color="#000000"
+                      flood-opacity="0.96"
+                    />
+                    <feDropShadow
+                      dx="0"
+                      dy="0"
+                      stdDeviation="4"
+                      flood-color="#ff4800"
+                      flood-opacity="0.45"
+                    />
+                  </filter>
+                </defs>
+
+                <g filter="url(#mk-logo-fx)">
+                  <g transform="translate(232 69) scale(1.06 1.24)">
+                    <text
+                      x="0"
+                      y="0"
+                      text-anchor="middle"
+                      font-family="Impact, 'Arial Narrow', 'Liberation Sans Narrow', 'DejaVu Sans Condensed', sans-serif"
+                      font-weight="900"
+                      font-size="60"
+                      letter-spacing="-1"
+                      fill="url(#mk-fire-fill)"
+                      stroke="#000000"
+                      stroke-width="7.5"
+                      paint-order="stroke fill"
+                      stroke-linejoin="round"
+                    >
+                      MORTAL-
+                    </text>
+                    <text
+                      x="0"
+                      y="0"
+                      text-anchor="middle"
+                      font-family="Impact, 'Arial Narrow', 'Liberation Sans Narrow', 'DejaVu Sans Condensed', sans-serif"
+                      font-weight="900"
+                      font-size="60"
+                      letter-spacing="-1"
+                      fill="url(#mk-fire-fill)"
+                      stroke="url(#mk-rim)"
+                      stroke-width="2.4"
+                      paint-order="stroke fill"
+                      stroke-linejoin="round"
+                    >
+                      MORTAL-
+                    </text>
+                  </g>
+
+                  <g transform="translate(226 146) scale(1.22 1.22)">
+                    <text
+                      x="0"
+                      y="0"
+                      text-anchor="middle"
+                      font-family="Impact, 'Arial Narrow', 'Liberation Sans Narrow', 'DejaVu Sans Condensed', sans-serif"
+                      font-weight="900"
+                      font-size="62"
+                      letter-spacing="2"
+                      fill="url(#mk-fire-fill)"
+                      stroke="#000000"
+                      stroke-width="7.5"
+                      paint-order="stroke fill"
+                      stroke-linejoin="round"
+                    >
+                      KODE
+                    </text>
+                    <text
+                      x="0"
+                      y="0"
+                      text-anchor="middle"
+                      font-family="Impact, 'Arial Narrow', 'Liberation Sans Narrow', 'DejaVu Sans Condensed', sans-serif"
+                      font-weight="900"
+                      font-size="62"
+                      letter-spacing="2"
+                      fill="url(#mk-fire-fill)"
+                      stroke="url(#mk-rim)"
+                      stroke-width="2.4"
+                      paint-order="stroke fill"
+                      stroke-linejoin="round"
+                    >
+                      KODE
+                    </text>
+                  </g>
+
+                  <text
+                    x="398"
+                    y="108"
+                    font-family="'Courier New', 'DejaVu Sans Mono', monospace"
+                    font-weight="700"
+                    font-size="17"
+                    fill="url(#mk-rim)"
+                    stroke="#000000"
+                    stroke-width="3.5"
+                    paint-order="stroke fill"
+                  >
+                    &lt;/&gt;
+                  </text>
+                </g>
+              </svg>
+            </h1>
+
+            <div class="welcome-subtitle">
+              <span class="sub-ornament" aria-hidden="true"></span>
+              <span>TADS EDITION</span>
+              <span class="sub-ornament" aria-hidden="true"></span>
+            </div>
+
+            <p class="welcome-tagline">
+              “DO CÓDIGO AO COMBATE. QUE COMECE A BATALHA!”
+            </p>
+
+            <div class="welcome-cta-wrap">
+              <button id="btn-press-start" type="button">
+                <span class="cta-cursor" aria-hidden="true">&#9656;</span>
+                <span class="cta-text">PRESS START</span>
+                <span class="cta-cursor" aria-hidden="true">&#9666;</span>
+              </button>
+              <span class="welcome-controls-hint">
+                [ ENTER / ESPAÇO ] &nbsp;·&nbsp; 2P LOCAL
+              </span>
+            </div>
+          </div>
+
+          <footer class="welcome-footer">
+            <p class="footer-primary">
+              © 2026 TADS ARCADE · UMA EDIÇÃO ESPECIAL DESENVOLVIDA PELA TURMA
+              DE TADS
+            </p>
+            <p class="footer-secondary">
+              TECNOLOGIA EM ANÁLISE E DESENVOLVIMENTO DE SISTEMAS · IFPI
+            </p>
+          </footer>
+
+          <div class="welcome-flash" aria-hidden="true"></div>
+        </section>
       </div>
     </main>
 
@@ -36,6 +376,8 @@
     <script src="js/renderer.js"></script>
     <script src="js/ui.js"></script>
     <script src="js/game.js"></script>
+    <script src="js/audio.js"></script>
+    <script src="js/welcome.js"></script>
     <script src="js/main.js"></script>
   </body>
 </html>
