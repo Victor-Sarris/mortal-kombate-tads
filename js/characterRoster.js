@@ -1,78 +1,263 @@
-const ADDITIONAL_CHARACTERS = [
-  {
-    id: "sarris",
-    code: "01",
-    name: "Sarrís",
-    portrait: "assets/personagens/sarris/portrain.png",
-    preview: "assets/personagens/sarris/preview.png",
-    description: "Breve descrição do estilo ou características do lutador.",
-    color: "#9b59b6",
-    accentColor: "#d291ff",
-    specialName: "Nome do Especial",
-    stats: {
-      maxHealth: 100,
-      walkSpeed: 230.0,
-      jumpForce: 520.0,
-      punchDamage: 8,
-      kickDamage: 12,
-      specialDamage: 20,
+(function (MK) {
+  "use strict";
+
+  const LAYOUT_CONFIG = Object.freeze({
+    columns: 4,
+    minSlots: 12,
+    zoneLabel: "SELEÇÃO DE LUTADORES · TADS ARENA"
+  });
+
+  /**
+   * Gera a lista de caminhos de frames numerados (01.png, 02.png, ...).
+   * @param {string} characterId Pasta do personagem em assets/personagens/
+   * @param {string} animName Nome da subpasta da animação
+   * @param {number} count Quantidade de frames
+   * @returns {string[]}
+   */
+  function buildFrames(characterId, animName, count) {
+    const frames = [];
+    for (let i = 1; i <= count; i++) {
+      const num = String(i).padStart(2, "0");
+      frames.push("assets/personagens/" + characterId + "/" + animName + "/" + num + ".png");
+    }
+    return frames;
+  }
+
+  /**
+   * Personagens principais já com sprites reais em assets/personagens/.
+   */
+  const BASE_CHARACTERS = [
+    {
+      id: "sarris",
+      code: "01",
+      name: "Sarrís",
+      portrait: "assets/personagens/sarris/portrait.png",
+      preview: "assets/personagens/sarris/preview.png",
+      description: "Lutador equilibrado com golpes rápidos e forte pressão de curta distância.",
+      color: "#e74c3c",
+      accentColor: "#ff7675",
+      specialName: "Golpe Sarrís",
+      stats: {
+        maxHealth: 100,
+        walkSpeed: 230.0,
+        jumpForce: 520.0,
+        punchDamage: 8,
+        kickDamage: 12,
+        specialDamage: 20
+      },
+      animations: {
+        idle: buildFrames("sarris", "idle", 5),
+        walk: buildFrames("sarris", "walk", 6),
+        jump: buildFrames("sarris", "jump", 5),
+        crouch: buildFrames("sarris", "crouch", 5),
+        punch: buildFrames("sarris", "punch", 6),
+        kick: buildFrames("sarris", "kick", 5),
+        special: buildFrames("sarris", "special", 5),
+        block: buildFrames("sarris", "block", 4),
+        hurt: buildFrames("sarris", "hurt", 5),
+        victory: buildFrames("sarris", "victory", 4),
+        defeat: buildFrames("sarris", "defeat", 5)
+      },
+      playable: true
     },
-    animations: {
-      idle: [
-        "assets/personagens/personagem_05/idle/01.png",
-        "assets/personagens/personagem_05/idle/02.png",
-      ],
-      walk: [
-        "assets/personagens/personagem_05/walk/01.png",
-        "assets/personagens/personagem_05/walk/02.png",
-        "assets/personagens/personagem_05/walk/03.png",
-      ],
-      punch: [],
-      kick: [],
-      special: [],
-      block: [],
-      hurt: [],
-      victory: [],
-      defeat: [],
-    },
-    playable: true,
-  },
-  {
-    id: "sabrina",
-    code: "02",
-    name: "Sabrina",
-    portrait: "assets/personagens/sabrina/portrait.png",
-    preview: "assets/personagens/sabrina/preview.png",
-    description: "Breve descrição do estilo ou características do lutador.",
-    color: "#9b59b6",
-    accentColor: "#d291ff",
-    specialName: "Nome do Especial",
-    stats: {
-      maxHealth: 100,
-      walkSpeed: 230.0,
-      jumpForce: 520.0,
-      punchDamage: 8,
-      kickDamage: 12,
-      specialDamage: 20,
-    },
-    animations: {
-      idle: [
-        "assets/personagens/personagem_05/idle/01.png",
-        "assets/personagens/personagem_05/idle/02.png",
-      ],
-      walk: [
-        "assets/personagens/personagem_05/walk/01.png",
-        "assets/personagens/personagem_05/walk/02.png",
-        "assets/personagens/personagem_05/walk/03.png",
-      ],
-      punch: [],
-      kick: [],
-      special: [],
-      block: [],
-      hurt: [],
-      victory: [],
-      defeat: [],
-    },
-    playable: true,
-  },
-];
+    {
+      id: "sabrina",
+      code: "02",
+      name: "Sabrina",
+      portrait: "assets/personagens/sabrina/portrait.png",
+      preview: "assets/personagens/sabrina/preview.png",
+      description: "Ágil e precisa, combina mobilidade aérea com ataques sombrios velozes.",
+      color: "#9b59b6",
+      accentColor: "#d291ff",
+      specialName: "Golpe Sombrio",
+      stats: {
+        maxHealth: 100,
+        walkSpeed: 240.0,
+        jumpForce: 530.0,
+        punchDamage: 8,
+        kickDamage: 12,
+        specialDamage: 20
+      },
+      animations: {
+        idle: buildFrames("sabrina", "idle", 4),
+        walk: buildFrames("sabrina", "walk", 6),
+        jump: buildFrames("sabrina", "jump", 5),
+        crouch: buildFrames("sabrina", "crouch", 5),
+        punch: buildFrames("sabrina", "punch", 6),
+        kick: buildFrames("sabrina", "kick", 5),
+        special: buildFrames("sabrina", "special", 4),
+        block: buildFrames("sabrina", "block", 4),
+        hurt: buildFrames("sabrina", "hurt", 5),
+        victory: buildFrames("sabrina", "victory", 5),
+        defeat: buildFrames("sabrina", "defeat", 5)
+      },
+      playable: true
+    }
+  ];
+
+  /**
+   * Adicione novos personagens aqui seguindo o guia em assets/personagens/README.md.
+   * Eles preencherão automaticamente os próximos slots reservados na grade.
+   */
+  const ADDITIONAL_CHARACTERS = [
+    // Exemplo:
+    // {
+    //   id: "personagem_03",
+    //   code: "03",
+    //   name: "NOME DO PERSONAGEM",
+    //   portrait: "assets/personagens/personagem_03/portrait.png",
+    //   preview: "assets/personagens/personagem_03/preview.png",
+    //   description: "Breve descrição do estilo ou características do lutador.",
+    //   color: "#3498db",
+    //   accentColor: "#74b9ff",
+    //   specialName: "Nome do Especial",
+    //   stats: {
+    //     maxHealth: 100,
+    //     walkSpeed: 225.0,
+    //     jumpForce: 520.0,
+    //     punchDamage: 8,
+    //     kickDamage: 12,
+    //     specialDamage: 20
+    //   },
+    //   animations: {
+    //     idle: buildFrames("personagem_03", "idle", 4),
+    //     walk: buildFrames("personagem_03", "walk", 6),
+    //     jump: [],
+    //     crouch: [],
+    //     punch: [],
+    //     kick: [],
+    //     special: [],
+    //     block: [],
+    //     hurt: [],
+    //     victory: [],
+    //     defeat: []
+    //   },
+    //   playable: true
+    // }
+  ];
+
+  function normalizeEntry(raw, index) {
+    const code = raw.code ? String(raw.code) : String(index + 1).padStart(2, "0");
+    const stats = raw.stats || {};
+    const anims = raw.animations || {};
+
+    return Object.freeze({
+      rosterIndex: index,
+      id: raw.id || "personagem_" + code,
+      code: code,
+      name: raw.name || "Lutador " + code,
+      portrait: raw.portrait || "",
+      preview: raw.preview || "",
+      description: raw.description || "",
+      color: raw.color || "#9b59b6",
+      accentColor: raw.accentColor || raw.color || "#d291ff",
+      specialName: raw.specialName || "Especial",
+      stats: Object.freeze({
+        maxHealth: stats.maxHealth !== undefined ? stats.maxHealth : 100,
+        walkSpeed: stats.walkSpeed !== undefined ? stats.walkSpeed : 220.0,
+        jumpForce: stats.jumpForce !== undefined ? stats.jumpForce : 520.0,
+        punchDamage: stats.punchDamage !== undefined ? stats.punchDamage : 8,
+        kickDamage: stats.kickDamage !== undefined ? stats.kickDamage : 12,
+        specialDamage: stats.specialDamage !== undefined ? stats.specialDamage : 20
+      }),
+      animations: Object.freeze({
+        idle: Array.isArray(anims.idle) ? anims.idle.slice() : [],
+        walk: Array.isArray(anims.walk) ? anims.walk.slice() : [],
+        jump: Array.isArray(anims.jump) ? anims.jump.slice() : [],
+        crouch: Array.isArray(anims.crouch) ? anims.crouch.slice() : [],
+        punch: Array.isArray(anims.punch) ? anims.punch.slice() : [],
+        kick: Array.isArray(anims.kick) ? anims.kick.slice() : [],
+        special: Array.isArray(anims.special) ? anims.special.slice() : [],
+        block: Array.isArray(anims.block) ? anims.block.slice() : [],
+        hurt: Array.isArray(anims.hurt) ? anims.hurt.slice() : [],
+        victory: Array.isArray(anims.victory) ? anims.victory.slice() : [],
+        defeat: Array.isArray(anims.defeat) ? anims.defeat.slice() : []
+      }),
+      playable: raw.playable !== false
+    });
+  }
+
+  function buildCatalog() {
+    const merged = BASE_CHARACTERS.concat(ADDITIONAL_CHARACTERS);
+    return merged.map(normalizeEntry);
+  }
+
+  const CATALOG = Object.freeze(buildCatalog());
+
+  function all() {
+    return CATALOG.slice();
+  }
+
+  function getById(id) {
+    for (let i = 0; i < CATALOG.length; i++) {
+      if (CATALOG[i].id === id) {
+        return CATALOG[i];
+      }
+    }
+    return null;
+  }
+
+  function toFighterDataList() {
+    return CATALOG.map(function (entry) {
+      const data = new MK.FighterData({
+        displayName: entry.name,
+        color: entry.color,
+        maxHealth: entry.stats.maxHealth,
+        walkSpeed: entry.stats.walkSpeed,
+        jumpForce: entry.stats.jumpForce,
+        punchDamage: entry.stats.punchDamage,
+        kickDamage: entry.stats.kickDamage,
+        specialName: entry.specialName,
+        specialDamage: entry.stats.specialDamage
+      });
+      data.id = entry.id;
+      return data;
+    });
+  }
+
+  function getGridSlots() {
+    const columns = LAYOUT_CONFIG.columns;
+    const totalSlots = Math.max(
+      LAYOUT_CONFIG.minSlots,
+      Math.ceil(CATALOG.length / columns) * columns
+    );
+    const rows = Math.ceil(totalSlots / columns);
+    const slots = [];
+
+    for (let i = 0; i < totalSlots; i++) {
+      if (i < CATALOG.length) {
+        slots.push({
+          slotIndex: i,
+          code: CATALOG[i].code,
+          isReserved: false,
+          placeholderId: null,
+          character: CATALOG[i]
+        });
+      } else {
+        const code = String(i + 1).padStart(2, "0");
+        slots.push({
+          slotIndex: i,
+          code: code,
+          isReserved: true,
+          placeholderId: "personagem_" + code,
+          character: null
+        });
+      }
+    }
+
+    return {
+      columns: columns,
+      rows: rows,
+      slots: slots
+    };
+  }
+
+  MK.CharacterRoster = Object.freeze({
+    LAYOUT_CONFIG: LAYOUT_CONFIG,
+    buildFrames: buildFrames,
+    all: all,
+    getById: getById,
+    toFighterDataList: toFighterDataList,
+    getGridSlots: getGridSlots
+  });
+})((window.MortalKode = window.MortalKode || {}));

@@ -27,6 +27,7 @@
       this.input = inputManager;
       this.renderer = renderer;
       this.hud = hud;
+      this.audio = cfg.audio || null;
       this.onBackToSelect =
         typeof cfg.onBackToSelect === "function" ? cfg.onBackToSelect : null;
 
@@ -43,6 +44,7 @@
       this.roundNum = 0;
       this.phase = Phase.INTRO;
       this.phaseTime = 0.0;
+      this._fightCuePlayed = false;
 
       this._running = false;
       this._rafId = null;
@@ -74,8 +76,17 @@
       this.p2.opponent = this.p1;
 
       const onKO = this._onKnockedOut.bind(this);
-      this.p1.on("knocked_out", onKO);
-      this.p2.on("knocked_out", onKO);
+      const onAttack = this._onAttackStarted.bind(this);
+      const onHit = this._onHitLanded.bind(this);
+      const onBlock = this._onBlocked.bind(this);
+
+      const fighters = [this.p1, this.p2];
+      for (let i = 0; i < fighters.length; i++) {
+        fighters[i].on("knocked_out", onKO);
+        fighters[i].on("attack_started", onAttack);
+        fighters[i].on("hit_landed", onHit);
+        fighters[i].on("blocked", onBlock);
+      }
     }
 
     _spawn(data, prefix, facing, x, meta, assets) {
@@ -157,6 +168,12 @@
             this.hud.setSubtitle("");
           } else if (this.phaseTime < 1.7) {
             this.hud.setCenter("FIGHT!");
+            if (!this._fightCuePlayed) {
+              this._fightCuePlayed = true;
+              if (this.audio && typeof this.audio.playFight === "function") {
+                this.audio.playFight();
+              }
+            }
           } else {
             this.hud.setCenter("");
             this._setControl(true);
@@ -206,6 +223,7 @@
 
     _startRound() {
       this.roundNum += 1;
+      this._fightCuePlayed = false;
       this._resetFighter(this.p1, WORLD.P1_X);
       this._resetFighter(this.p2, WORLD.P2_X);
       this._setControl(false);
@@ -213,6 +231,9 @@
       this.hud.setSubtitle("");
       this.phase = Phase.INTRO;
       this.phaseTime = 0.0;
+      if (this.audio && typeof this.audio.playRoundStart === "function") {
+        this.audio.playRoundStart();
+      }
     }
 
     _resetFighter(f, x) {
@@ -231,6 +252,24 @@
       this.p2.canControl = enabled;
     }
 
+    _onAttackStarted(_fighter, kind) {
+      if (this.audio && typeof this.audio.playSwing === "function") {
+        this.audio.playSwing(kind);
+      }
+    }
+
+    _onHitLanded(_fighter, kind) {
+      if (this.audio && typeof this.audio.playHit === "function") {
+        this.audio.playHit(kind);
+      }
+    }
+
+    _onBlocked() {
+      if (this.audio && typeof this.audio.playBlock === "function") {
+        this.audio.playBlock();
+      }
+    }
+
     _onKnockedOut(fighter) {
       if (this.phase !== Phase.FIGHT) {
         return;
@@ -242,6 +281,9 @@
       } else {
         this.p1Wins += 1;
         winner = this.p1;
+      }
+      if (this.audio && typeof this.audio.playKO === "function") {
+        this.audio.playKO();
       }
       this.hud.setCenter("K.O.");
       this.hud.setSubtitle(winner.data.displayName + " vence o round");

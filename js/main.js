@@ -39,6 +39,7 @@
     let characterSelect = null;
 
     const game = new MK.Game(input, renderer, hud, {
+      audio: audio,
       onBackToSelect: function () {
         input.clearAll();
         if (characterSelect) {

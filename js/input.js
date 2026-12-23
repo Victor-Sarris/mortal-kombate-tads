@@ -2,13 +2,13 @@
   "use strict";
 
   /**
-   * Emula o InputMap da Godot com códigos físicos (KeyboardEvent.code) e
-   * filas independentes de borda de subida para physics (_physics_process)
-   * e renderização (_process).
+   * Emula o InputMap da Godot com códigos físicos (KeyboardEvent.code),
+   * suporte a múltiplas teclas por ação e filas independentes de borda de
+   * subida para physics (_physics_process) e renderização (_process).
    */
   class InputManager {
     constructor() {
-      this._actionToCode = new Map();
+      this._actionToCodes = new Map();
       this._codeToActions = new Map();
       this._pressedCodes = new Set();
       this._physicsJustPressed = new Set();
@@ -21,14 +21,28 @@
       this._onVisibilityChange = this._handleVisibilityChange.bind(this);
     }
 
-    registerAction(action, physicalCode) {
-      this._actionToCode.set(action, physicalCode);
-      if (!this._codeToActions.has(physicalCode)) {
-        this._codeToActions.set(physicalCode, []);
+    registerAction(action, physicalCodes) {
+      const codes = Array.isArray(physicalCodes) ? physicalCodes : [physicalCodes];
+      if (!this._actionToCodes.has(action)) {
+        this._actionToCodes.set(action, []);
       }
-      const list = this._codeToActions.get(physicalCode);
-      if (list.indexOf(action) === -1) {
-        list.push(action);
+      const actionList = this._actionToCodes.get(action);
+
+      for (let i = 0; i < codes.length; i++) {
+        const code = codes[i];
+        if (!code) {
+          continue;
+        }
+        if (actionList.indexOf(code) === -1) {
+          actionList.push(code);
+        }
+        if (!this._codeToActions.has(code)) {
+          this._codeToActions.set(code, []);
+        }
+        const boundActions = this._codeToActions.get(code);
+        if (boundActions.indexOf(action) === -1) {
+          boundActions.push(action);
+        }
       }
     }
 
@@ -60,19 +74,29 @@
       this._processJustPressed.clear();
     }
 
+    _hasAnyCodeIn(action, set) {
+      const codes = this._actionToCodes.get(action);
+      if (!codes) {
+        return false;
+      }
+      for (let i = 0; i < codes.length; i++) {
+        if (set.has(codes[i])) {
+          return true;
+        }
+      }
+      return false;
+    }
+
     isActionPressed(action) {
-      const code = this._actionToCode.get(action);
-      return code !== undefined && this._pressedCodes.has(code);
+      return this._hasAnyCodeIn(action, this._pressedCodes);
     }
 
     isActionJustPressedPhysics(action) {
-      const code = this._actionToCode.get(action);
-      return code !== undefined && this._physicsJustPressed.has(code);
+      return this._hasAnyCodeIn(action, this._physicsJustPressed);
     }
 
     isActionJustPressedProcess(action) {
-      const code = this._actionToCode.get(action);
-      return code !== undefined && this._processJustPressed.has(code);
+      return this._hasAnyCodeIn(action, this._processJustPressed);
     }
 
     endPhysicsTick() {
@@ -122,4 +146,4 @@
   }
 
   MK.InputManager = InputManager;
-})(window.MortalKode = window.MortalKode || {});
+})((window.MortalKode = window.MortalKode || {}));

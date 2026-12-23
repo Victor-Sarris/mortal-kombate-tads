@@ -9,8 +9,8 @@
   }
 
   /**
-   * Mapeamento fiel a src/GameManager.gd (_setup_inputs).
-   * Sem teclado numérico? Altere p2_punch, p2_kick e p2_block abaixo.
+   * Mapeamento fiel a src/GameManager.gd (_setup_inputs) com teclas
+   * alternativas (J / K / L) para o Jogador 2 em teclados sem Numpad.
    */
   const INPUT_MAP = Object.freeze({
     p1_left: "KeyA",
@@ -25,9 +25,9 @@
     p2_right: "ArrowRight",
     p2_up: "ArrowUp",
     p2_down: "ArrowDown",
-    p2_punch: "Numpad1",
-    p2_kick: "Numpad2",
-    p2_block: "Numpad3",
+    p2_punch: Object.freeze(["Numpad1", "KeyJ"]),
+    p2_kick: Object.freeze(["Numpad2", "KeyK"]),
+    p2_block: Object.freeze(["Numpad3", "KeyL"]),
 
     restart: "Enter",
     back: "Escape"

@@ -16,6 +16,7 @@
     GRAVITY: 1400.0,
     BODY_W: 46.0,
     BODY_H: 96.0,
+    PUSHBOX_WIDTH_RATIO: 0.85,
     ATTACK_REACH: 46.0,
     SWING_OFFSET_Y: -20.0,
     SWING_HEIGHT: 30.0,
@@ -58,6 +59,7 @@
       this.specialEnergy = 100.0;
       this.canControl = true;
 
+      this.attackKind = null;
       this.attackDamage = 0;
       this.attackStartup = 0.0;
       this.attackActive = 0.0;
@@ -67,7 +69,10 @@
 
       this._listeners = {
         knocked_out: [],
-        health_changed: []
+        health_changed: [],
+        attack_started: [],
+        hit_landed: [],
+        blocked: []
       };
     }
 
@@ -84,13 +89,13 @@
       }
     }
 
-    _emit(signalName) {
+    _emit(signalName, detail) {
       const callbacks = this._listeners[signalName];
       if (!callbacks) {
         return;
       }
       for (let i = 0; i < callbacks.length; i++) {
-        callbacks[i](this);
+        callbacks[i](this, detail);
       }
     }
 
@@ -134,13 +139,76 @@
           break;
       }
 
-      MK.Collision.moveAndCollideFloor(
-        this,
-        CONSTANTS.BODY_W / 2.0,
-        CONSTANTS.BODY_H / 2.0,
-        delta,
-        floor
-      );
+      const halfW = CONSTANTS.BODY_W / 2.0;
+      const halfH = CONSTANTS.BODY_H / 2.0;
+
+      MK.Collision.moveAndCollideFloor(this, halfW, halfH, delta, floor);
+      this._clampToArena(floor, halfW);
+      this._resolvePushbox(floor, halfW);
+    }
+
+    _getArenaBounds(floor, halfW) {
+      const viewW = MK.WORLD && MK.WORLD.VIEW_W ? MK.WORLD.VIEW_W : 640.0;
+      const minX = Math.max(floor.left + halfW, halfW);
+      const maxX = Math.min(floor.right - halfW, viewW - halfW);
+      return { minX: minX, maxX: maxX };
+    }
+
+    _clampToArena(floor, halfW) {
+      const bounds = this._getArenaBounds(floor, halfW);
+      if (this.x < bounds.minX) {
+        this.x = bounds.minX;
+        if (this.velocity.x < 0.0) {
+          this.velocity.x = 0.0;
+        }
+      } else if (this.x > bounds.maxX) {
+        this.x = bounds.maxX;
+        if (this.velocity.x > 0.0) {
+          this.velocity.x = 0.0;
+        }
+      }
+    }
+
+    _resolvePushbox(floor, halfW) {
+      const opp = this.opponent;
+      if (!opp || this.state === State.KO || opp.state === State.KO) {
+        return;
+      }
+
+      const myRect = this.getBodyRect();
+      const oppRect = opp.getBodyRect();
+      const overlapsY = myRect.y < oppRect.y + oppRect.h && myRect.y + myRect.h > oppRect.y;
+      if (!overlapsY) {
+        return;
+      }
+
+      const minDist = CONSTANTS.BODY_W * CONSTANTS.PUSHBOX_WIDTH_RATIO;
+      const dx = this.x - opp.x;
+      const absDx = Math.abs(dx);
+      if (absDx >= minDist) {
+        return;
+      }
+
+      const overlap = minDist - absDx;
+      const pushDir = dx > 0 ? 1 : dx < 0 ? -1 : -this.facing;
+      const bounds = this._getArenaBounds(floor, halfW);
+
+      const halfPush = overlap * 0.5;
+      this.x += pushDir * halfPush;
+      opp.x -= pushDir * halfPush;
+
+      if (opp.x < bounds.minX) {
+        const extra = bounds.minX - opp.x;
+        opp.x = bounds.minX;
+        this.x += extra;
+      } else if (opp.x > bounds.maxX) {
+        const extra = opp.x - bounds.maxX;
+        opp.x = bounds.maxX;
+        this.x -= extra;
+      }
+
+      this._clampToArena(floor, halfW);
+      opp._clampToArena(floor, halfW);
     }
 
     _pressed(action) {
@@ -287,15 +355,19 @@
       this.attackActive = spec.active;
       this.attackRecovery = spec.recovery;
       this.enterState(State.ATTACK);
+      this._emit("attack_started", actualKind);
     }
 
     getBodyRect() {
-      return MK.Collision.createRect(
-        this.x - CONSTANTS.BODY_W / 2.0,
-        this.y - CONSTANTS.BODY_H / 2.0,
-        CONSTANTS.BODY_W,
-        CONSTANTS.BODY_H
-      );
+      const halfW = CONSTANTS.BODY_W / 2.0;
+      const halfH = CONSTANTS.BODY_H / 2.0;
+      const bodyH =
+        this.state === State.CROUCH
+          ? CONSTANTS.BODY_H * CONSTANTS.CROUCH_HEIGHT_RATIO
+          : CONSTANTS.BODY_H;
+      const bodyY = this.y + halfH - bodyH;
+
+      return MK.Collision.createRect(this.x - halfW, bodyY, CONSTANTS.BODY_W, bodyH);
     }
 
     getSwingWorldRect() {
@@ -317,8 +389,8 @@
       }
       if (MK.Collision.rectsIntersect(this.getSwingWorldRect(), this.opponent.getBodyRect())) {
         const dir = MK.Combat.computeHitDirection(this.x, this.opponent.x, this.facing);
-        this.opponent.takeHit(this.attackDamage, dir);
-        if (this.attackKind !== "special") {
+        this.opponent.takeHit(this.attackDamage, dir, this.attackKind);
+                if (this.attackKind !== "special") {
           this.specialEnergy = Math.min(this.maxSpecial, this.specialEnergy + 12.0);
         }
         return true;
@@ -326,7 +398,7 @@
       return false;
     }
 
-    takeHit(amount, fromDir) {
+    takeHit(amount, fromDir, attackKind) {
       if (this.state === State.KO) {
         return;
       }
@@ -335,10 +407,12 @@
 
       if (isBlocked) {
         this.velocity.x = fromDir * MK.Combat.CONSTANTS.BLOCK_KNOCKBACK_X;
+        this._emit("blocked", attackKind || "punch");
       } else {
         this.velocity.x = fromDir * MK.Combat.CONSTANTS.HIT_KNOCKBACK_X;
         this.velocity.y = MK.Combat.CONSTANTS.HIT_KNOCKBACK_Y;
         this.enterState(State.HURT);
+        this._emit("hit_landed", attackKind || "punch");
       }
 
       this.health = Math.max(0, this.health - dmg);
@@ -357,6 +431,7 @@
       this.stateTime = 0.0;
       if (newState !== State.ATTACK) {
         this.swingVisible = false;
+        this.attackKind = null;
       }
     }
 
@@ -369,14 +444,7 @@
 
     getVisualState() {
       const halfW = CONSTANTS.BODY_W / 2.0;
-      const halfH = CONSTANTS.BODY_H / 2.0;
-
-      let bodyH = CONSTANTS.BODY_H;
-      let bodyY = this.y - halfH;
-      if (this.state === State.CROUCH) {
-        bodyH = CONSTANTS.BODY_H * CONSTANTS.CROUCH_HEIGHT_RATIO;
-        bodyY = this.y + halfH - bodyH;
-      }
+      const body = this.getBodyRect();
 
       let bodyColor = this.data ? this.data.color : "#ffffff";
       if (this.data) {
@@ -390,13 +458,13 @@
       }
 
       const faceX = this.facing > 0 ? this.x + (halfW - 12.0) : this.x + (-halfW + 2.0);
-      const faceY = this.y - halfH + 12.0;
+      const faceY = body.y + 12.0;
 
       const swingX = this.facing > 0 ? this.x + halfW : this.x - halfW - CONSTANTS.ATTACK_REACH;
       const swingY = this.y + CONSTANTS.SWING_OFFSET_Y;
 
       return {
-        body: { x: this.x - halfW, y: bodyY, w: CONSTANTS.BODY_W, h: bodyH },
+        body: { x: body.x, y: body.y, w: body.w, h: body.h },
         bodyColor: bodyColor,
         face: { x: faceX, y: faceY, w: 10.0, h: 10.0 },
         swing: { x: swingX, y: swingY, w: CONSTANTS.ATTACK_REACH, h: CONSTANTS.SWING_HEIGHT },
@@ -408,4 +476,4 @@
   MK.FighterState = State;
   MK.FIGHTER_CONSTANTS = CONSTANTS;
   MK.Fighter = Fighter;
-})(window.MortalKode = window.MortalKode || {});
+})((window.MortalKode = window.MortalKode || {}));
