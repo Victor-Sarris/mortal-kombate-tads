@@ -68,6 +68,8 @@
         1: null,
         2: null
       };
+      this._roundTimer = null;
+      this._pauseMenu = null;
 
       this.setStageBackground(cfg.stageBackground || DEFAULT_STAGE_BG);
     }
@@ -158,6 +160,14 @@
       this._comboBanners[2] = null;
     }
 
+    setRoundTimer(seconds) {
+      this._roundTimer = typeof seconds === "number" ? Math.max(0, Math.ceil(seconds)) : null;
+    }
+
+    setPauseMenu(state) {
+      this._pauseMenu = state && state.visible ? state : null;
+    }
+
     render(fighters, delta) {
       const ctx = this.ctx;
       const nowSec = (typeof performance !== "undefined" ? performance.now() : Date.now()) / 1000.0;
@@ -216,8 +226,10 @@
       this._drawParticlesAndRings(ctx);
       ctx.restore();
 
-      // Contador de combos fica fixo na tela (sem tremer com o screen shake)
+      // HUD de canvas fixa (sem screen shake): timer, combos e menu de pausa
+      this._drawRoundTimer(ctx);
       this._drawComboBanners(ctx);
+      this._drawPauseMenu(ctx);
     }
 
     _updateVfx(dt) {
@@ -323,6 +335,96 @@
         ctx.fillText("COMBO", 0, 16);
         ctx.restore();
       }
+    }
+
+    _drawRoundTimer(ctx) {
+      if (this._roundTimer === null) {
+        return;
+      }
+      const cx = this.world.VIEW_W * 0.5;
+      const boxW = 46;
+      const boxH = 26;
+      const x = Math.round(cx - boxW * 0.5);
+      const y = 12;
+      const lowTime = this._roundTimer <= 10;
+      const pulse = lowTime && Math.floor(this._animClock * 6) % 2 === 0;
+      const text = String(this._roundTimer).padStart(2, "0");
+
+      ctx.save();
+      ctx.fillStyle = "rgba(10, 6, 18, 0.84)";
+      ctx.fillRect(x, y, boxW, boxH);
+
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = lowTime ? (pulse ? "#ff3b30" : "#ff8c2b") : "#d9a441";
+      ctx.strokeRect(x + 1, y + 1, boxW - 2, boxH - 2);
+
+      ctx.font = "900 17px 'Courier New', monospace";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = lowTime ? (pulse ? "#ff5252" : "#ffd166") : "#fff4d6";
+      ctx.fillText(text, cx, y + boxH * 0.5 + 1);
+      ctx.restore();
+    }
+
+    _drawPauseMenu(ctx) {
+      const menu = this._pauseMenu;
+      if (!menu || !menu.visible) {
+        return;
+      }
+      const w = this.world.VIEW_W;
+      const h = this.world.VIEW_H;
+      const cx = w * 0.5;
+      const boxW = 280;
+      const boxH = 186;
+      const bx = Math.round(cx - boxW * 0.5);
+      const by = Math.round(h * 0.5 - boxH * 0.5);
+
+      ctx.save();
+      ctx.fillStyle = "rgba(7, 4, 14, 0.74)";
+      ctx.fillRect(0, 0, w, h);
+
+      ctx.fillStyle = "rgba(18, 11, 28, 0.96)";
+      ctx.fillRect(bx, by, boxW, boxH);
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = "#d9a441";
+      ctx.strokeRect(bx + 1, by + 1, boxW - 2, boxH - 2);
+
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+
+      ctx.font = "900 22px 'Courier New', monospace";
+      ctx.fillStyle = "#ffe066";
+      ctx.fillText("PAUSADO", cx, by + 28);
+
+      const meta = [menu.modeLabel, menu.stageName ? "ARENA: " + menu.stageName : ""]
+        .filter(Boolean)
+        .join("  ·  ");
+      if (meta) {
+        ctx.font = "700 9px 'Courier New', monospace";
+        ctx.fillStyle = "#c9b8d9";
+        ctx.fillText(meta, cx, by + 48);
+      }
+
+      const options = menu.options || [];
+      for (let i = 0; i < options.length; i++) {
+        const oy = by + 80 + i * 28;
+        const selected = i === menu.selectedIndex;
+        if (selected) {
+          ctx.fillStyle = "rgba(217, 164, 65, 0.22)";
+          ctx.fillRect(bx + 24, oy - 11, boxW - 48, 22);
+          ctx.strokeStyle = "#ffe066";
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(bx + 24, oy - 11, boxW - 48, 22);
+        }
+        ctx.font = selected ? "900 13px 'Courier New', monospace" : "700 12px 'Courier New', monospace";
+        ctx.fillStyle = selected ? "#fff6d6" : "#a99bb8";
+        ctx.fillText((selected ? "▸ " : "") + options[i], cx, oy);
+      }
+
+      ctx.font = "700 8px 'Courier New', monospace";
+      ctx.fillStyle = "#8f82a3";
+      ctx.fillText("W/S ou ↑/↓: navegar  ·  ENTER: confirmar  ·  ESC: voltar", cx, by + boxH - 14);
+      ctx.restore();
     }
 
     _drawBackground(ctx) {

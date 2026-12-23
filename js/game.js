@@ -17,7 +17,8 @@
     P1_X: 200.0,
     P2_X: 440.0,
     FIXED_DT: 1.0 / 60.0,
-    MAX_FRAME_DT: 0.1
+    MAX_FRAME_DT: 0.1,
+    ROUND_TIME: 99.0
   });
 
   /** Controlador principal da cena, rounds, hitstop, VFX e modo 1P vs CPU. */
@@ -48,8 +49,18 @@
       this.phaseTime = 0.0;
       this._fightCuePlayed = false;
       this._hitstopTimer = 0.0;
+      this.roundTimer = WORLD.ROUND_TIME;
+      this.paused = false;
+      this._pauseIndex = 0;
+      this._pauseOptions = Object.freeze([
+        "CONTINUAR",
+        "REINICIAR LUTA",
+        "TROCAR PERSONAGENS"
+      ]);
 
       this._running = false;
+      this.paused = false;
+      this._syncPauseOverlay();
       this._rafId = null;
       this._lastTimestamp = 0;
       this._physicsAccum = 0.0;
@@ -128,6 +139,9 @@
       this.roundNum = 0;
       this._physicsAccum = 0.0;
       this._hitstopTimer = 0.0;
+      this.paused = false;
+      this._pauseIndex = 0;
+      this._syncPauseOverlay();
       if (
         MK.GameManager &&
         typeof MK.GameManager.resolveStageForMatch === "function"
@@ -168,6 +182,31 @@
       const rawDt = (now - this._lastTimestamp) / 1000.0;
       this._lastTimestamp = now;
       const frameDt = Math.max(0.0, Math.min(rawDt, WORLD.MAX_FRAME_DT));
+
+      // Permite abrir/fechar o menu de pausa com ESC durante INTRO ou FIGHT
+      if (
+        (this.phase === Phase.INTRO || this.phase === Phase.FIGHT) &&
+        this.input.isActionJustPressedProcess("back")
+      ) {
+        this._togglePause();
+        this.input.endPhysicsTick();
+        this.input.endProcessFrame();
+        this.renderer.render([this.p1, this.p2], 0);
+        this._rafId = window.requestAnimationFrame(this._boundTick);
+        return;
+      }
+
+      if (this.paused) {
+        this._processPauseMenu();
+        this.input.endPhysicsTick();
+        this.input.endProcessFrame();
+        if (!this._running) {
+          return;
+        }
+        this.renderer.render([this.p1, this.p2], 0);
+        this._rafId = window.requestAnimationFrame(this._boundTick);
+        return;
+      }
 
       if (this._hitstopTimer > 0.0) {
         this._hitstopTimer = Math.max(0.0, this._hitstopTimer - frameDt);
@@ -230,6 +269,13 @@
           break;
 
         case Phase.FIGHT:
+          this.roundTimer = Math.max(0.0, this.roundTimer - delta);
+          if (this.renderer && typeof this.renderer.setRoundTimer === "function") {
+            this.renderer.setRoundTimer(this.roundTimer);
+          }
+          if (this.roundTimer <= 0.0) {
+            this._onTimeOver();
+          }
           break;
 
         case Phase.ROUND_OVER:
@@ -272,6 +318,12 @@
       this.roundNum += 1;
       this._fightCuePlayed = false;
       this._hitstopTimer = 0.0;
+      this.roundTimer = WORLD.ROUND_TIME;
+      this.paused = false;
+      this._syncPauseOverlay();
+      if (this.renderer && typeof this.renderer.setRoundTimer === "function") {
+        this.renderer.setRoundTimer(this.roundTimer);
+      }
       if (this.ai) {
         this.ai.clearAll();
       }
@@ -349,6 +401,124 @@
           this.renderer.spawnHitSpark(info.x, info.y, "block");
         }
       }
+    }
+
+    _togglePause() {
+      this.paused = !this.paused;
+      this._pauseIndex = 0;
+      this._physicsAccum = 0.0;
+      this.input.clearAll();
+      if (this.ai) {
+        this.ai.clearAll();
+      }
+      if (this.audio) {
+        if (this.paused && typeof this.audio.playCancel === "function") {
+          this.audio.playCancel();
+        } else if (!this.paused && typeof this.audio.playHover === "function") {
+          this.audio.playHover();
+        }
+      }
+      this._syncPauseOverlay();
+    }
+
+    _syncPauseOverlay() {
+      if (!this.renderer || typeof this.renderer.setPauseMenu !== "function") {
+        return;
+      }
+      if (!this.paused) {
+        this.renderer.setPauseMenu(null);
+        return;
+      }
+      const modeLabel =
+        MK.GameManager && typeof MK.GameManager.getModeLabel === "function"
+          ? MK.GameManager.getModeLabel()
+          : "MODO: 2P LOCAL";
+      this.renderer.setPauseMenu({
+        visible: true,
+        selectedIndex: this._pauseIndex,
+        options: this._pauseOptions,
+        modeLabel: modeLabel,
+        stageName: this.currentStage ? this.currentStage.name : ""
+      });
+    }
+
+    _processPauseMenu() {
+      const moveUp =
+        this.input.isActionJustPressedProcess("p1_up") ||
+        this.input.isActionJustPressedProcess("p2_up");
+      const moveDown =
+        this.input.isActionJustPressedProcess("p1_down") ||
+        this.input.isActionJustPressedProcess("p2_down");
+      const confirm =
+        this.input.isActionJustPressedProcess("restart") ||
+        this.input.isActionJustPressedProcess("p1_punch") ||
+        this.input.isActionJustPressedProcess("p2_punch");
+
+      const len = this._pauseOptions.length;
+      if (moveUp) {
+        this._pauseIndex = (this._pauseIndex - 1 + len) % len;
+        if (this.audio && typeof this.audio.playMove === "function") {
+          this.audio.playMove(1);
+        }
+        this._syncPauseOverlay();
+      } else if (moveDown) {
+        this._pauseIndex = (this._pauseIndex + 1) % len;
+        if (this.audio && typeof this.audio.playMove === "function") {
+          this.audio.playMove(1);
+        }
+        this._syncPauseOverlay();
+      } else if (confirm) {
+        if (this.audio && typeof this.audio.playSelect === "function") {
+          this.audio.playSelect(1);
+        }
+        this._executePauseOption(this._pauseIndex);
+      }
+    }
+
+    _executePauseOption(index) {
+      if (index === 0) {
+        this.paused = false;
+        this.input.clearAll();
+        this._syncPauseOverlay();
+      } else if (index === 1) {
+        this.paused = false;
+        this.input.clearAll();
+        this._syncPauseOverlay();
+        this._restartMatch();
+      } else if (index === 2) {
+        this.stop();
+        this.input.clearAll();
+        if (this.onBackToSelect) {
+          this.onBackToSelect();
+        }
+      }
+    }
+
+    _onTimeOver() {
+      if (this.phase !== Phase.FIGHT) {
+        return;
+      }
+      const p1Pct = this.p1.health / this.p1.data.maxHealth;
+      const p2Pct = this.p2.health / this.p2.data.maxHealth;
+
+      if (this.audio && typeof this.audio.playKO === "function") {
+        this.audio.playKO();
+      }
+      this.hud.setCenter("TIME OVER");
+
+      if (p1Pct > p2Pct) {
+        this.p1Wins += 1;
+        this.hud.setSubtitle(this.p1.data.displayName + " vence por tempo");
+      } else if (p2Pct > p1Pct) {
+        this.p2Wins += 1;
+        this.hud.setSubtitle(this.p2.data.displayName + " vence por tempo");
+      } else {
+        this.hud.setSubtitle("EMPATE — PRÓXIMO ROUND");
+      }
+
+      this._setControl(false);
+      this.phase = Phase.ROUND_OVER;
+      this.phaseTime = 0.0;
     }
 
     _onKnockedOut(fighter) {
