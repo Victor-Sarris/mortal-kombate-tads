@@ -45,6 +45,7 @@
       const cfg = options || {};
       this.displayName = cfg.displayName !== undefined ? cfg.displayName : "Lutador";
       this.color = cfg.color !== undefined ? cfg.color : "#ffffff";
+      this.portrait = cfg.portrait !== undefined ? cfg.portrait : "";
       this.maxHealth = cfg.maxHealth !== undefined ? cfg.maxHealth : 100;
       this.walkSpeed = cfg.walkSpeed !== undefined ? cfg.walkSpeed : 220.0;
       this.jumpForce = cfg.jumpForce !== undefined ? cfg.jumpForce : 520.0;

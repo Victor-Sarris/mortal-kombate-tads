@@ -54,6 +54,8 @@
       this.state = State.IDLE;
       this.stateTime = 0.0;
       this.health = 100;
+      this.maxSpecial = 100.0;
+      this.specialEnergy = 100.0;
       this.canControl = true;
 
       this.attackDamage = 0;
@@ -94,6 +96,12 @@
 
     physicsProcess(delta, floor) {
       this.stateTime += delta;
+      if (this.canControl && this.state !== State.KO) {
+        this.specialEnergy = Math.min(
+          this.maxSpecial,
+          this.specialEnergy + 6.0 * delta
+        );
+      }
 
       if (!this.isOnFloor) {
         this.velocity.y += CONSTANTS.GRAVITY * delta;
@@ -258,12 +266,22 @@
     }
 
     _startAttack(kind) {
-      const spec = MK.Combat.buildAttackSpec(kind, this.data);
+      let actualKind = kind;
+      if (actualKind === "special") {
+        const segmentCost = this.maxSpecial / 3.0;
+        if (this.specialEnergy + 0.01 >= segmentCost) {
+          this.specialEnergy = Math.max(0.0, this.specialEnergy - segmentCost);
+        } else {
+          actualKind = "punch";
+        }
+      }
+      const spec = MK.Combat.buildAttackSpec(actualKind, this.data);
       if (!spec) {
         return;
       }
       this.hasHit = false;
       this.velocity.x = 0.0;
+      this.attackKind = actualKind;
       this.attackDamage = spec.damage;
       this.attackStartup = spec.startup;
       this.attackActive = spec.active;
@@ -300,6 +318,9 @@
       if (MK.Collision.rectsIntersect(this.getSwingWorldRect(), this.opponent.getBodyRect())) {
         const dir = MK.Combat.computeHitDirection(this.x, this.opponent.x, this.facing);
         this.opponent.takeHit(this.attackDamage, dir);
+        if (this.attackKind !== "special") {
+          this.specialEnergy = Math.min(this.maxSpecial, this.specialEnergy + 12.0);
+        }
         return true;
       }
       return false;
