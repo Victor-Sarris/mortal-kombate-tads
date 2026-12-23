@@ -151,6 +151,8 @@
       this._boundKeyDown = this._handleKeyDown.bind(this);
       this._boundBackClick = this._handleBackClick.bind(this);
       this._boundSfxClick = this._handleSfxClick.bind(this);
+      this._boundModeClick = this._handleModeClick.bind(this);
+      this.modeButton = null;
     }
 
     _createEmbers(count) {
@@ -210,6 +212,11 @@
         this.sfxButton.addEventListener("click", this._boundSfxClick);
         this._syncSfxLabel();
       }
+      this._ensureModeButton();
+      if (this.modeButton) {
+        this.modeButton.addEventListener("click", this._boundModeClick);
+        this._syncModeLabel();
+      }
       window.addEventListener("keydown", this._boundKeyDown, true);
 
       this._renderSelection();
@@ -250,6 +257,9 @@
       }
       if (this.sfxButton) {
         this.sfxButton.removeEventListener("click", this._boundSfxClick);
+      }
+      if (this.modeButton) {
+        this.modeButton.removeEventListener("click", this._boundModeClick);
       }
       window.removeEventListener("keydown", this._boundKeyDown, true);
     }
@@ -384,6 +394,69 @@
       this._syncSfxLabel();
     }
 
+    _ensureModeButton() {
+      if (this.modeButton || !this.container) {
+        return;
+      }
+      let btn = this.container.querySelector("#cs-btn-mode");
+      if (!btn) {
+        const actions = this.container.querySelector(".cs-topbar-actions");
+        if (!actions) {
+          return;
+        }
+        btn = document.createElement("button");
+        btn.id = "cs-btn-mode";
+        btn.className = "cs-top-btn";
+        btn.type = "button";
+        btn.setAttribute("aria-label", "Alternar modo de jogo entre 2P Local e 1P contra CPU");
+        actions.insertBefore(btn, this.sfxButton || actions.firstChild);
+      }
+      this.modeButton = btn;
+    }
+
+    _handleModeClick() {
+      if (!MK.GameManager || typeof MK.GameManager.cycleMode !== "function") {
+        return;
+      }
+      MK.GameManager.cycleMode();
+      if (this.audio && typeof this.audio.playSelect === "function") {
+        this.audio.playSelect(1);
+      }
+      this._syncModeLabel();
+      this._renderSelection();
+    }
+
+    _syncModeLabel() {
+      if (!this.modeButton || !MK.GameManager || typeof MK.GameManager.getModeLabel !== "function") {
+        return;
+      }
+      const isCpu = typeof MK.GameManager.isCpuMode === "function" && MK.GameManager.isCpuMode();
+      this.modeButton.textContent = MK.GameManager.getModeLabel();
+      this.modeButton.setAttribute("aria-pressed", isCpu ? "true" : "false");
+    }
+
+    _autoPickCpuOpponent() {
+      if (!this._gridData) {
+        return;
+      }
+      const playableSlots = this._gridData.slots.filter(function (s) {
+        return !s.isReserved && s.character && s.character.playable;
+      });
+      if (playableSlots.length === 0) {
+        return;
+      }
+      let chosen = this._gridData.slots[this._p2Slot];
+      if (!chosen || chosen.isReserved || chosen.slotIndex === this._p1Slot) {
+        const others = playableSlots.filter(function (s) {
+          return s.slotIndex !== this._p1Slot;
+        }, this);
+        const pool = others.length > 0 ? others : playableSlots;
+        chosen = pool[Math.floor(Math.random() * pool.length)];
+      }
+      this._p2Slot = chosen.slotIndex;
+      this._confirmPlayer(2);
+    }
+
     _syncSfxLabel() {
       if (!this.sfxButton || !this.audio) {
         return;
@@ -434,8 +507,14 @@
       }
       const code = event.code;
 
+      if (code === "Tab") {
+        event.preventDefault();
+        this._handleModeClick();
+        return;
+      }
+
       if (
-        (event.target === this.sfxButton || event.target === this.backButton) &&
+        (event.target === this.sfxButton || event.target === this.backButton || event.target === this.modeButton) &&
         (code === "Enter" || code === "Space")
       ) {
         return;
@@ -590,6 +669,17 @@
 
       this._pulseConfirm(slotIndex);
       this._renderSelection();
+
+      if (
+        playerNum === 1 &&
+        !this._p2Locked &&
+        MK.GameManager &&
+        typeof MK.GameManager.isCpuMode === "function" &&
+        MK.GameManager.isCpuMode()
+      ) {
+        this._autoPickCpuOpponent();
+        return;
+      }
 
       if (this._p1Locked && this._p2Locked) {
         this._finalizeSelection();
