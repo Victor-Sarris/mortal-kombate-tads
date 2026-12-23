@@ -370,7 +370,11 @@
           class="is-hidden"
           aria-label="Seleção de personagens de Mortal-Kode: TADS Edition"
         >
-          <canvas id="character-select-canvas" width="640" height="360"></canvas>
+          <canvas
+            id="character-select-canvas"
+            width="640"
+            height="360"
+          ></canvas>
           <div class="cs-scanlines" aria-hidden="true"></div>
           <div class="cs-vignette" aria-hidden="true"></div>
 
@@ -382,13 +386,25 @@
             aria-hidden="true"
           >
             <defs>
-              <linearGradient id="cs-chrome-h" x1="0%" y1="0%" x2="0%" y2="100%">
+              <linearGradient
+                id="cs-chrome-h"
+                x1="0%"
+                y1="0%"
+                x2="0%"
+                y2="100%"
+              >
                 <stop offset="0%" stop-color="#ffffff" />
                 <stop offset="35%" stop-color="#cfd5dc" />
                 <stop offset="55%" stop-color="#5d636b" />
                 <stop offset="100%" stop-color="#d8dde3" />
               </linearGradient>
-              <linearGradient id="cs-chrome-v" x1="0%" y1="0%" x2="100%" y2="0%">
+              <linearGradient
+                id="cs-chrome-v"
+                x1="0%"
+                y1="0%"
+                x2="100%"
+                y2="0%"
+              >
                 <stop offset="0%" stop-color="#f7f9fc" />
                 <stop offset="45%" stop-color="#8b929b" />
                 <stop offset="70%" stop-color="#454a50" />
@@ -458,15 +474,33 @@
               aria-label="Logo TADS"
             >
               <defs>
-                <linearGradient id="cs-tads-chrome" x1="0%" y1="0%" x2="0%" y2="100%">
+                <linearGradient
+                  id="cs-tads-chrome"
+                  x1="0%"
+                  y1="0%"
+                  x2="0%"
+                  y2="100%"
+                >
                   <stop offset="0%" stop-color="#ffffff" />
                   <stop offset="28%" stop-color="#d8dde4" />
                   <stop offset="48%" stop-color="#525760" />
                   <stop offset="64%" stop-color="#eef2f6" />
                   <stop offset="100%" stop-color="#7c828c" />
                 </linearGradient>
-                <filter id="cs-tads-shadow" x="-10%" y="-10%" width="130%" height="140%">
-                  <feDropShadow dx="4" dy="4" stdDeviation="0" flood-color="#000000" flood-opacity="0.95" />
+                <filter
+                  id="cs-tads-shadow"
+                  x="-10%"
+                  y="-10%"
+                  width="130%"
+                  height="140%"
+                >
+                  <feDropShadow
+                    dx="4"
+                    dy="4"
+                    stdDeviation="0"
+                    flood-color="#000000"
+                    flood-opacity="0.95"
+                  />
                 </filter>
               </defs>
               <g
@@ -501,20 +535,44 @@
                   role="img"
                 >
                   <defs>
-                    <linearGradient id="cs-fire-fill" x1="0%" y1="0%" x2="0%" y2="100%">
+                    <linearGradient
+                      id="cs-fire-fill"
+                      x1="0%"
+                      y1="0%"
+                      x2="0%"
+                      y2="100%"
+                    >
                       <stop offset="0%" stop-color="#ffe259" />
                       <stop offset="30%" stop-color="#ffaa1d" />
                       <stop offset="65%" stop-color="#ff5e08" />
                       <stop offset="100%" stop-color="#c41e00" />
                     </linearGradient>
-                    <linearGradient id="cs-rim" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <linearGradient
+                      id="cs-rim"
+                      x1="0%"
+                      y1="0%"
+                      x2="100%"
+                      y2="100%"
+                    >
                       <stop offset="0%" stop-color="#ffffff" />
                       <stop offset="40%" stop-color="#bfc6cf" />
                       <stop offset="65%" stop-color="#4e535a" />
                       <stop offset="100%" stop-color="#eceff2" />
                     </linearGradient>
-                    <filter id="cs-logo-fx" x="-8%" y="-10%" width="116%" height="130%">
-                      <feDropShadow dx="2" dy="3" stdDeviation="0" flood-color="#000000" flood-opacity="0.95" />
+                    <filter
+                      id="cs-logo-fx"
+                      x="-8%"
+                      y="-10%"
+                      width="116%"
+                      height="130%"
+                    >
+                      <feDropShadow
+                        dx="2"
+                        dy="3"
+                        stdDeviation="0"
+                        flood-color="#000000"
+                        flood-opacity="0.95"
+                      />
                     </filter>
                   </defs>
                   <g filter="url(#cs-logo-fx)">
@@ -602,22 +660,29 @@
                   <div class="cs-stats-list">
                     <div class="cs-stat-row">
                       <span class="cs-stat-lbl">HP</span>
-                      <div class="cs-stat-track"><div class="cs-stat-fill" data-stat="hp"></div></div>
+                      <div class="cs-stat-track">
+                        <div class="cs-stat-fill" data-stat="hp"></div>
+                      </div>
                       <span class="cs-stat-val" data-stat-val="hp">100</span>
                     </div>
                     <div class="cs-stat-row">
                       <span class="cs-stat-lbl">VEL</span>
-                      <div class="cs-stat-track"><div class="cs-stat-fill" data-stat="vel"></div></div>
+                      <div class="cs-stat-track">
+                        <div class="cs-stat-fill" data-stat="vel"></div>
+                      </div>
                       <span class="cs-stat-val" data-stat-val="vel">220</span>
                     </div>
                     <div class="cs-stat-row">
                       <span class="cs-stat-lbl">ESP</span>
-                      <div class="cs-stat-track"><div class="cs-stat-fill" data-stat="dmg"></div></div>
+                      <div class="cs-stat-track">
+                        <div class="cs-stat-fill" data-stat="dmg"></div>
+                      </div>
                       <span class="cs-stat-val" data-stat-val="dmg">20</span>
                     </div>
                   </div>
                   <p class="cs-info-desc">
-                    Espaço reservado para descrição e características do lutador.
+                    Espaço reservado para descrição e características do
+                    lutador.
                   </p>
                 </div>
               </aside>
@@ -663,22 +728,29 @@
                   <div class="cs-stats-list">
                     <div class="cs-stat-row">
                       <span class="cs-stat-lbl">HP</span>
-                      <div class="cs-stat-track"><div class="cs-stat-fill" data-stat="hp"></div></div>
+                      <div class="cs-stat-track">
+                        <div class="cs-stat-fill" data-stat="hp"></div>
+                      </div>
                       <span class="cs-stat-val" data-stat-val="hp">100</span>
                     </div>
                     <div class="cs-stat-row">
                       <span class="cs-stat-lbl">VEL</span>
-                      <div class="cs-stat-track"><div class="cs-stat-fill" data-stat="vel"></div></div>
+                      <div class="cs-stat-track">
+                        <div class="cs-stat-fill" data-stat="vel"></div>
+                      </div>
                       <span class="cs-stat-val" data-stat-val="vel">220</span>
                     </div>
                     <div class="cs-stat-row">
                       <span class="cs-stat-lbl">ESP</span>
-                      <div class="cs-stat-track"><div class="cs-stat-fill" data-stat="dmg"></div></div>
+                      <div class="cs-stat-track">
+                        <div class="cs-stat-fill" data-stat="dmg"></div>
+                      </div>
                       <span class="cs-stat-val" data-stat-val="dmg">20</span>
                     </div>
                   </div>
                   <p class="cs-info-desc">
-                    Espaço reservado para descrição e características do lutador.
+                    Espaço reservado para descrição e características do
+                    lutador.
                   </p>
                 </div>
               </aside>
@@ -694,9 +766,9 @@
                 </div>
               </div>
               <p class="cs-controls-hint">
-                P1: [WASD] MOVER · [F/ESP] OK · [H] DESF. &nbsp;|&nbsp;
-                P2: [SETAS] MOVER · [NUM1] OK · [NUM3] DESF. &nbsp;|&nbsp;
-                [ENTER] OK · [ESC] VOLTAR
+                P1: [WASD] MOVER · [F/ESP] OK · [H] DESF. &nbsp;|&nbsp; P2:
+                [SETAS] MOVER · [NUM1] OK · [NUM3] DESF. &nbsp;|&nbsp; [ENTER]
+                OK · [ESC] VOLTAR
               </p>
             </footer>
           </div>
@@ -712,7 +784,6 @@
 
           <div class="cs-flash" aria-hidden="true"></div>
         </section>
-
       </div>
     </main>
 
