@@ -20,7 +20,7 @@
     MAX_FRAME_DT: 0.1
   });
 
-  /** Controlador principal da cena, rounds, hitstop e efeitos de impacto. */
+  /** Controlador principal da cena, rounds, hitstop, VFX e modo 1P vs CPU. */
   class Game {
     constructor(inputManager, renderer, hud, options) {
       const cfg = options || {};
@@ -39,6 +39,7 @@
 
       this.p1 = null;
       this.p2 = null;
+      this.ai = null;
       this.p1Wins = 0;
       this.p2Wins = 0;
       this.roundNum = 0;
@@ -57,13 +58,24 @@
     }
 
     _buildFighters() {
+      const useCpu =
+        MK.GameManager &&
+        typeof MK.GameManager.isCpuMode === "function" &&
+        MK.GameManager.isCpuMode() &&
+        typeof MK.AIController === "function";
+
+      this.ai = useCpu
+        ? new MK.AIController(MK.GameManager.getCpuDifficulty(), "p2_")
+        : null;
+
       this.p1 = this._spawn(
         MK.GameManager.p1Data(),
         "p1_",
         1,
         WORLD.P1_X,
         MK.GameManager.getSelectedCharacter(1),
-        MK.GameManager.getLoadedAssets(1)
+        MK.GameManager.getLoadedAssets(1),
+        this.input
       );
       this.p2 = this._spawn(
         MK.GameManager.p2Data(),
@@ -71,7 +83,8 @@
         -1,
         WORLD.P2_X,
         MK.GameManager.getSelectedCharacter(2),
-        MK.GameManager.getLoadedAssets(2)
+        MK.GameManager.getLoadedAssets(2),
+        this.ai || this.input
       );
       this.p1.opponent = this.p2;
       this.p2.opponent = this.p1;
@@ -90,8 +103,8 @@
       }
     }
 
-    _spawn(data, prefix, facing, x, meta, assets) {
-      const f = new MK.Fighter(this.input);
+    _spawn(data, prefix, facing, x, meta, assets, inputSource) {
+      const f = new MK.Fighter(inputSource || this.input);
       f.setup(data, prefix, facing);
       f.characterId = meta ? meta.id : data && data.id ? data.id : null;
       f.characterMeta = meta || null;
@@ -141,7 +154,6 @@
       this._lastTimestamp = now;
       const frameDt = Math.max(0.0, Math.min(rawDt, WORLD.MAX_FRAME_DT));
 
-      // Hitstop: pausa brevemente a física no momento do impacto mantendo VFX ativos
       if (this._hitstopTimer > 0.0) {
         this._hitstopTimer = Math.max(0.0, this._hitstopTimer - frameDt);
         this.renderer.render([this.p1, this.p2], frameDt);
@@ -151,9 +163,15 @@
 
       this._physicsAccum += frameDt;
       while (this._physicsAccum >= WORLD.FIXED_DT) {
+        if (this.ai) {
+          this.ai.update(WORLD.FIXED_DT, this.p2, this.p1);
+        }
         this.p1.physicsProcess(WORLD.FIXED_DT, this.floor);
         this.p2.physicsProcess(WORLD.FIXED_DT, this.floor);
         this.input.endPhysicsTick();
+        if (this.ai) {
+          this.ai.endPhysicsTick();
+        }
         this._physicsAccum -= WORLD.FIXED_DT;
       }
 
@@ -235,6 +253,9 @@
       this.roundNum += 1;
       this._fightCuePlayed = false;
       this._hitstopTimer = 0.0;
+      if (this.ai) {
+        this.ai.clearAll();
+      }
       if (this.renderer && typeof this.renderer.clearVfx === "function") {
         this.renderer.clearVfx();
       }

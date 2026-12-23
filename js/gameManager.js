@@ -33,6 +33,13 @@
     back: "Escape"
   });
 
+  const MODE_SEQUENCE = Object.freeze([
+    Object.freeze({ mode: "2p", difficulty: "medium", label: "MODO: 2P LOCAL" }),
+    Object.freeze({ mode: "cpu", difficulty: "easy", label: "CPU: FÁCIL" }),
+    Object.freeze({ mode: "cpu", difficulty: "medium", label: "CPU: MÉDIO" }),
+    Object.freeze({ mode: "cpu", difficulty: "hard", label: "CPU: DIFÍCIL" })
+  ]);
+
   /** Singleton global (equivalente ao autoload src/GameManager.gd). */
   const GameManager = {
     roster: [],
@@ -41,6 +48,9 @@
     p2Index: 1,
     roundsToWin: 2,
     allowMirrorMatch: true,
+    gameMode: "2p",
+    cpuDifficulty: "medium",
+    _modeCursor: 0,
     inputMap: INPUT_MAP,
     selectedCharacters: {
       p1: null,
@@ -70,6 +80,45 @@
         const action = keys[i];
         inputManager.registerAction(action, INPUT_MAP[action]);
       }
+    },
+
+    isCpuMode: function () {
+      return this.gameMode === "cpu";
+    },
+
+    getCpuDifficulty: function () {
+      return this.cpuDifficulty;
+    },
+
+    setGameMode: function (mode, difficulty) {
+      this.gameMode = mode === "cpu" ? "cpu" : "2p";
+      if (difficulty) {
+        this.cpuDifficulty = difficulty;
+      }
+      for (let i = 0; i < MODE_SEQUENCE.length; i++) {
+        const entry = MODE_SEQUENCE[i];
+        if (
+          entry.mode === this.gameMode &&
+          (this.gameMode === "2p" || entry.difficulty === this.cpuDifficulty)
+        ) {
+          this._modeCursor = i;
+          break;
+        }
+      }
+      return this.getModeLabel();
+    },
+
+    cycleMode: function () {
+      this._modeCursor = (this._modeCursor + 1) % MODE_SEQUENCE.length;
+      const next = MODE_SEQUENCE[this._modeCursor];
+      this.gameMode = next.mode;
+      this.cpuDifficulty = next.difficulty;
+      return next.label;
+    },
+
+    getModeLabel: function () {
+      const current = MODE_SEQUENCE[this._modeCursor] || MODE_SEQUENCE[0];
+      return current.label;
     },
 
     selectCharacter: function (playerNum, index) {
@@ -115,7 +164,9 @@
         p1Data: this.p1Data(),
         p2Data: this.p2Data(),
         p1Assets: this.loadedAssets.p1,
-        p2Assets: this.loadedAssets.p2
+        p2Assets: this.loadedAssets.p2,
+        gameMode: this.gameMode,
+        cpuDifficulty: this.cpuDifficulty
       };
     },
 
