@@ -153,6 +153,8 @@
       this._boundSfxClick = this._handleSfxClick.bind(this);
       this._boundModeClick = this._handleModeClick.bind(this);
       this.modeButton = null;
+      this._boundStageClick = this._handleStageClick.bind(this);
+      this.stageButton = null;
     }
 
     _createEmbers(count) {
@@ -217,6 +219,16 @@
         this.modeButton.addEventListener("click", this._boundModeClick);
         this._syncModeLabel();
       }
+      this._ensureStageButton();
+      if (this.stageButton) {
+        this.stageButton.addEventListener("click", this._boundStageClick);
+        this._syncStageLabel();
+      }
+      if (this.zoneEl) {
+        this.zoneEl.style.cursor = "pointer";
+        this.zoneEl.title = "Clique ou pressione C para trocar de cenário";
+        this.zoneEl.addEventListener("click", this._boundStageClick);
+      }
       window.addEventListener("keydown", this._boundKeyDown, true);
 
       this._renderSelection();
@@ -260,6 +272,12 @@
       }
       if (this.modeButton) {
         this.modeButton.removeEventListener("click", this._boundModeClick);
+      }
+      if (this.stageButton) {
+        this.stageButton.removeEventListener("click", this._boundStageClick);
+      }
+      if (this.zoneEl) {
+        this.zoneEl.removeEventListener("click", this._boundStageClick);
       }
       window.removeEventListener("keydown", this._boundKeyDown, true);
     }
@@ -435,6 +453,45 @@
       this.modeButton.setAttribute("aria-pressed", isCpu ? "true" : "false");
     }
 
+    _ensureStageButton() {
+      if (this.stageButton || !this.container) {
+        return;
+      }
+      let btn = this.container.querySelector("#cs-btn-stage");
+      if (!btn) {
+        const actions = this.container.querySelector(".cs-topbar-actions");
+        if (!actions) {
+          return;
+        }
+        btn = document.createElement("button");
+        btn.id = "cs-btn-stage";
+        btn.className = "cs-top-btn";
+        btn.type = "button";
+        btn.setAttribute("aria-label", "Trocar cenário da arena (atalho: tecla C)");
+        actions.insertBefore(btn, this.modeButton || this.sfxButton || actions.firstChild);
+      }
+      this.stageButton = btn;
+    }
+
+    _handleStageClick() {
+      if (!MK.GameManager || typeof MK.GameManager.cycleStage !== "function") {
+        return;
+      }
+      MK.GameManager.cycleStage(1);
+      if (this.audio && typeof this.audio.playMove === "function") {
+        this.audio.playMove(1);
+      }
+      this._syncStageLabel();
+      this._renderSelection();
+    }
+
+    _syncStageLabel() {
+      if (!this.stageButton || !MK.GameManager || typeof MK.GameManager.getStageLabel !== "function") {
+        return;
+      }
+      this.stageButton.textContent = MK.GameManager.getStageLabel();
+    }
+
     _autoPickCpuOpponent() {
       if (!this._gridData) {
         return;
@@ -512,9 +569,14 @@
         this._handleModeClick();
         return;
       }
+      if (code === "KeyC") {
+        event.preventDefault();
+        this._handleStageClick();
+        return;
+      }
 
       if (
-        (event.target === this.sfxButton || event.target === this.backButton || event.target === this.modeButton) &&
+        (event.target === this.sfxButton || event.target === this.backButton || event.target === this.modeButton || event.target === this.stageButton) &&
         (code === "Enter" || code === "Space")
       ) {
         return;
@@ -981,9 +1043,15 @@
       if (!this.zoneEl || this._transitioning) {
         return;
       }
-      const baseLabel = MK.CharacterRoster
-        ? MK.CharacterRoster.LAYOUT_CONFIG.zoneLabel
-        : "KOMBAT ZONE: LAB-TADS";
+      const stageName =
+        MK.GameManager && typeof MK.GameManager.getSelectedStage === "function"
+          ? MK.GameManager.getSelectedStage().name
+          : null;
+      const baseLabel = stageName
+        ? "KOMBAT ZONE: " + stageName + "  (C: TROCAR)"
+        : MK.CharacterRoster
+          ? MK.CharacterRoster.LAYOUT_CONFIG.zoneLabel
+          : "KOMBAT ZONE: LAB-TADS";
       const sameSlot = this._p1Slot === this._p2Slot;
       const slot = this._gridData ? this._gridData.slots[this._p1Slot] : null;
       if (sameSlot && slot && !slot.isReserved) {
