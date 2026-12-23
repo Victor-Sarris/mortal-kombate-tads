@@ -18,6 +18,8 @@
     BODY_H: 96.0,
     PUSHBOX_WIDTH_RATIO: 0.85,
     ATTACK_REACH: 46.0,
+    SWEEP_REACH: 54.0,
+    AIR_REACH: 50.0,
     SWING_OFFSET_Y: -20.0,
     SWING_HEIGHT: 30.0,
     CROUCH_HEIGHT_RATIO: 0.6,
@@ -25,6 +27,7 @@
     ATTACK_DECEL: 1500.0,
     HURT_DECEL: 900.0,
     KO_DECEL: 2000.0,
+    INPUT_BUFFER_WINDOW: 0.12,
     HURT_COLOR_LERP: 0.6,
     BLOCK_DARKEN: 0.35,
     KO_DARKEN: 0.55
@@ -37,7 +40,7 @@
     return current + Math.sign(target - current) * maxDelta;
   }
 
-  /** Lutador com máquina de estados (equivalente a src/Fighter.gd). */
+  /** Lutador com máquina de estados, combos, buffer de entrada, golpes aéreos e rasteira. */
   class Fighter {
     constructor(inputManager) {
       this.input = inputManager;
@@ -59,13 +62,22 @@
       this.specialEnergy = 100.0;
       this.canControl = true;
 
+      this.isCrouchBlocking = false;
+      this.hurtDuration = MK.Combat ? MK.Combat.CONSTANTS.HURT_DURATION : 0.28;
+      this.comboCount = 0;
+
       this.attackKind = null;
+      this.attackSpec = null;
       this.attackDamage = 0;
       this.attackStartup = 0.0;
       this.attackActive = 0.0;
       this.attackRecovery = 0.0;
+      this.isAirAttack = false;
       this.hasHit = false;
       this.swingVisible = false;
+
+      this._bufferedAttack = null;
+      this._bufferTimer = 0.0;
 
       this._listeners = {
         knocked_out: [],
@@ -108,6 +120,8 @@
         );
       }
 
+      this._updateInputBuffer(delta);
+
       if (!this.isOnFloor) {
         this.velocity.y += CONSTANTS.GRAVITY * delta;
       }
@@ -145,6 +159,66 @@
       MK.Collision.moveAndCollideFloor(this, halfW, halfH, delta, floor);
       this._clampToArena(floor, halfW);
       this._resolvePushbox(floor, halfW);
+    }
+
+    _updateInputBuffer(delta) {
+      if (this._bufferTimer > 0.0) {
+        this._bufferTimer = Math.max(0.0, this._bufferTimer - delta);
+        if (this._bufferTimer <= 0.0) {
+          this._bufferedAttack = null;
+        }
+      }
+
+      if (!this.canControl || this.state === State.KO) {
+        return;
+      }
+
+      const requested = this._readAttackInput();
+      if (requested) {
+        this._bufferedAttack = requested;
+        this._bufferTimer = CONSTANTS.INPUT_BUFFER_WINDOW;
+      }
+    }
+
+    _readAttackInput() {
+      const down = this._pressed("down");
+      if (!this.isOnFloor) {
+        if (this._just("kick")) {
+          return "air_kick";
+        }
+        if (this._just("punch")) {
+          return "air_punch";
+        }
+        return null;
+      }
+
+      if (down && this._just("punch")) {
+        return "special";
+      }
+      if (down && this._just("kick")) {
+        return "sweep";
+      }
+      if (this._just("punch")) {
+        return "punch";
+      }
+      if (this._just("kick")) {
+        return "kick";
+      }
+      return null;
+    }
+
+    _consumeBufferedAttack(allowAerial) {
+      if (!this._bufferedAttack) {
+        return null;
+      }
+      const kind = this._bufferedAttack;
+      const isAerial = kind === "air_punch" || kind === "air_kick";
+      if (isAerial !== Boolean(allowAerial)) {
+        return null;
+      }
+      this._bufferedAttack = null;
+      this._bufferTimer = 0.0;
+      return kind;
     }
 
     _getArenaBounds(floor, halfW) {
@@ -222,16 +296,9 @@
     _processGround() {
       this._updateFacing();
 
-      if (this._pressed("down") && this._just("punch")) {
-        this._startAttack("special");
-        return;
-      }
-      if (this._just("punch")) {
-        this._startAttack("punch");
-        return;
-      }
-      if (this._just("kick")) {
-        this._startAttack("kick");
+      const buffered = this._consumeBufferedAttack(false);
+      if (buffered) {
+        this._startAttack(buffered);
         return;
       }
       if (this._pressed("block")) {
@@ -263,16 +330,13 @@
       this.velocity.x = 0.0;
       this._updateFacing();
 
-      if (this._pressed("down") && this._just("punch")) {
-        this._startAttack("special");
+      const buffered = this._consumeBufferedAttack(false);
+      if (buffered) {
+        this._startAttack(buffered);
         return;
       }
-      if (this._just("punch")) {
-        this._startAttack("punch");
-        return;
-      }
-      if (this._just("kick")) {
-        this._startAttack("kick");
+      if (this._pressed("block")) {
+        this.enterState(State.BLOCK);
         return;
       }
       if (!this._pressed("down")) {
@@ -289,13 +353,29 @@
         dir += 1.0;
       }
       this.velocity.x = dir * this.data.walkSpeed * CONSTANTS.AIR_SPEED_FACTOR;
+
+      const aerial = this._consumeBufferedAttack(true);
+      if (aerial && !this.isOnFloor) {
+        this._startAttack(aerial);
+        return;
+      }
+
       if (this.isOnFloor && this.velocity.y >= 0.0) {
         this.enterState(State.IDLE);
       }
     }
 
     _processAttack(delta) {
-      this.velocity.x = moveToward(this.velocity.x, 0.0, CONSTANTS.ATTACK_DECEL * delta);
+      if (this.isAirAttack) {
+        // Ao tocar o chão durante ataque aéreo, encerra imediatamente (landing cancel)
+        if (this.isOnFloor && this.velocity.y >= 0.0) {
+          this.enterState(State.IDLE);
+          return;
+        }
+      } else {
+        this.velocity.x = moveToward(this.velocity.x, 0.0, CONSTANTS.ATTACK_DECEL * delta);
+      }
+
       const inActive = MK.Combat.isActiveWindow(
         this.stateTime,
         this.attackStartup,
@@ -306,6 +386,22 @@
       if (inActive && !this.hasHit && this._hitCheck()) {
         this.hasHit = true;
       }
+
+      // Cancelamento de combo após acertar (ex.: soco -> chute/rasteira/especial, chute -> especial)
+      if (
+        this.hasHit &&
+        !this.isAirAttack &&
+        this._bufferedAttack &&
+        MK.Combat.canCancelInto(this.attackKind, this._bufferedAttack)
+      ) {
+        const nextKind = this._consumeBufferedAttack(false);
+        if (nextKind) {
+          this._updateFacing();
+          this._startAttack(nextKind);
+          return;
+        }
+      }
+
       if (
         MK.Combat.isAttackFinished(
           this.stateTime,
@@ -314,21 +410,24 @@
           this.attackRecovery
         )
       ) {
-        this.enterState(State.IDLE);
+        this.enterState(this.isAirAttack && !this.isOnFloor ? State.JUMP : State.IDLE);
       }
     }
 
     _processBlock() {
       this.velocity.x = 0.0;
       this._updateFacing();
+      this.isCrouchBlocking = this._pressed("down");
       if (!this._pressed("block") || !this.isOnFloor) {
+        this.isCrouchBlocking = false;
         this.enterState(State.IDLE);
       }
     }
 
     _processHurt(delta) {
       this.velocity.x = moveToward(this.velocity.x, 0.0, CONSTANTS.HURT_DECEL * delta);
-      if (this.stateTime >= MK.Combat.CONSTANTS.HURT_DURATION && this.isOnFloor) {
+      if (this.stateTime >= this.hurtDuration && this.isOnFloor) {
+        this.comboCount = 0;
         this.enterState(State.IDLE);
       }
     }
@@ -348,8 +447,12 @@
         return;
       }
       this.hasHit = false;
-      this.velocity.x = 0.0;
+      this.isAirAttack = actualKind === "air_punch" || actualKind === "air_kick";
+      if (!this.isAirAttack) {
+        this.velocity.x = 0.0;
+      }
       this.attackKind = actualKind;
+      this.attackSpec = spec;
       this.attackDamage = spec.damage;
       this.attackStartup = spec.startup;
       this.attackActive = spec.active;
@@ -361,36 +464,66 @@
     getBodyRect() {
       const halfW = CONSTANTS.BODY_W / 2.0;
       const halfH = CONSTANTS.BODY_H / 2.0;
-      const bodyH =
-        this.state === State.CROUCH
-          ? CONSTANTS.BODY_H * CONSTANTS.CROUCH_HEIGHT_RATIO
-          : CONSTANTS.BODY_H;
+      const isLowBody =
+        this.state === State.CROUCH ||
+        (this.state === State.BLOCK && this.isCrouchBlocking) ||
+        (this.state === State.ATTACK && this.attackKind === "sweep");
+      const bodyH = isLowBody
+        ? CONSTANTS.BODY_H * CONSTANTS.CROUCH_HEIGHT_RATIO
+        : CONSTANTS.BODY_H;
       const bodyY = this.y + halfH - bodyH;
 
       return MK.Collision.createRect(this.x - halfW, bodyY, CONSTANTS.BODY_W, bodyH);
     }
 
     getSwingWorldRect() {
-      const sx =
-        this.facing > 0
-          ? this.x + CONSTANTS.BODY_W / 2.0
-          : this.x - CONSTANTS.BODY_W / 2.0 - CONSTANTS.ATTACK_REACH;
-      return MK.Collision.createRect(
-        sx,
-        this.y + CONSTANTS.SWING_OFFSET_Y,
-        CONSTANTS.ATTACK_REACH,
-        CONSTANTS.SWING_HEIGHT
-      );
+      const halfW = CONSTANTS.BODY_W / 2.0;
+      const halfH = CONSTANTS.BODY_H / 2.0;
+
+      let reach = CONSTANTS.ATTACK_REACH;
+      let y = this.y + CONSTANTS.SWING_OFFSET_Y;
+      let h = CONSTANTS.SWING_HEIGHT;
+
+      if (this.attackKind === "sweep") {
+        reach = CONSTANTS.SWEEP_REACH;
+        h = 24.0;
+        y = this.y + halfH - h;
+      } else if (this.isAirAttack) {
+        reach = CONSTANTS.AIR_REACH;
+        h = 34.0;
+        y = this.y - 4.0;
+      }
+
+      const sx = this.facing > 0 ? this.x + halfW : this.x - halfW - reach;
+      return MK.Collision.createRect(sx, y, reach, h);
     }
 
     _hitCheck() {
       if (this.opponent === null || this.opponent.state === State.KO) {
         return false;
       }
-      if (MK.Collision.rectsIntersect(this.getSwingWorldRect(), this.opponent.getBodyRect())) {
+      const swingRect = this.getSwingWorldRect();
+      const oppRect = this.opponent.getBodyRect();
+      if (MK.Collision.rectsIntersect(swingRect, oppRect)) {
         const dir = MK.Combat.computeHitDirection(this.x, this.opponent.x, this.facing);
-        this.opponent.takeHit(this.attackDamage, dir, this.attackKind);
-                if (this.attackKind !== "special") {
+        const impactX =
+          (Math.max(swingRect.x, oppRect.x) +
+            Math.min(swingRect.x + swingRect.w, oppRect.x + oppRect.w)) *
+          0.5;
+        const impactY =
+          (Math.max(swingRect.y, oppRect.y) +
+            Math.min(swingRect.y + swingRect.h, oppRect.y + oppRect.h)) *
+          0.5;
+
+        this.opponent.takeHit(this.attackDamage, dir, {
+          kind: this.attackKind,
+          spec: this.attackSpec,
+          attacker: this,
+          impactX: impactX,
+          impactY: impactY
+        });
+
+        if (this.attackKind !== "special") {
           this.specialEnergy = Math.min(this.maxSpecial, this.specialEnergy + 12.0);
         }
         return true;
@@ -398,21 +531,66 @@
       return false;
     }
 
-    takeHit(amount, fromDir, attackKind) {
+    takeHit(amount, fromDir, hitInfo) {
       if (this.state === State.KO) {
         return;
       }
-      const isBlocked = this.state === State.BLOCK && this.facing === -fromDir;
+
+      const info =
+        hitInfo && typeof hitInfo === "object"
+          ? hitInfo
+          : { kind: hitInfo || "punch", spec: null, attacker: this.opponent };
+      const kind = info.kind || "punch";
+      const spec = info.spec || MK.Combat.buildAttackSpec(kind, this.data);
+      const height = spec ? spec.height : "mid";
+
+      const isBlocked = MK.Combat.isBlockValid(
+        this.state === State.BLOCK,
+        this.isCrouchBlocking,
+        this.facing,
+        fromDir,
+        height
+      );
       const dmg = MK.Combat.computeDamage(amount, isBlocked);
+
+      const impactX = info.impactX !== undefined ? info.impactX : this.x;
+      const impactY = info.impactY !== undefined ? info.impactY : this.y - 10.0;
 
       if (isBlocked) {
         this.velocity.x = fromDir * MK.Combat.CONSTANTS.BLOCK_KNOCKBACK_X;
-        this._emit("blocked", attackKind || "punch");
+        this._emit("blocked", {
+          kind: kind,
+          hitstop: MK.Combat.CONSTANTS.BLOCK_HITSTOP,
+          shake: 2.0,
+          x: impactX,
+          y: impactY,
+          attacker: info.attacker || this.opponent,
+          defender: this
+        });
       } else {
-        this.velocity.x = fromDir * MK.Combat.CONSTANTS.HIT_KNOCKBACK_X;
-        this.velocity.y = MK.Combat.CONSTANTS.HIT_KNOCKBACK_Y;
+        const wasInHurt = this.state === State.HURT;
+        this.comboCount = wasInHurt ? this.comboCount + 1 : 1;
+        this.hurtDuration = spec ? spec.hitstun : MK.Combat.CONSTANTS.HURT_DURATION;
+
+        if (spec && spec.knockdown) {
+          this.velocity.x = fromDir * MK.Combat.CONSTANTS.KNOCKDOWN_X;
+          this.velocity.y = MK.Combat.CONSTANTS.KNOCKDOWN_Y;
+        } else {
+          this.velocity.x = fromDir * MK.Combat.CONSTANTS.HIT_KNOCKBACK_X;
+          this.velocity.y = MK.Combat.CONSTANTS.HIT_KNOCKBACK_Y;
+        }
+
         this.enterState(State.HURT);
-        this._emit("hit_landed", attackKind || "punch");
+        this._emit("hit_landed", {
+          kind: kind,
+          hitstop: spec ? spec.hitstop : 0.05,
+          shake: spec ? spec.shake : 3.0,
+          x: impactX,
+          y: impactY,
+          comboCount: this.comboCount,
+          attacker: info.attacker || this.opponent,
+          defender: this
+        });
       }
 
       this.health = Math.max(0, this.health - dmg);
@@ -429,9 +607,17 @@
     enterState(newState) {
       this.state = newState;
       this.stateTime = 0.0;
+      if (newState !== State.BLOCK) {
+        this.isCrouchBlocking = false;
+      }
       if (newState !== State.ATTACK) {
         this.swingVisible = false;
         this.attackKind = null;
+        this.attackSpec = null;
+        this.isAirAttack = false;
+      }
+      if (newState === State.IDLE || newState === State.WALK) {
+        this.comboCount = 0;
       }
     }
 
@@ -459,15 +645,13 @@
 
       const faceX = this.facing > 0 ? this.x + (halfW - 12.0) : this.x + (-halfW + 2.0);
       const faceY = body.y + 12.0;
-
-      const swingX = this.facing > 0 ? this.x + halfW : this.x - halfW - CONSTANTS.ATTACK_REACH;
-      const swingY = this.y + CONSTANTS.SWING_OFFSET_Y;
+      const swing = this.getSwingWorldRect();
 
       return {
         body: { x: body.x, y: body.y, w: body.w, h: body.h },
         bodyColor: bodyColor,
         face: { x: faceX, y: faceY, w: 10.0, h: 10.0 },
-        swing: { x: swingX, y: swingY, w: CONSTANTS.ATTACK_REACH, h: CONSTANTS.SWING_HEIGHT },
+        swing: { x: swing.x, y: swing.y, w: swing.w, h: swing.h },
         swingVisible: this.swingVisible
       };
     }
