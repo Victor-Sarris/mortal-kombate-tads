@@ -22,10 +22,13 @@
 
   /** Controlador principal da cena e dos rounds (equivalente a src/Main.gd). */
   class Game {
-    constructor(inputManager, renderer, hud) {
+    constructor(inputManager, renderer, hud, options) {
+      const cfg = options || {};
       this.input = inputManager;
       this.renderer = renderer;
       this.hud = hud;
+      this.onBackToSelect =
+        typeof cfg.onBackToSelect === "function" ? cfg.onBackToSelect : null;
 
       this.floor = Object.freeze({
         left: WORLD.FLOOR_LEFT,
@@ -51,8 +54,22 @@
     }
 
     _buildFighters() {
-      this.p1 = this._spawn(MK.GameManager.p1Data(), "p1_", 1, WORLD.P1_X);
-      this.p2 = this._spawn(MK.GameManager.p2Data(), "p2_", -1, WORLD.P2_X);
+      this.p1 = this._spawn(
+        MK.GameManager.p1Data(),
+        "p1_",
+        1,
+        WORLD.P1_X,
+        MK.GameManager.getSelectedCharacter(1),
+        MK.GameManager.getLoadedAssets(1)
+      );
+      this.p2 = this._spawn(
+        MK.GameManager.p2Data(),
+        "p2_",
+        -1,
+        WORLD.P2_X,
+        MK.GameManager.getSelectedCharacter(2),
+        MK.GameManager.getLoadedAssets(2)
+      );
       this.p1.opponent = this.p2;
       this.p2.opponent = this.p1;
 
@@ -61,18 +78,30 @@
       this.p2.on("knocked_out", onKO);
     }
 
-    _spawn(data, prefix, facing, x) {
+    _spawn(data, prefix, facing, x, meta, assets) {
       const f = new MK.Fighter(this.input);
       f.setup(data, prefix, facing);
+      f.characterId = meta ? meta.id : data && data.id ? data.id : null;
+      f.characterMeta = meta || null;
+      f.assets = assets || null;
       f.x = x;
       f.y = WORLD.FLOOR_Y - MK.FIGHTER_CONSTANTS.BODY_H / 2.0 - 1.0;
       return f;
     }
 
+    reloadFighters() {
+      this._buildFighters();
+    }
+
     start() {
       if (this._running) {
-        return;
+        this.stop();
       }
+      this.p1Wins = 0;
+      this.p2Wins = 0;
+      this.roundNum = 0;
+      this._physicsAccum = 0.0;
+      this._buildFighters();
       this._startRound();
       this.hud.update(this.p1, this.p2, this.p1Wins, this.p2Wins);
       this.renderer.fitViewport();
@@ -108,6 +137,9 @@
       }
 
       this._process(frameDt);
+      if (!this._running) {
+        return;
+      }
       this.renderer.render([this.p1, this.p2]);
       this.input.endProcessFrame();
 
@@ -150,9 +182,20 @@
           break;
 
         case Phase.MATCH_OVER:
-          this.hud.setSubtitle("Pressione ENTER para reiniciar");
+          this.hud.setSubtitle(
+            this.onBackToSelect
+              ? "ENTER: reiniciar  ·  ESC: personagens"
+              : "Pressione ENTER para reiniciar"
+          );
           if (this.input.isActionJustPressedProcess("restart")) {
             this._restartMatch();
+          } else if (
+            this.onBackToSelect &&
+            this.input.isActionJustPressedProcess("back")
+          ) {
+            this.stop();
+            this.input.clearAll();
+            this.onBackToSelect();
           }
           break;
 
@@ -210,7 +253,11 @@
     _startMatchOver() {
       const champ = this.p1Wins > this.p2Wins ? this.p1 : this.p2;
       this.hud.setCenter(champ.data.displayName + " VENCE!");
-      this.hud.setSubtitle("Pressione ENTER para reiniciar");
+      this.hud.setSubtitle(
+        this.onBackToSelect
+          ? "ENTER: reiniciar  ·  ESC: personagens"
+          : "Pressione ENTER para reiniciar"
+      );
       this.phase = Phase.MATCH_OVER;
       this.phaseTime = 0.0;
     }
@@ -226,4 +273,4 @@
   MK.Phase = Phase;
   MK.WORLD = WORLD;
   MK.Game = Game;
-})(window.MortalKode = window.MortalKode || {});
+})((window.MortalKode = window.MortalKode || {}));

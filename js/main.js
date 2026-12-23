@@ -31,14 +31,85 @@
       subtitleLabel: document.getElementById("subtitle-label")
     });
 
-    const game = new MK.Game(input, renderer, hud);
+    const audio = new MK.AudioManager();
+    const welcomeElement = document.getElementById("welcome-screen");
+    const selectElement = document.getElementById("character-select-screen");
+
+    let welcome = null;
+    let characterSelect = null;
+
+    const game = new MK.Game(input, renderer, hud, {
+      onBackToSelect: function () {
+        input.clearAll();
+        if (characterSelect) {
+          characterSelect.show();
+        } else if (welcome) {
+          welcome.show();
+        }
+      }
+    });
+
+    if (selectElement && MK.CharacterSelectScreen) {
+      characterSelect = new MK.CharacterSelectScreen({
+        container: selectElement,
+        canvas: document.getElementById("character-select-canvas"),
+        gridEl: document.getElementById("cs-grid"),
+        zoneEl: document.getElementById("cs-zone-banner"),
+        backButton: document.getElementById("cs-btn-back"),
+        sfxButton: document.getElementById("cs-btn-sfx"),
+        vsOverlay: document.getElementById("cs-vs-overlay"),
+        vsP1Name: document.getElementById("cs-vs-p1-name"),
+        vsP2Name: document.getElementById("cs-vs-p2-name"),
+        p1StatusEl: document.getElementById("cs-p1-status"),
+        p2StatusEl: document.getElementById("cs-p2-status"),
+        p1Panel: document.getElementById("cs-p1-panel"),
+        p2Panel: document.getElementById("cs-p2-panel"),
+        audio: audio,
+        onConfirm: function () {
+          input.clearAll();
+          game.start();
+        },
+        onBack: function () {
+          input.clearAll();
+          if (welcome) {
+            welcome.show();
+          }
+        }
+      });
+      window.mortalKodeCharacterSelect = characterSelect;
+    }
 
     window.addEventListener("resize", function () {
       renderer.fitViewport();
     });
+    renderer.fitViewport();
 
-    game.start();
+    if (welcomeElement && MK.WelcomeScreen) {
+      welcome = new MK.WelcomeScreen({
+        container: welcomeElement,
+        canvas: document.getElementById("welcome-canvas"),
+        startButton: document.getElementById("btn-press-start"),
+        sfxButton: document.getElementById("btn-sfx"),
+        audio: audio,
+        onStart: function () {
+          input.clearAll();
+          if (characterSelect) {
+            characterSelect.show();
+          } else {
+            game.start();
+          }
+        }
+      });
+      welcome.show();
+      window.mortalKodeWelcome = welcome;
+    } else if (characterSelect) {
+      characterSelect.show();
+    } else {
+      game.start();
+    }
+
     window.mortalKodeGame = game;
+    window.mortalKodeAudio = audio;
   }
 
   if (document.readyState === "loading") {
@@ -46,4 +117,4 @@
   } else {
     bootstrap();
   }
-})(window.MortalKode = window.MortalKode || {});
+})((window.MortalKode = window.MortalKode || {}));
