@@ -20,7 +20,7 @@
     MAX_FRAME_DT: 0.1
   });
 
-  /** Controlador principal da cena e dos rounds (equivalente a src/Main.gd). */
+  /** Controlador principal da cena, rounds, hitstop e efeitos de impacto. */
   class Game {
     constructor(inputManager, renderer, hud, options) {
       const cfg = options || {};
@@ -45,6 +45,7 @@
       this.phase = Phase.INTRO;
       this.phaseTime = 0.0;
       this._fightCuePlayed = false;
+      this._hitstopTimer = 0.0;
 
       this._running = false;
       this._rafId = null;
@@ -112,11 +113,12 @@
       this.p2Wins = 0;
       this.roundNum = 0;
       this._physicsAccum = 0.0;
+      this._hitstopTimer = 0.0;
       this._buildFighters();
       this._startRound();
       this.hud.update(this.p1, this.p2, this.p1Wins, this.p2Wins);
       this.renderer.fitViewport();
-      this.renderer.render([this.p1, this.p2]);
+      this.renderer.render([this.p1, this.p2], 0);
 
       this._running = true;
       this._lastTimestamp = performance.now();
@@ -139,6 +141,14 @@
       this._lastTimestamp = now;
       const frameDt = Math.max(0.0, Math.min(rawDt, WORLD.MAX_FRAME_DT));
 
+      // Hitstop: pausa brevemente a física no momento do impacto mantendo VFX ativos
+      if (this._hitstopTimer > 0.0) {
+        this._hitstopTimer = Math.max(0.0, this._hitstopTimer - frameDt);
+        this.renderer.render([this.p1, this.p2], frameDt);
+        this._rafId = window.requestAnimationFrame(this._boundTick);
+        return;
+      }
+
       this._physicsAccum += frameDt;
       while (this._physicsAccum >= WORLD.FIXED_DT) {
         this.p1.physicsProcess(WORLD.FIXED_DT, this.floor);
@@ -151,7 +161,7 @@
       if (!this._running) {
         return;
       }
-      this.renderer.render([this.p1, this.p2]);
+      this.renderer.render([this.p1, this.p2], frameDt);
       this.input.endProcessFrame();
 
       this._rafId = window.requestAnimationFrame(this._boundTick);
@@ -224,6 +234,10 @@
     _startRound() {
       this.roundNum += 1;
       this._fightCuePlayed = false;
+      this._hitstopTimer = 0.0;
+      if (this.renderer && typeof this.renderer.clearVfx === "function") {
+        this.renderer.clearVfx();
+      }
       this._resetFighter(this.p1, WORLD.P1_X);
       this._resetFighter(this.p2, WORLD.P2_X);
       this._setControl(false);
@@ -239,6 +253,7 @@
     _resetFighter(f, x) {
       f.health = f.data.maxHealth;
       f.specialEnergy = f.maxSpecial;
+      f.comboCount = 0;
       f.x = x;
       f.y = WORLD.FLOOR_Y - MK.FIGHTER_CONSTANTS.BODY_H / 2.0 - 1.0;
       f.velocity.x = 0.0;
@@ -258,15 +273,41 @@
       }
     }
 
-    _onHitLanded(_fighter, kind) {
+    _onHitLanded(_fighter, detail) {
+      const info = detail && typeof detail === "object" ? detail : { kind: detail || "punch" };
       if (this.audio && typeof this.audio.playHit === "function") {
-        this.audio.playHit(kind);
+        this.audio.playHit(info.kind);
+      }
+      this._hitstopTimer = Math.max(this._hitstopTimer, info.hitstop || 0.05);
+
+      if (this.renderer) {
+        if (typeof this.renderer.triggerShake === "function") {
+          this.renderer.triggerShake(info.shake || 3.0);
+        }
+        if (typeof this.renderer.spawnHitSpark === "function" && info.x !== undefined) {
+          this.renderer.spawnHitSpark(info.x, info.y, info.kind === "special" ? "special" : "hit");
+        }
+        if (typeof this.renderer.showCombo === "function" && info.comboCount >= 2) {
+          const attackerSide = info.attacker === this.p2 ? 2 : 1;
+          this.renderer.showCombo(attackerSide, info.comboCount);
+        }
       }
     }
 
-    _onBlocked() {
+    _onBlocked(_fighter, detail) {
+      const info = detail && typeof detail === "object" ? detail : {};
       if (this.audio && typeof this.audio.playBlock === "function") {
         this.audio.playBlock();
+      }
+      this._hitstopTimer = Math.max(this._hitstopTimer, info.hitstop || 0.04);
+
+      if (this.renderer) {
+        if (typeof this.renderer.triggerShake === "function") {
+          this.renderer.triggerShake(info.shake || 2.0);
+        }
+        if (typeof this.renderer.spawnHitSpark === "function" && info.x !== undefined) {
+          this.renderer.spawnHitSpark(info.x, info.y, "block");
+        }
       }
     }
 
@@ -284,6 +325,15 @@
       }
       if (this.audio && typeof this.audio.playKO === "function") {
         this.audio.playKO();
+      }
+      this._hitstopTimer = Math.max(this._hitstopTimer, MK.Combat.CONSTANTS.KO_HITSTOP);
+      if (this.renderer) {
+        if (typeof this.renderer.triggerShake === "function") {
+          this.renderer.triggerShake(MK.Combat.CONSTANTS.KO_SHAKE);
+        }
+        if (typeof this.renderer.spawnHitSpark === "function") {
+          this.renderer.spawnHitSpark(fighter.x, fighter.y - 10, "special");
+        }
       }
       this.hud.setCenter("K.O.");
       this.hud.setSubtitle(winner.data.displayName + " vence o round");

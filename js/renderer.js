@@ -31,9 +31,15 @@
     })
   });
 
+  const SPARK_COLORS = Object.freeze({
+    hit: ["#fff7b2", "#ffcc33", "#ff6b35", "#ff2e4c"],
+    special: ["#ffffff", "#7ef9ff", "#d291ff", "#ff4fd8"],
+    block: ["#ffffff", "#bfe9ff", "#5cc8ff"]
+  });
+
   /**
-   * Renderizador Canvas 2D (640x360 lógico) com suporte a cenário em imagem,
-   * sprites animados por estado de combate e fallback automático para retângulos.
+   * Renderizador Canvas 2D (640x360 lógico) com cenário, sprites animados,
+   * screen shake, partículas de impacto e contador de combos estilo arcade.
    */
   class Renderer {
     constructor(canvas, stageElement, worldConstants, options) {
@@ -52,6 +58,16 @@
       this._bgReady = false;
       this._pendingLoads = new WeakSet();
       this._animClock = 0;
+      this._lastRenderTime = 0;
+
+      // VFX: screen shake, faíscas de impacto, anéis e banners de combo
+      this._shakeMagnitude = 0.0;
+      this._particles = [];
+      this._rings = [];
+      this._comboBanners = {
+        1: null,
+        2: null
+      };
 
       this.setStageBackground(cfg.stageBackground || DEFAULT_STAGE_BG);
     }
@@ -85,41 +101,227 @@
       this.stage.style.transform = "scale(" + scale + ")";
     }
 
-    render(fighters) {
+    triggerShake(intensity) {
+      this._shakeMagnitude = Math.max(this._shakeMagnitude, Number(intensity) || 0);
+    }
+
+    spawnHitSpark(x, y, type) {
+      const mode = SPARK_COLORS[type] ? type : "hit";
+      const colors = SPARK_COLORS[mode];
+      const count = mode === "special" ? 16 : mode === "block" ? 8 : 11;
+
+      for (let i = 0; i < count; i++) {
+        const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.45;
+        const speed = (mode === "special" ? 140 : 95) + Math.random() * 110;
+        const life = 0.16 + Math.random() * 0.14;
+        this._particles.push({
+          x: x,
+          y: y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - 25,
+          size: mode === "special" ? 4 : 3,
+          color: colors[i % colors.length],
+          life: life,
+          maxLife: life
+        });
+      }
+
+      this._rings.push({
+        x: x,
+        y: y,
+        radius: 6,
+        maxRadius: mode === "special" ? 36 : mode === "block" ? 20 : 26,
+        color: colors[0],
+        life: 0.18,
+        maxLife: 0.18
+      });
+    }
+
+    showCombo(playerNum, count) {
+      if (count < 2) {
+        return;
+      }
+      const side = playerNum === 2 ? 2 : 1;
+      this._comboBanners[side] = {
+        count: count,
+        timer: 1.35,
+        maxTimer: 1.35,
+        pop: 0.16
+      };
+    }
+
+    clearVfx() {
+      this._shakeMagnitude = 0.0;
+      this._particles.length = 0;
+      this._rings.length = 0;
+      this._comboBanners[1] = null;
+      this._comboBanners[2] = null;
+    }
+
+    render(fighters, delta) {
       const ctx = this.ctx;
       const nowSec = (typeof performance !== "undefined" ? performance.now() : Date.now()) / 1000.0;
+      const dt =
+        typeof delta === "number" && delta >= 0
+          ? Math.min(delta, 0.1)
+          : this._lastRenderTime > 0
+            ? Math.min(Math.max(0, nowSec - this._lastRenderTime), 0.1)
+            : 1 / 60;
+      this._lastRenderTime = nowSec;
       this._animClock = nowSec;
+
+      this._updateVfx(dt);
+
+      const shakeX =
+        this._shakeMagnitude > 0.2
+          ? Math.round((Math.random() * 2 - 1) * this._shakeMagnitude)
+          : 0;
+      const shakeY =
+        this._shakeMagnitude > 0.2
+          ? Math.round((Math.random() * 2 - 1) * this._shakeMagnitude * 0.7)
+          : 0;
+
+      ctx.save();
+      if (shakeX !== 0 || shakeY !== 0) {
+        ctx.translate(shakeX, shakeY);
+      }
 
       this._drawBackground(ctx);
 
-      if (!Array.isArray(fighters) || fighters.length === 0) {
-        return;
-      }
-
-      // Garante carregamento sob demanda caso assets não tenham sido pré-carregados
-      for (let i = 0; i < fighters.length; i++) {
-        this._ensureFighterAssets(fighters[i]);
-      }
-
-      // 1. Sombras no chão
-      for (let i = 0; i < fighters.length; i++) {
-        this._drawGroundShadow(ctx, fighters[i]);
-      }
-
-      // 2. Lutadores (sprite animado ou fallback retangular)
-      ctx.imageSmoothingEnabled = false;
-      for (let i = 0; i < fighters.length; i++) {
-        const fighter = fighters[i];
-        const frame = this._selectSpriteFrame(fighter);
-        if (frame) {
-          this._drawSpriteFighter(ctx, fighter, frame);
-        } else {
-          this._drawFallbackFighter(ctx, fighter);
+      if (Array.isArray(fighters) && fighters.length > 0) {
+        for (let i = 0; i < fighters.length; i++) {
+          this._ensureFighterAssets(fighters[i]);
         }
 
-        if (this.debugHitboxes) {
-          this._drawDebugBoxes(ctx, fighter);
+        for (let i = 0; i < fighters.length; i++) {
+          this._drawGroundShadow(ctx, fighters[i]);
         }
+
+        ctx.imageSmoothingEnabled = false;
+        for (let i = 0; i < fighters.length; i++) {
+          const fighter = fighters[i];
+          const frame = this._selectSpriteFrame(fighter);
+          if (frame) {
+            this._drawSpriteFighter(ctx, fighter, frame);
+          } else {
+            this._drawFallbackFighter(ctx, fighter);
+          }
+
+          if (this.debugHitboxes) {
+            this._drawDebugBoxes(ctx, fighter);
+          }
+        }
+      }
+
+      this._drawParticlesAndRings(ctx);
+      ctx.restore();
+
+      // Contador de combos fica fixo na tela (sem tremer com o screen shake)
+      this._drawComboBanners(ctx);
+    }
+
+    _updateVfx(dt) {
+      if (this._shakeMagnitude > 0) {
+        this._shakeMagnitude = Math.max(0, this._shakeMagnitude - dt * 36.0);
+      }
+
+      for (let i = this._particles.length - 1; i >= 0; i--) {
+        const p = this._particles[i];
+        p.life -= dt;
+        if (p.life <= 0) {
+          this._particles.splice(i, 1);
+          continue;
+        }
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.vy += 320.0 * dt;
+      }
+
+      for (let i = this._rings.length - 1; i >= 0; i--) {
+        const r = this._rings[i];
+        r.life -= dt;
+        if (r.life <= 0) {
+          this._rings.splice(i, 1);
+          continue;
+        }
+        const t = 1 - r.life / r.maxLife;
+        r.radius = 6 + (r.maxRadius - 6) * t;
+      }
+
+      for (let side = 1; side <= 2; side++) {
+        const b = this._comboBanners[side];
+        if (!b) {
+          continue;
+        }
+        b.timer -= dt;
+        if (b.pop > 0) {
+          b.pop = Math.max(0, b.pop - dt);
+        }
+        if (b.timer <= 0) {
+          this._comboBanners[side] = null;
+        }
+      }
+    }
+
+    _drawParticlesAndRings(ctx) {
+      for (let i = 0; i < this._rings.length; i++) {
+        const r = this._rings[i];
+        const alpha = Math.max(0, r.life / r.maxLife);
+        ctx.save();
+        ctx.globalAlpha = alpha * 0.85;
+        ctx.strokeStyle = r.color;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(Math.round(r.x), Math.round(r.y), r.radius, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      for (let i = 0; i < this._particles.length; i++) {
+        const p = this._particles[i];
+        const alpha = Math.max(0, p.life / p.maxLife);
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = p.color;
+        const s = Math.max(2, Math.round(p.size * alpha + 1));
+        ctx.fillRect(Math.round(p.x - s * 0.5), Math.round(p.y - s * 0.5), s, s);
+        ctx.restore();
+      }
+    }
+
+    _drawComboBanners(ctx) {
+      for (let side = 1; side <= 2; side++) {
+        const b = this._comboBanners[side];
+        if (!b) {
+          continue;
+        }
+
+        const alpha = Math.min(1, b.timer / 0.3);
+        const popScale = 1 + (b.pop / 0.16) * 0.28;
+        const x = side === 1 ? 82 : this.world.VIEW_W - 82;
+        const y = 96;
+
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.translate(x, y);
+        ctx.scale(popScale, popScale);
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+
+        ctx.font = "900 22px 'Courier New', monospace";
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = "#12060d";
+        ctx.strokeText(String(b.count) + " HITS!", 0, 0);
+        ctx.fillStyle = b.count >= 4 ? "#ff4fd8" : b.count >= 3 ? "#ff8c2b" : "#ffe047";
+        ctx.fillText(String(b.count) + " HITS!", 0, 0);
+
+        ctx.font = "700 9px 'Courier New', monospace";
+        ctx.strokeStyle = "#12060d";
+        ctx.lineWidth = 3;
+        ctx.strokeText("COMBO", 0, 16);
+        ctx.fillStyle = "#ffffff";
+        ctx.fillText("COMBO", 0, 16);
+        ctx.restore();
       }
     }
 
@@ -148,7 +350,6 @@
         ctx.imageSmoothingEnabled = true;
         ctx.drawImage(img, sx, sy, sw, sh, 0, 0, w, h);
 
-        // Sombra suave na base para dar contraste aos lutadores no piso
         const grad = ctx.createLinearGradient(0, this.world.FLOOR_Y - 24, 0, h);
         grad.addColorStop(0, "rgba(0, 0, 0, 0)");
         grad.addColorStop(1, "rgba(0, 0, 0, 0.35)");
@@ -157,7 +358,6 @@
         return;
       }
 
-      // Fallback sólido (protótipo original)
       ctx.fillStyle = PALETTE.BACKGROUND;
       ctx.fillRect(0, 0, w, h);
 
@@ -219,8 +419,15 @@
     }
 
     _resolveAttackKey(fighter) {
-      if (fighter.attackKind) {
-        return fighter.attackKind;
+      const kind = fighter.attackKind;
+      if (kind === "sweep" || kind === "air_kick") {
+        return "kick";
+      }
+      if (kind === "air_punch") {
+        return "punch";
+      }
+      if (kind) {
+        return kind;
       }
       if (fighter.attackStartup >= 0.12) {
         return "special";
@@ -252,7 +459,6 @@
 
       const State = MK.FighterState;
 
-      // Sincroniza quadros de ataque proporcionalmente com startup + active + recovery
       if (State && fighter.state === State.ATTACK) {
         const totalDur =
           (fighter.attackStartup || 0) +
@@ -299,10 +505,14 @@
 
       const State = MK.FighterState;
       const bodyH = MK.FIGHTER_CONSTANTS ? MK.FIGHTER_CONSTANTS.BODY_H : 96.0;
-      const isCrouching = State && fighter.state === State.CROUCH;
+      const isLow =
+        State &&
+        (fighter.state === State.CROUCH ||
+          (fighter.state === State.BLOCK && fighter.isCrouchBlocking) ||
+          (fighter.state === State.ATTACK && fighter.attackKind === "sweep"));
 
       const targetH =
-        SPRITE_CONFIG.TARGET_HEIGHT * (isCrouching ? SPRITE_CONFIG.CROUCH_SCALE_Y : 1.0);
+        SPRITE_CONFIG.TARGET_HEIGHT * (isLow ? SPRITE_CONFIG.CROUCH_SCALE_Y : 1.0);
       const drawH = Math.round(targetH);
       const drawW = Math.round(drawH * (natW / natH));
 
@@ -316,7 +526,6 @@
         ctx.scale(-1, 1);
       }
 
-      // Feedback visual breve de dano (pisca levemente nos primeiros instantes do HURT)
       if (State && fighter.state === State.HURT && Math.floor(fighter.stateTime * 24) % 2 === 0) {
         ctx.globalAlpha = 0.72;
       }
