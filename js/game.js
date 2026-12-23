@@ -1,0 +1,228 @@
+(function (MK) {
+  "use strict";
+
+  const Phase = Object.freeze({
+    INTRO: 0,
+    FIGHT: 1,
+    ROUND_OVER: 2,
+    MATCH_OVER: 3
+  });
+
+  const WORLD = Object.freeze({
+    VIEW_W: 640.0,
+    VIEW_H: 360.0,
+    FLOOR_Y: 300.0,
+    FLOOR_LEFT: -320.0,
+    FLOOR_RIGHT: 960.0,
+    P1_X: 200.0,
+    P2_X: 440.0,
+    FIXED_DT: 1.0 / 60.0,
+    MAX_FRAME_DT: 0.1
+  });
+
+  /** Controlador principal da cena e dos rounds (equivalente a src/Main.gd). */
+  class Game {
+    constructor(inputManager, renderer, hud) {
+      this.input = inputManager;
+      this.renderer = renderer;
+      this.hud = hud;
+
+      this.floor = Object.freeze({
+        left: WORLD.FLOOR_LEFT,
+        right: WORLD.FLOOR_RIGHT,
+        top: WORLD.FLOOR_Y
+      });
+
+      this.p1 = null;
+      this.p2 = null;
+      this.p1Wins = 0;
+      this.p2Wins = 0;
+      this.roundNum = 0;
+      this.phase = Phase.INTRO;
+      this.phaseTime = 0.0;
+
+      this._running = false;
+      this._rafId = null;
+      this._lastTimestamp = 0;
+      this._physicsAccum = 0.0;
+      this._boundTick = this._tick.bind(this);
+
+      this._buildFighters();
+    }
+
+    _buildFighters() {
+      this.p1 = this._spawn(MK.GameManager.p1Data(), "p1_", 1, WORLD.P1_X);
+      this.p2 = this._spawn(MK.GameManager.p2Data(), "p2_", -1, WORLD.P2_X);
+      this.p1.opponent = this.p2;
+      this.p2.opponent = this.p1;
+
+      const onKO = this._onKnockedOut.bind(this);
+      this.p1.on("knocked_out", onKO);
+      this.p2.on("knocked_out", onKO);
+    }
+
+    _spawn(data, prefix, facing, x) {
+      const f = new MK.Fighter(this.input);
+      f.setup(data, prefix, facing);
+      f.x = x;
+      f.y = WORLD.FLOOR_Y - MK.FIGHTER_CONSTANTS.BODY_H / 2.0 - 1.0;
+      return f;
+    }
+
+    start() {
+      if (this._running) {
+        return;
+      }
+      this._startRound();
+      this.hud.update(this.p1, this.p2, this.p1Wins, this.p2Wins);
+      this.renderer.fitViewport();
+      this.renderer.render([this.p1, this.p2]);
+
+      this._running = true;
+      this._lastTimestamp = performance.now();
+      this._rafId = window.requestAnimationFrame(this._boundTick);
+    }
+
+    stop() {
+      this._running = false;
+      if (this._rafId !== null) {
+        window.cancelAnimationFrame(this._rafId);
+        this._rafId = null;
+      }
+    }
+
+    _tick(now) {
+      if (!this._running) {
+        return;
+      }
+      const rawDt = (now - this._lastTimestamp) / 1000.0;
+      this._lastTimestamp = now;
+      const frameDt = Math.max(0.0, Math.min(rawDt, WORLD.MAX_FRAME_DT));
+
+      this._physicsAccum += frameDt;
+      while (this._physicsAccum >= WORLD.FIXED_DT) {
+        this.p1.physicsProcess(WORLD.FIXED_DT, this.floor);
+        this.p2.physicsProcess(WORLD.FIXED_DT, this.floor);
+        this.input.endPhysicsTick();
+        this._physicsAccum -= WORLD.FIXED_DT;
+      }
+
+      this._process(frameDt);
+      this.renderer.render([this.p1, this.p2]);
+      this.input.endProcessFrame();
+
+      this._rafId = window.requestAnimationFrame(this._boundTick);
+    }
+
+    _process(delta) {
+      this.phaseTime += delta;
+      this.hud.update(this.p1, this.p2, this.p1Wins, this.p2Wins);
+
+      switch (this.phase) {
+        case Phase.INTRO:
+          if (this.phaseTime < 1.0) {
+            this.hud.setCenter("ROUND " + this.roundNum);
+            this.hud.setSubtitle("");
+          } else if (this.phaseTime < 1.7) {
+            this.hud.setCenter("FIGHT!");
+          } else {
+            this.hud.setCenter("");
+            this._setControl(true);
+            this.phase = Phase.FIGHT;
+            this.phaseTime = 0.0;
+          }
+          break;
+
+        case Phase.FIGHT:
+          break;
+
+        case Phase.ROUND_OVER:
+          if (this.phaseTime > 2.2) {
+            if (
+              this.p1Wins >= MK.GameManager.roundsToWin ||
+              this.p2Wins >= MK.GameManager.roundsToWin
+            ) {
+              this._startMatchOver();
+            } else {
+              this._startRound();
+            }
+          }
+          break;
+
+        case Phase.MATCH_OVER:
+          this.hud.setSubtitle("Pressione ENTER para reiniciar");
+          if (this.input.isActionJustPressedProcess("restart")) {
+            this._restartMatch();
+          }
+          break;
+
+        default:
+          break;
+      }
+    }
+
+    _startRound() {
+      this.roundNum += 1;
+      this._resetFighter(this.p1, WORLD.P1_X);
+      this._resetFighter(this.p2, WORLD.P2_X);
+      this._setControl(false);
+      this.hud.setCenter("ROUND " + this.roundNum);
+      this.hud.setSubtitle("");
+      this.phase = Phase.INTRO;
+      this.phaseTime = 0.0;
+    }
+
+    _resetFighter(f, x) {
+      f.health = f.data.maxHealth;
+      f.x = x;
+      f.y = WORLD.FLOOR_Y - MK.FIGHTER_CONSTANTS.BODY_H / 2.0 - 1.0;
+      f.velocity.x = 0.0;
+      f.velocity.y = 0.0;
+      f.isOnFloor = false;
+      f.enterState(MK.FighterState.IDLE);
+    }
+
+    _setControl(enabled) {
+      this.p1.canControl = enabled;
+      this.p2.canControl = enabled;
+    }
+
+    _onKnockedOut(fighter) {
+      if (this.phase !== Phase.FIGHT) {
+        return;
+      }
+      let winner;
+      if (fighter === this.p1) {
+        this.p2Wins += 1;
+        winner = this.p2;
+      } else {
+        this.p1Wins += 1;
+        winner = this.p1;
+      }
+      this.hud.setCenter("K.O.");
+      this.hud.setSubtitle(winner.data.displayName + " vence o round");
+      this._setControl(false);
+      this.phase = Phase.ROUND_OVER;
+      this.phaseTime = 0.0;
+    }
+
+    _startMatchOver() {
+      const champ = this.p1Wins > this.p2Wins ? this.p1 : this.p2;
+      this.hud.setCenter(champ.data.displayName + " VENCE!");
+      this.hud.setSubtitle("Pressione ENTER para reiniciar");
+      this.phase = Phase.MATCH_OVER;
+      this.phaseTime = 0.0;
+    }
+
+    _restartMatch() {
+      this.p1Wins = 0;
+      this.p2Wins = 0;
+      this.roundNum = 0;
+      this._startRound();
+    }
+  }
+
+  MK.Phase = Phase;
+  MK.WORLD = WORLD;
+  MK.Game = Game;
+})(window.MortalKode = window.MortalKode || {});

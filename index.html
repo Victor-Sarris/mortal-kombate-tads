@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Mortal Kode - TADS IFPI</title>
+    <link rel="stylesheet" href="css/style.css" />
+    <link rel="stylesheet" href="css/game.css" />
+  </head>
+  <body>
+    <main id="viewport" aria-label="Mortal Kode">
+      <div id="stage">
+        <canvas id="game-canvas" width="640" height="360"></canvas>
+        <div id="hud">
+          <div id="p1-bar-bg" class="health-bar-bg"></div>
+          <div id="p1-bar-fill" class="health-bar-fill"></div>
+
+          <div id="p2-bar-bg" class="health-bar-bg"></div>
+          <div id="p2-bar-fill" class="health-bar-fill"></div>
+
+          <div id="p1-label" class="hud-label"></div>
+          <div id="p2-label" class="hud-label"></div>
+          <div id="center-label" class="hud-label"></div>
+          <div id="subtitle-label" class="hud-label"></div>
+        </div>
+      </div>
+    </main>
+
+    <script src="js/fighterData.js"></script>
+    <script src="js/roster.js"></script>
+    <script src="js/collision.js"></script>
+    <script src="js/combat.js"></script>
+    <script src="js/input.js"></script>
+    <script src="js/gameManager.js"></script>
+    <script src="js/player.js"></script>
+    <script src="js/renderer.js"></script>
+    <script src="js/ui.js"></script>
+    <script src="js/game.js"></script>
+    <script src="js/main.js"></script>
+  </body>
+</html>

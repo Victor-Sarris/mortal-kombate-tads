@@ -1,0 +1,98 @@
+#stage {
+  position: relative;
+  width: 640px;
+  height: 360px;
+  flex-shrink: 0;
+  transform-origin: center center;
+  overflow: hidden;
+  background-color: #1a1a2e;
+}
+
+#game-canvas {
+  display: block;
+  width: 640px;
+  height: 360px;
+  image-rendering: -moz-crisp-edges;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+#hud {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  user-select: none;
+}
+
+.health-bar-bg {
+  position: absolute;
+  top: 20px;
+  width: 256px;
+  height: 20px;
+  background-color: rgba(0, 0, 0, 0.6);
+}
+
+.health-bar-fill {
+  position: absolute;
+  top: 20px;
+  width: 256px;
+  height: 20px;
+  background-color: #e63946;
+}
+
+#p1-bar-bg,
+#p1-bar-fill {
+  left: 20px;
+}
+
+#p2-bar-bg,
+#p2-bar-fill {
+  left: 364px;
+}
+
+.hud-label {
+  position: absolute;
+  color: #ffffff;
+  font-family: "Noto Sans", "Segoe UI", Arial, sans-serif;
+  font-weight: 400;
+  line-height: 1.2;
+  white-space: pre;
+  paint-order: stroke fill;
+  -webkit-text-stroke: 6px #000000;
+}
+
+#p1-label {
+  left: 20px;
+  top: 44px;
+  width: 256px;
+  height: 20px;
+  font-size: 16px;
+  text-align: left;
+}
+
+#p2-label {
+  left: 364px;
+  top: 44px;
+  width: 256px;
+  height: 20px;
+  font-size: 16px;
+  text-align: right;
+}
+
+#center-label {
+  left: 0;
+  top: 120px;
+  width: 640px;
+  height: 60px;
+  font-size: 48px;
+  text-align: center;
+}
+
+#subtitle-label {
+  left: 0;
+  top: 190px;
+  width: 640px;
+  height: 24px;
+  font-size: 18px;
+  text-align: center;
+}
