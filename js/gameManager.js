@@ -33,6 +33,34 @@
     back: "Escape"
   });
 
+  const STAGES = Object.freeze([
+    Object.freeze({
+      id: "estacionamento",
+      name: "ESTACIONAMENTO",
+      image: "assets/cenarios/estacionamento.png"
+    }),
+    Object.freeze({
+      id: "estacionamento02",
+      name: "ESTACIONAMENTO 02",
+      image: "assets/cenarios/estacionamento02.png"
+    }),
+    Object.freeze({
+      id: "biblioteca",
+      name: "BIBLIOTECA",
+      image: "assets/cenarios/biblioteca.png"
+    }),
+    Object.freeze({
+      id: "igreja",
+      name: "IGREJA",
+      image: "assets/cenarios/igreja.png"
+    }),
+    Object.freeze({
+      id: "random",
+      name: "ALEATÓRIO",
+      image: null
+    })
+  ]);
+
   const MODE_SEQUENCE = Object.freeze([
     Object.freeze({ mode: "2p", difficulty: "medium", label: "MODO: 2P LOCAL" }),
     Object.freeze({ mode: "cpu", difficulty: "easy", label: "CPU: FÁCIL" }),
@@ -51,6 +79,8 @@
     gameMode: "2p",
     cpuDifficulty: "medium",
     _modeCursor: 0,
+    stages: STAGES,
+    stageIndex: 0,
     inputMap: INPUT_MAP,
     selectedCharacters: {
       p1: null,
@@ -121,6 +151,41 @@
       return current.label;
     },
 
+    getStages: function () {
+      return STAGES.slice();
+    },
+
+    getSelectedStage: function () {
+      return STAGES[clampIndex(this.stageIndex, 0, STAGES.length - 1)] || STAGES[0];
+    },
+
+    selectStage: function (index) {
+      this.stageIndex = clampIndex(index, 0, STAGES.length - 1);
+      return this.getSelectedStage();
+    },
+
+    cycleStage: function (step) {
+      const delta = typeof step === "number" && step !== 0 ? step : 1;
+      const len = STAGES.length;
+      this.stageIndex = ((this.stageIndex + delta) % len + len) % len;
+      return this.getSelectedStage();
+    },
+
+    getStageLabel: function () {
+      return "ARENA: " + this.getSelectedStage().name;
+    },
+
+    resolveStageForMatch: function () {
+      const selected = this.getSelectedStage();
+      if (selected.id !== "random" && selected.image) {
+        return selected;
+      }
+      const playableStages = STAGES.filter(function (s) {
+        return s.id !== "random" && Boolean(s.image);
+      });
+      return playableStages[Math.floor(Math.random() * playableStages.length)] || STAGES[0];
+    },
+
     selectCharacter: function (playerNum, index) {
       if (this.roster.length === 0) {
         return null;
@@ -166,7 +231,8 @@
         p1Assets: this.loadedAssets.p1,
         p2Assets: this.loadedAssets.p2,
         gameMode: this.gameMode,
-        cpuDifficulty: this.cpuDifficulty
+        cpuDifficulty: this.cpuDifficulty,
+        stage: this.getSelectedStage()
       };
     },
 

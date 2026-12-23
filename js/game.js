@@ -40,6 +40,7 @@
       this.p1 = null;
       this.p2 = null;
       this.ai = null;
+      this.currentStage = null;
       this.p1Wins = 0;
       this.p2Wins = 0;
       this.roundNum = 0;
@@ -127,6 +128,20 @@
       this.roundNum = 0;
       this._physicsAccum = 0.0;
       this._hitstopTimer = 0.0;
+      if (
+        MK.GameManager &&
+        typeof MK.GameManager.resolveStageForMatch === "function"
+      ) {
+        this.currentStage = MK.GameManager.resolveStageForMatch();
+        if (
+          this.currentStage &&
+          this.currentStage.image &&
+          this.renderer &&
+          typeof this.renderer.setStageBackground === "function"
+        ) {
+          this.renderer.setStageBackground(this.currentStage.image);
+        }
+      }
       this._buildFighters();
       this._startRound();
       this.hud.update(this.p1, this.p2, this.p1Wins, this.p2Wins);
@@ -193,7 +208,11 @@
         case Phase.INTRO:
           if (this.phaseTime < 1.0) {
             this.hud.setCenter("ROUND " + this.roundNum);
-            this.hud.setSubtitle("");
+            this.hud.setSubtitle(
+              this.roundNum === 1 && this.currentStage
+                ? "ARENA: " + this.currentStage.name
+                : ""
+            );
           } else if (this.phaseTime < 1.7) {
             this.hud.setCenter("FIGHT!");
             if (!this._fightCuePlayed) {
