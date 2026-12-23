@@ -94,6 +94,128 @@
         osc.stop(t + 0.2);
       }
     }
+
+    playMove(playerNum) {
+      const ctx = this._ensureContext();
+      if (!ctx) {
+        return;
+      }
+      const now = ctx.currentTime;
+      const baseFreq = playerNum === 2 ? 392 : 523.25;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "square";
+      osc.frequency.setValueAtTime(baseFreq, now);
+      osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.25, now + 0.035);
+      gain.gain.setValueAtTime(0.028, now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.05);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.055);
+    }
+
+    playSelect(playerNum) {
+      const ctx = this._ensureContext();
+      if (!ctx) {
+        return;
+      }
+      const now = ctx.currentTime;
+      const notes = playerNum === 2 ? [440, 554.37, 659.25] : [523.25, 659.25, 783.99];
+      for (let i = 0; i < notes.length; i++) {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        const t = now + i * 0.035;
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(notes[i], t);
+        gain.gain.setValueAtTime(0.06, t);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.14);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(t);
+        osc.stop(t + 0.15);
+      }
+    }
+
+    playCancel() {
+      const ctx = this._ensureContext();
+      if (!ctx) {
+        return;
+      }
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "square";
+      osc.frequency.setValueAtTime(340, now);
+      osc.frequency.exponentialRampToValueAtTime(160, now + 0.085);
+      gain.gain.setValueAtTime(0.035, now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.095);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.1);
+    }
+
+    playError() {
+      const ctx = this._ensureContext();
+      if (!ctx) {
+        return;
+      }
+      const now = ctx.currentTime;
+      for (let i = 0; i < 2; i++) {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        const t = now + i * 0.07;
+        osc.type = "sawtooth";
+        osc.frequency.setValueAtTime(140 - i * 24, t);
+        gain.gain.setValueAtTime(0.04, t);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.06);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(t);
+        osc.stop(t + 0.065);
+      }
+    }
+
+    playMatchReady() {
+      const ctx = this._ensureContext();
+      if (!ctx) {
+        return;
+      }
+      const now = ctx.currentTime;
+
+      const gong = ctx.createOscillator();
+      const gongGain = ctx.createGain();
+      gong.type = "sawtooth";
+      gong.frequency.setValueAtTime(98, now);
+      gong.frequency.exponentialRampToValueAtTime(42, now + 0.55);
+      gongGain.gain.setValueAtTime(0.15, now);
+      gongGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.6);
+      const filter = ctx.createBiquadFilter();
+      filter.type = "lowpass";
+      filter.frequency.setValueAtTime(580, now);
+      filter.frequency.exponentialRampToValueAtTime(110, now + 0.55);
+      gong.connect(filter);
+      filter.connect(gongGain);
+      gongGain.connect(ctx.destination);
+      gong.start(now);
+      gong.stop(now + 0.62);
+
+      const chord = [261.63, 392.0, 523.25, 659.25];
+      for (let i = 0; i < chord.length; i++) {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        const t = now + i * 0.05;
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(chord[i], t);
+        gain.gain.setValueAtTime(0.06, t);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.34);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(t);
+        osc.stop(t + 0.36);
+      }
+    }
   }
 
   MK.AudioManager = AudioManager;

@@ -1,0 +1,40 @@
+const ADDITIONAL_CHARACTERS = [
+  {
+    id: "personagem_05",
+    code: "05",
+    name: "NOME DO PERSONAGEM",
+    portrait: "assets/personagens/personagem_05/portrait.png",
+    preview: "assets/personagens/personagem_05/preview.png",
+    description: "Breve descrição do estilo ou características do lutador.",
+    color: "#9b59b6",
+    accentColor: "#d291ff",
+    specialName: "Nome do Especial",
+    stats: {
+      maxHealth: 100,
+      walkSpeed: 230.0,
+      jumpForce: 520.0,
+      punchDamage: 8,
+      kickDamage: 12,
+      specialDamage: 20,
+    },
+    animations: {
+      idle: [
+        "assets/personagens/personagem_05/idle/01.png",
+        "assets/personagens/personagem_05/idle/02.png",
+      ],
+      walk: [
+        "assets/personagens/personagem_05/walk/01.png",
+        "assets/personagens/personagem_05/walk/02.png",
+        "assets/personagens/personagem_05/walk/03.png",
+      ],
+      punch: [],
+      kick: [],
+      special: [],
+      block: [],
+      hurt: [],
+      victory: [],
+      defeat: [],
+    },
+    playable: true,
+  },
+];

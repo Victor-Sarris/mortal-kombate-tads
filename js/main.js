@@ -16,20 +16,64 @@
       p1Label: document.getElementById("p1-label"),
       p2Label: document.getElementById("p2-label"),
       centerLabel: document.getElementById("center-label"),
-      subtitleLabel: document.getElementById("subtitle-label"),
+      subtitleLabel: document.getElementById("subtitle-label")
     });
 
-    const game = new MK.Game(input, renderer, hud);
     const audio = new MK.AudioManager();
+    const welcomeElement = document.getElementById("welcome-screen");
+    const selectElement = document.getElementById("character-select-screen");
+
+    let welcome = null;
+    let characterSelect = null;
+
+    const game = new MK.Game(input, renderer, hud, {
+      onBackToSelect: function () {
+        input.clearAll();
+        if (characterSelect) {
+          characterSelect.show();
+        } else if (welcome) {
+          welcome.show();
+        }
+      }
+    });
+
+    if (selectElement && MK.CharacterSelectScreen) {
+      characterSelect = new MK.CharacterSelectScreen({
+        container: selectElement,
+        canvas: document.getElementById("character-select-canvas"),
+        gridEl: document.getElementById("cs-grid"),
+        zoneEl: document.getElementById("cs-zone-banner"),
+        backButton: document.getElementById("cs-btn-back"),
+        sfxButton: document.getElementById("cs-btn-sfx"),
+        vsOverlay: document.getElementById("cs-vs-overlay"),
+        vsP1Name: document.getElementById("cs-vs-p1-name"),
+        vsP2Name: document.getElementById("cs-vs-p2-name"),
+        p1StatusEl: document.getElementById("cs-p1-status"),
+        p2StatusEl: document.getElementById("cs-p2-status"),
+        p1Panel: document.getElementById("cs-p1-panel"),
+        p2Panel: document.getElementById("cs-p2-panel"),
+        audio: audio,
+        onConfirm: function () {
+          input.clearAll();
+          game.start();
+        },
+        onBack: function () {
+          input.clearAll();
+          if (welcome) {
+            welcome.show();
+          }
+        }
+      });
+      window.mortalKodeCharacterSelect = characterSelect;
+    }
 
     window.addEventListener("resize", function () {
       renderer.fitViewport();
     });
     renderer.fitViewport();
 
-    const welcomeElement = document.getElementById("welcome-screen");
     if (welcomeElement && MK.WelcomeScreen) {
-      const welcome = new MK.WelcomeScreen({
+      welcome = new MK.WelcomeScreen({
         container: welcomeElement,
         canvas: document.getElementById("welcome-canvas"),
         startButton: document.getElementById("btn-press-start"),
@@ -37,11 +81,17 @@
         audio: audio,
         onStart: function () {
           input.clearAll();
-          game.start();
-        },
+          if (characterSelect) {
+            characterSelect.show();
+          } else {
+            game.start();
+          }
+        }
       });
       welcome.show();
       window.mortalKodeWelcome = welcome;
+    } else if (characterSelect) {
+      characterSelect.show();
     } else {
       game.start();
     }

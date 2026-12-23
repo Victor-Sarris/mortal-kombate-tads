@@ -111,3 +111,42 @@ mortal-kode-web/
 - **Chip damage letal:** dano reduzido da defesa (`25%`) pode zerar a vida e disparar `K.O.`.
 - **Regras de pulo:** não há ataque, defesa ou mudança de direção do rosto (`facing`) no ar.
 - **P2 no Numpad:** sem teclas alternativas pré-configuradas, seguindo `GameManager.gd`.
+
+## Tela de Seleção de Personagens (TADS Edition)
+
+Implementada diretamente na arquitetura existente (`640×360`, namespace `window.MortalKode`, sem frameworks ou build), seguindo a identidade visual da tela inicial (`css/welcome.css`) e a disposição clássica arcade dos jogos *Mortal Kombat* dos anos 1990.
+
+### Fluxo atual da aplicação
+
+```text
+WelcomeScreen (PRESS START)
+        ↓
+CharacterSelectScreen (CHOOSE YOUR FIGHTER!)
+        ↓  (ambos os jogadores confirmam)
+Game (ROUND X → FIGHT! → K.O. → MATCH_OVER)
+```
+
+- Na tela de seleção, **`ESC`** cancela a última confirmação ou retorna para a tela inicial.
+- Na tela final de combate (`MATCH_OVER`), **`ENTER`** reinicia a revanche e **`ESC`** retorna para a tela de seleção de personagens.
+
+### Controles na Tela de Seleção
+
+| Ação | Jogador 1 | Jogador 2 | Atalho Global / Mouse |
+|---|---|---|---|
+| Navegar pela grade | `W` / `A` / `S` / `D` | `↑` / `↓` / `←` / `→` | Clique esquerdo (move/confirma próximo pendente), direito (P2) |
+| Confirmar lutador | `F` ou `Espaço` | `Numpad 1` | `Enter` / `Numpad Enter` (confirma P1, depois P2) |
+| Cancelar seleção | `H` | `Numpad 3` | `Esc` (desbloqueia último ou volta à tela inicial) |
+
+### Novos módulos adicionados
+
+- `js/characterRoster.js` — catálogo extensível (`MK.CharacterRoster`), sincronizado com os 4 lutadores de `js/roster.js`, com esquema para `id`, `portrait`, `preview`, `description`, `stats` e `animations` (quantidade variável de frames) e preenchimento balanceado da grade `4×3` (slots `05–12` reservados para expansão).
+- `js/characterLoader.js` — carregador tolerante a falhas (`MK.CharacterLoader`) compatível com `file://` e cache em memória. Carrega retratos, previews e animações com qualquer quantidade de frames; mantém placeholders quando os PNGs ainda não existem.
+- `js/characterSelect.js` — controlador da tela de seleção (`MK.CharacterSelectScreen`), navegação 2D independente P1/P2, borda dividida verde/vermelha em caso de cursor compartilhado, painéis laterais com pedestal, transição `VS` e integração com `MK.GameManager`.
+- `css/characterSelect.css` — estilização arcade (fundo escuro/carmesim, bordas metálicas, dourado e vermelho, scanlines, cursores verde/vermelho, faixa `KOMBAT ZONE: LAB-TADS` e overlay `VS`).
+- `assets/personagens/` — estrutura reservada (`personagem_01/` a `personagem_04/`) e guia completo em `assets/personagens/README.md`.
+
+### Integração com o motor de combate
+
+- `MK.GameManager` expõe `characterCatalog`, `selectedCharacters` (`{ p1, p2 }`), `loadedAssets` (`{ p1, p2 }`), `allowMirrorMatch` (`true` por padrão), `selectCharacter()`, `getSelectedCharacter()`, `setLoadedAssets()`, `getLoadedAssets()` e `getSelectionState()`.
+- `MK.Game.start()` reconstrói os lutadores com as escolhas atuais de `MK.GameManager` e anexa `f.characterId`, `f.characterMeta` e `f.assets` em cada instância de `MK.Fighter`, pronto para uso futuro no renderizador de sprites.
+- Para cadastrar novos personagens e adicionar retratos/sprites, siga o passo a passo em `assets/personagens/README.md`.
