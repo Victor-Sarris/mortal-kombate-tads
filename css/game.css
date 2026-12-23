@@ -24,75 +24,382 @@
   user-select: none;
 }
 
+/* =========================================================
+   ORNATE PIXEL-ART DARK FANTASY / MK HEALTH BARS
+   ========================================================= */
+
+.health-bar-wrap {
+  position: absolute;
+  top: 4px;
+  width: 288px;
+  height: 76px;
+}
+
+#p1-bar-wrap {
+  left: 4px;
+}
+
+#p2-bar-wrap {
+  left: 348px;
+}
+
+.bar-ornate-svg {
+  position: absolute;
+  inset: 0;
+  width: 288px;
+  height: 76px;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  z-index: 3;
+}
+
+.bar-ornate-svg.is-mirrored {
+  transform: scaleX(-1);
+}
+
+/* Miolo circular do retrato (52x52px atrás da moldura pixelada z-index 3) */
+.medallion-core {
+  position: absolute;
+  top: 12px;
+  width: 52px;
+  height: 52px;
+  z-index: 2;
+  background-color: #241a18;
+  overflow: hidden;
+  border-radius: 50%;
+  box-shadow:
+    inset 0 4px 0 rgba(255, 255, 255, 0.22),
+    inset 0 -4px 0 rgba(0, 0, 0, 0.45);
+}
+
+.p1-side .medallion-core {
+  left: 10px;
+}
+
+.p2-side .medallion-core {
+  left: 226px;
+}
+
+.portrait-img {
+  display: none;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+.portrait-img.has-src {
+  display: block;
+}
+
+.p2-side .portrait-img {
+  transform: scaleX(-1);
+}
+
+/* Área interna 100% visível da barra (100 * 2 = 200px de largura, 6 * 2 = 12px de altura) */
+.health-track-clip {
+  position: absolute;
+  top: 24px;
+  width: 200px;
+  height: 12px;
+  overflow: hidden;
+  z-index: 2;
+}
+
+.p1-side .health-track-clip {
+  left: 72px;
+}
+
+.p2-side .health-track-clip {
+  left: 16px;
+}
+
+/* Fundo escuro da barra quando vazia */
 .health-bar-bg {
   position: absolute;
-  top: 20px;
-  width: 256px;
-  height: 20px;
-  background-color: rgba(0, 0, 0, 0.6);
+  inset: 0;
+  background: linear-gradient(
+    to bottom,
+    #1c0d10 0px,
+    #1c0d10 2px,
+    #2b1216 2px,
+    #2b1216 9px,
+    #16090b 9px,
+    #16090b 12px
+  );
 }
 
+/* Barra fantasma de dano (âmbar/dourada) */
+.health-bar-damage {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 200px;
+  height: 12px;
+  background: linear-gradient(
+    to bottom,
+    #ffe699 0px,
+    #ffe699 2px,
+    #ffb703 2px,
+    #ffb703 9px,
+    #c96a00 9px,
+    #c96a00 12px
+  );
+}
+
+/* Vida ativa em crimson-red pixelado */
 .health-bar-fill {
   position: absolute;
-  top: 20px;
-  width: 256px;
-  height: 20px;
-  background-color: #e63946;
+  top: 0;
+  left: 0;
+  width: 200px;
+  height: 12px;
+  background: linear-gradient(
+    to bottom,
+    #f05464 0px,
+    #f05464 2px,
+    #cc2b3d 2px,
+    #cc2b3d 4px,
+    #a81c2c 4px,
+    #a81c2c 9px,
+    #6e101c 9px,
+    #6e101c 12px
+  );
 }
 
-#p1-bar-bg,
-#p1-bar-fill {
-  left: 20px;
+/* Flash rápido ao tomar golpe */
+.health-bar-wrap.is-hit .health-bar-fill {
+  filter: brightness(1.75) contrast(1.1);
 }
 
-#p2-bar-bg,
-#p2-bar-fill {
+/* Pulso de perigo quando vida <= 25% */
+@keyframes mk-low-health-fill {
+  0%,
+  49% {
+    filter: brightness(1.35) saturate(1.3);
+  }
+  50%,
+  100% {
+    filter: brightness(0.9);
+  }
+}
+
+.health-bar-wrap.is-low .health-bar-fill {
+  animation: mk-low-health-fill 0.4s steps(1, end) infinite;
+}
+
+/* =========================================================
+   BARRA DE ESPECIAL SEGMENTADA (3 SEGMENTOS CIANO)
+   ========================================================= */
+
+.special-bar-wrap {
+  position: absolute;
+  top: 40px;
+  width: 200px;
+  height: 8px;
+  padding: 2px;
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+  background-color: #544237;
+  box-shadow:
+    inset 0 2px 0 #7d6556,
+    inset 0 -2px 0 #2e231d,
+    0 2px 0 #141013,
+    -2px 0 0 #141013,
+    2px 0 0 #141013;
+  z-index: 4;
+}
+
+.p1-side .special-bar-wrap {
+  left: 72px;
+}
+
+.p2-side .special-bar-wrap {
+  left: 16px;
+  flex-direction: row-reverse;
+}
+
+.special-seg {
+  position: relative;
+  flex: 1;
+  height: 4px;
+  background: linear-gradient(
+    to bottom,
+    #111a36 0px,
+    #111a36 1px,
+    #1a274d 1px,
+    #1a274d 3px,
+    #0d1429 3px,
+    #0d1429 4px
+  );
+  box-shadow:
+    0 -1px 0 #141013,
+    0 1px 0 #141013,
+    -1px 0 0 #141013,
+    1px 0 0 #141013;
+  overflow: hidden;
+}
+
+.special-seg-fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  background: linear-gradient(
+    to bottom,
+    #99f6ff 0px,
+    #99f6ff 1px,
+    #1ec8ff 1px,
+    #1ec8ff 3px,
+    #0077d6 3px,
+    #0077d6 4px
+  );
+}
+
+.p2-side .special-seg-fill {
+  left: auto;
+  right: 0;
+}
+
+.special-seg.is-ready {
+  box-shadow:
+    0 -1px 0 #141013,
+    0 1px 0 #141013,
+    -1px 0 0 #141013,
+    1px 0 0 #141013,
+    0 0 4px rgba(30, 200, 255, 0.45);
+}
+
+@keyframes mk-special-pulse {
+  0%,
+  100% {
+    filter: brightness(1);
+    box-shadow:
+      0 -1px 0 #141013,
+      0 1px 0 #141013,
+      -1px 0 0 #141013,
+      1px 0 0 #141013,
+      0 0 4px rgba(30, 200, 255, 0.5);
+  }
+  50% {
+    filter: brightness(1.35);
+    box-shadow:
+      0 -1px 0 #99f6ff,
+      0 1px 0 #99f6ff,
+      -1px 0 0 #4cc9ff,
+      1px 0 0 #4cc9ff,
+      0 0 8px rgba(102, 240, 255, 0.95);
+  }
+}
+
+.special-bar-wrap.is-full .special-seg.is-ready {
+  animation: mk-special-pulse 1.1s ease-in-out infinite;
+}
+
+/* =========================================================
+   NOMES & RUNAS DE VITÓRIA AZUIS PIXEL ART
+   ========================================================= */
+
+.hud-meta {
+  position: absolute;
+  top: 54px;
+  width: 200px;
+  height: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+#p1-meta {
+  left: 76px;
+}
+
+#p2-meta {
   left: 364px;
 }
 
 .hud-label {
-  position: absolute;
-  color: #ffffff;
-  font-family: "Noto Sans", "Segoe UI", Arial, sans-serif;
+  color: #f5e6c8;
+  font-family: "Press Start 2P", "Courier New", monospace;
   font-weight: 400;
   line-height: 1.2;
   white-space: pre;
-  paint-order: stroke fill;
-  -webkit-text-stroke: 6px #000000;
+  text-transform: uppercase;
+  text-shadow:
+    2px 0 0 #141013,
+    -2px 0 0 #141013,
+    0 2px 0 #141013,
+    0 -2px 0 #141013,
+    2px 2px 0 #141013,
+    -2px -2px 0 #141013,
+    2px -2px 0 #141013,
+    -2px 2px 0 #141013;
+}
+
+#p1-label,
+#p2-label {
+  font-size: 9px;
+  letter-spacing: 0.5px;
+  color: #e6d4b5;
 }
 
 #p1-label {
-  left: 20px;
-  top: 44px;
-  width: 256px;
-  height: 20px;
-  font-size: 16px;
   text-align: left;
 }
 
 #p2-label {
-  left: 364px;
-  top: 44px;
-  width: 256px;
-  height: 20px;
-  font-size: 16px;
   text-align: right;
 }
 
+.win-pips {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.win-rune-svg {
+  width: 14px;
+  height: 20px;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+.win-rune-svg.is-won {
+  filter: drop-shadow(0 0 2px #4cc9ff);
+}
+
 #center-label {
+  position: absolute;
   left: 0;
   top: 120px;
   width: 640px;
   height: 60px;
-  font-size: 48px;
+  font-size: 30px;
+  color: #ffd24d;
   text-align: center;
+  text-shadow:
+    3px 0 0 #141013,
+    -3px 0 0 #141013,
+    0 3px 0 #141013,
+    0 -3px 0 #141013,
+    3px 3px 0 #141013,
+    -3px -3px 0 #141013,
+    3px -3px 0 #141013,
+    -3px 3px 0 #141013,
+    0 6px 0 #6e101c;
 }
 
 #subtitle-label {
+  position: absolute;
   left: 0;
-  top: 190px;
+  top: 186px;
   width: 640px;
   height: 24px;
-  font-size: 18px;
+  font-size: 11px;
+  color: #ffffff;
   text-align: center;
 }

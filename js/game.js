@@ -238,6 +238,7 @@
 
     _resetFighter(f, x) {
       f.health = f.data.maxHealth;
+      f.specialEnergy = f.maxSpecial;
       f.x = x;
       f.y = WORLD.FLOOR_Y - MK.FIGHTER_CONSTANTS.BODY_H / 2.0 - 1.0;
       f.velocity.x = 0.0;
