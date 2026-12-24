@@ -1,15 +1,18 @@
-# Mortal-Kombate TADS
+# Mortal-Kode — TADS Edition | IFPI
 
-![HTML5](https://img.shields.io/badge/HTML5-E34F26?style=for-the-badge&logo=html5&logoColor=white)
-![CSS3](https://img.shields.io/badge/CSS3-1572B6?style=for-the-badge&logo=css3&logoColor=white)
-![JavaScript](https://img.shields.io/badge/JavaScript-Vanilla-F7DF1E?style=for-the-badge&logo=javascript&logoColor=black)
-![Canvas API](https://img.shields.io/badge/Canvas-API-00FF88?style=for-the-badge)
-![Code License](https://img.shields.io/badge/Código-MIT-blue?style=for-the-badge)
-![Assets License](https://img.shields.io/badge/Assets-CC%20BY--NC%204.0-orange?style=for-the-badge)
 
-Jogo de luta arcade 2D inspirado nos clássicos dos anos 90 com temática de **Análise e Desenvolvimento de Sistemas (TADS)** — desenvolvido em **HTML5, CSS3, Vanilla JavaScript e Canvas API**, sem frameworks externos.
+
+
+
+
+
+
+
+Jogo de luta arcade 2D inspirado nos clássicos dos anos 90 com temática de **Análise e Desenvolvimento de Sistemas (TADS)** — desenvolvido em **HTML5, CSS3, Vanilla JavaScript e Canvas API**, sem frameworks externos, com suporte a **PC, celular (touch)** e **multiplayer online 1v1 via WebSocket**.
 
 > _"Do código ao combate. Que comece a batalha!"_
+
+**[Jogar agora no navegador (GitHub Pages)](https://www.google.com/search?q=https%3A%2F%2Fvictor-sarris.github.io%2Fmortal-kombate-tads%2F)**
 
 ---
 
@@ -27,27 +30,61 @@ Jogo de luta arcade 2D inspirado nos clássicos dos anos 90 com temática de **A
 
 ## Personagens e Cenários
 
-### Lutadores disponíveis
+### Lutadores disponíveis (7 de 12 slots)
 
-| Personagem  | Pasta                         | Retrato / Preview             | Animações                                                                                                                                      |
-| ----------- | ----------------------------- | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Sarris**  | `assets/personagens/sarris/`  | `portrait.png`, `preview.png` | `idle` (5), `walk` (6), `jump` (5), `crouch` (5), `block` (4), `punch` (6), `kick` (5), `special` (5), `hurt` (5), `defeat` (5), `victory` (5) |
-| **Sabrina** | `assets/personagens/sabrina/` | `portrait.png`, `preview.png` | `idle` (4), `walk` (6), `jump` (5), `crouch` (5), `block` (4), `punch` (6), `kick` (5), `special` (4), `hurt` (5), `defeat` (5), `victory` (5) |
+| Código | Personagem | Pasta | Golpe Especial | Velocidade / Pulo | Animações |
+| :---: | :--- | :--- | :--- | :---: | :--- |
+| `01` | **Sarrís** | `assets/personagens/sarris/` | Golpe Sarrís | `230` / `520` | `idle` (5), `walk` (6), `jump` (5), `crouch` (5), `block` (4), `punch` (6), `kick` (5), `special` (5), `hurt` (5), `defeat` (5), `victory` (5) |
+| `02` | **Sabrina** | `assets/personagens/sabrina/` | Golpe Sombrio | `240` / `530` | `idle` (4), `walk` (6), `jump` (5), `crouch` (5), `block` (4), `punch` (6), `kick` (5), `special` (4), `hurt` (5), `defeat` (5), `victory` (5) |
+| `03` | **Isac** | `assets/personagens/isac/` | Golpe da Raposa | `240` / `530` | `idle` (4), `walk` (6), `jump` (5), `crouch` (5), `block` (4), `punch` (6), `kick` (5), `special` (4), `hurt` (5), `defeat` (5), `victory` (5) |
+| `04` | **Jamily** | `assets/personagens/jamily/` | Rajada Verde | `240` / `530` | `idle` (4), `walk` (6), `jump` (5), `crouch` (5), `block` (4), `punch` (6), `kick` (5), `special` (4), `hurt` (5), `defeat` (5), `victory` (5) |
+| `05` | **Izaque** | `assets/personagens/izaque/` | Loop Nerd | `230` / `520` | `idle` (4), `walk` (6), `jump` (5), `crouch` (5), `block` (4), `punch` (6), `kick` (5), `special` (4), `hurt` (5), `defeat` (5), `victory` (5) |
+| `06` | **Yasmim** | `assets/personagens/yasmim/` | Rajada Rubra | `235` / `525` | `idle` (4), `walk` (6), `jump` (5), `crouch` (5), `block` (4), `punch` (6), `kick` (5), `special` (4), `hurt` (5), `defeat` (5), `victory` (5) |
+| `07` | **Pedro Lucas** | `assets/personagens/pedro_lucas/` | Macaxera | `235` / `525` | `idle` (4), `walk` (6), `jump` (5), `crouch` (5), `block` (4), `punch` (6), `kick` (5), `special` (4), `hurt` (5), `defeat` (5), `victory` (5) |
 
-Cada lutador também mantém o arquivo `spritesheet_original.png` e um `README.txt` próprio com detalhes do conjunto de sprites.
+Cada pasta de lutador inclui ainda `portrait.png`, `preview.png`, `README.txt` e sprites de projétil em `projectile/` (prontos para futura integração de ataques à distância).
 
 ### Cenários (`assets/cenarios/`)
 
-- `biblioteca.png` — Biblioteca
-- `estacionamento.png` — Estacionamento
-- `estacionamento02.png` — Estacionamento (variação 02)
-- `igreja.png` — Igreja
+- **Estacionamento** — `estacionamento.png`
+- **Estacionamento 02** — `estacionamento02.png`
+- **Biblioteca** — `biblioteca.png`
+- **Igreja** — `igreja.png`
+- **Aleatório** — sorteia automaticamente uma das 4 arenas ao iniciar a partida.
+
+---
+
+## Controles
+
+### Menus e Sistema
+
+| Tela / Ação | Entrada (PC) | Entrada (Celular) |
+| :--- | :--- | :--- |
+| **Iniciar (`PRESS START`)** | Clique, `Enter` ou `Espaço` | Toque na tela |
+| **Selecionar lutador (P1 / P2)** | `WASD` (P1) · `Setas` (P2) | Toque direto no card |
+| **Confirmar seleção / Iniciar luta** | `Enter` ou botão **LUTAR** | Botão **LUTAR** |
+| **Alternar modo (2P / CPU) e arena** | Botões na tela / `C` / `Tab` | Toque nos seletores |
+| **Pausar / Voltar** | `Esc` | Botão `PAUSA` |
+| **Reiniciar após fim da partida** | `Enter` | Botão `OK` |
+| **Alternar Tela Cheia** | `Alt + Enter` ou botão **TELA CHEIA** | Botão **TELA CHEIA** / `TELA` |
+
+### Combate
+
+| Ação | Jogador 1 (PC) | Jogador 2 (PC) | Celular (Touch) |
+| :--- | :---: | :---: | :---: |
+| **Mover / Pular / Agachar** | `W` `A` `S` `D` | `↑` `←` `↓` `→` | D-Pad (esquerda) |
+| **Soco** | `F` | `J` ou `Numpad 1` | Botão `SOCO` |
+| **Chute** | `G` | `K` ou `Numpad 2` | Botão `CHUTE` |
+| **Defesa** | `H` | `L` ou `Numpad 3` | Botão `DEF` |
+| **Golpe Especial** _(consome 1/3 da barra)_ | `F + G` | `J + K` ou `Numpad 1 + 2` | Botão `ESP` |
+
+> O mapeamento físico completo das teclas está definido em [js/gameManager.js](https://www.google.com/search?q=js%2FgameManager.js) (`INPUT_MAP`) e processado por [js/input.js](https://www.google.com/search?q=js%2Finput.js).
 
 ---
 
 ## Como Executar Localmente
 
-Por utilizar carregamento dinâmico de imagens e módulos via navegador, prefira rodar o projeto com um servidor HTTP local (evita bloqueios de CORS ao carregar assets).
+Por utilizar carregamento dinâmico de imagens via navegador, execute o projeto com um servidor HTTP local (evita restrições de CORS em `file://`).
 
 ### 1. Clone o repositório
 
@@ -56,14 +93,14 @@ git clone https://github.com/Victor-Sarris/mortal-kombate-tads.git
 cd mortal-kombate-tads
 ```
 
-### 2. Suba um servidor local
+### 2. Suba o servidor HTTP do jogo
 
-- **VS Code (recomendado):** abra a pasta no editor, ative a extensão **Live Server** e clique em _Go Live_ no arquivo `index.html`.
+- **VS Code (recomendado):** abra a pasta no editor, instale a extensão **Live Server** e clique em _Go Live_ no arquivo `index.html`.
 - **Python 3:**
   ```bash
   python -m http.server 5500
   ```
-  Depois acesse `http://localhost:5500` no navegador.
+  Acesse `http://localhost:5500` no navegador.
 - **Node.js (`npx`):**
   ```bash
   npx serve .
@@ -71,7 +108,7 @@ cd mortal-kombate-tads
 
 ### 3. Modo Multiplayer Online (opcional)
 
-Para jogar em rede (duas abas, LAN ou internet), suba o servidor WebSocket incluído na pasta `server/`:
+Para jogar em rede (duas abas, LAN ou internet), inicie o servidor WebSocket incluído em `server/`:
 
 ```bash
 cd server
@@ -101,7 +138,7 @@ Para consultar ou personalizar o mapeamento completo das teclas de combate (soco
 
 ```text
 mortal-kombate-tads/
-├── index.html                  # Estrutura principal e carregamento dos módulos
+├── index.html                  # Estrutura principal, SVGs pixel-art e scripts
 ├── license.md                  # Licenciamento duplo (MIT + CC BY-NC 4.0)
 ├── README.md                   # Documentação principal
 ├── server/
@@ -111,30 +148,33 @@ mortal-kombate-tads/
 │   ├── fly.toml                # Configuração Fly.io (região São Paulo - gru)
 │   └── README.md               # Guia de execução local, LAN e deploy
 ├── css/
-│   ├── style.css               # Estilos globais
-│   ├── welcome.css             # Tela inicial arcade
-│   ├── characterSelect.css     # Tela de seleção de personagens
+│   ├── style.css               # Estilos globais e suporte a tela cheia (100dvh)
+│   ├── welcome.css             # Tela inicial pixel-art
+│   ├── characterSelect.css     # Tela de seleção de lutadores e arenas
 │   ├── online.css              # Modal e badge do modo Multiplayer Online
+│   ├── touchControls.css       # D-Pad e botões circulares em cruz para celular
 │   └── game.css                # Arena, HUD e layout de combate
 ├── js/
-│   ├── main.js                 # Ponto de entrada da aplicação
-│   ├── gameManager.js          # Fluxo entre telas e estados globais
+│   ├── main.js                 # Ponto de entrada e inicialização das telas
+│   ├── gameManager.js          # Fluxo global, modos, arenas e INPUT_MAP
 │   ├── welcome.js              # Lógica da tela inicial
-│   ├── characterSelect.js      # Lógica da seleção de lutadores
-│   ├── characterLoader.js      # Carregamento dinâmico de sprites
-│   ├── characterRoster.js      # Registro do elenco disponível
-│   ├── fighterData.js          # Metadados e atributos dos lutadores
-│   ├── roster.js               # Definições complementares de elenco
-│   ├── game.js                 # Loop principal da partida
-│   ├── player.js               # Entidade, estados e animações do lutador
-│   ├── input.js                # Leitura e mapeamento de teclado
-│   ├── combat.js               # Regras de golpe, dano e especial
-│   ├── collision.js            # Hitboxes e colisões
-│   ├── renderer.js             # Renderização no Canvas API
-│   ├── ui.js                   # HUD, barras de vida e cronômetro
-│   ├── ai.js                   # Inteligência artificial (CPU Fácil/Médio/Difícil)
-│   ├── network.js              # Cliente WebSocket e lobby Online 1v1
-│   └── audio.js                # Controle de trilha e efeitos sonoros
+│   ├── characterSelect.js      # Seleção de lutadores, modo, arena e online
+│   ├── characterLoader.js      # Carregamento assíncrono de sprites por ação
+│   ├── characterRoster.js      # Catálogo oficial dos 7 lutadores e grade (12 slots)
+│   ├── fighterData.js          # Modelo de atributos de cada lutador
+│   ├── roster.js               # Fallback legado de elenco
+│   ├── game.js                 # Loop da partida, rounds, timer 99s e pausa
+│   ├── player.js               # Máquina de estados, física e animações do lutador
+│   ├── input.js                # InputManager (teclado + entradas virtuais touch)
+│   ├── combat.js               # Regras de golpe, dano, hitstop e especial
+│   ├── collision.js            # Hitboxes, hurtboxes e empurrão entre lutadores
+│   ├── renderer.js             # Renderização no Canvas API, VFX e menu de pausa
+│   ├── ui.js                   # HUD, barras de vida, especial e medalhões
+│   ├── ai.js                   # Inteligência artificial da CPU (Fácil/Médio/Difícil)
+│   ├── network.js              # Cliente WebSocket e sincronização Online 1v1
+│   ├── touchControls.js        # Controles multi-toque para dispositivos móveis
+│   ├── fullscreen.js           # Tela cheia cross-platform (PC, Android e iOS)
+│   └── audio.js                # Sintetizador Web Audio (efeitos e feedback sonoro)
 └── assets/
     ├── favicon.ico
     ├── README.md
@@ -146,17 +186,22 @@ mortal-kombate-tads/
     └── personagens/
         ├── README.md
         ├── sarris/
-        └── sabrina/
+        ├── sabrina/
+        ├── isac/
+        ├── jamily/
+        ├── izaque/
+        ├── yasmim/
+        └── pedro_lucas/
 ```
 
 ---
 
 ## Como Adicionar um Novo Personagem
 
-1. Siga o guia em [`assets/personagens/README.md`](assets/personagens/README.md) para padronizar pastas e frames numerados (`01.png`, `02.png`, ...).
-2. Adicione `portrait.png` e `preview.png` dentro da nova pasta em `assets/personagens/<nome>/`.
-3. Cadastre o personagem nos arquivos de elenco e dados (`js/characterRoster.js`, `js/fighterData.js` e `js/roster.js`).
-4. Teste todas as animações e colisões diretamente no navegador.
+1. Siga o guia em [assets/personagens/README.md](https://www.google.com/search?q=assets%2Fpersonagens%2FREADME.md) para padronizar as subpastas de animação e frames numerados (`01.png`, `02.png`, ...).
+2. Adicione `portrait.png` e `preview.png` em `assets/personagens/<nome>/`.
+3. Cadastre o novo lutador em [js/characterRoster.js](https://www.google.com/search?q=js%2FcharacterRoster.js) (ele ocupará automaticamente o próximo slot reservado da grade).
+4. Teste todas as animações, retratos e colisões no navegador.
 
 ---
 
@@ -165,19 +210,19 @@ mortal-kombate-tads/
 1. Faça um **fork** do repositório.
 2. Crie uma branch para sua melhoria ou correção:
    ```bash
-   git checkout -b feat/meu-novo-lutador
+   git checkout -b feat/minha-melhoria
    ```
-3. Faça o commit das alterações seguindo o padrão do projeto:
+3. Faça o commit seguindo o padrão semântico do projeto:
    ```bash
    git commit -m "feat: adiciona novo personagem ao elenco"
    ```
-4. Envie para o seu fork (`git push origin feat/meu-novo-lutador`) e abra um **Pull Request**.
+4. Envie para o seu fork (`git push origin feat/minha-melhoria`) e abra um **Pull Request**.
 
 ---
 
 ## Licença
 
-Este projeto utiliza **licenciamento duplo**, conforme detalhado em [`license.md`](license.md):
+Este projeto utiliza **licenciamento duplo**, conforme detalhado em [license.md](https://www.google.com/search?q=license.md):
 
-- **Código-fonte (`index.html`, `js/`, `css/`):** licenciado sob a **Licença MIT**.
-- **Assets visuais e sonoros (`assets/`):** licenciados sob a **Creative Commons Atribuição-NãoComercial 4.0 Internacional ([CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/deed.pt-br))** — o uso comercial é proibido, exige-se atribuição aos autores e devem ser respeitados os direitos de imagem das pessoas retratadas nos personagens.
+- **Código-fonte (`index.html`, `js/`, `css/`, `server/`):** licenciado sob a **Licença MIT**.
+- **Assets visuais e sonoros (`assets/`):** licenciados sob a **Creative Commons Atribuição-NãoComercial 4.0 Internacional ([CC BY-NC 4.0](https://www.google.com/search?q=https%3A%2F%2Fcreativecommons.org%2Flicenses%2Fby-nc%2F4.0%2Fdeed.pt-br))** — o uso comercial é proibido, exige-se atribuição aos autores e devem ser respeitados os direitos de imagem das pessoas retratadas nos personagens.
