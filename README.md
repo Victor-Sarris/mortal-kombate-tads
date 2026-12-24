@@ -51,7 +51,7 @@ Por utilizar carregamento dinâmico de imagens e módulos via navegador, prefira
 ### 1. Clone o repositório
 
 ```bash
-git clone [https://github.com/Victor-Sarris/mortal-kombate-tads.git](https://github.com/Victor-Sarris/mortal-kombate-tads.git)
+git clone https://github.com/Victor-Sarris/mortal-kombate-tads.git
 cd mortal-kombate-tads
 ```
 
@@ -67,6 +67,18 @@ cd mortal-kombate-tads
   ```bash
   npx serve .
   ```
+
+### 3. Modo Multiplayer Online (opcional)
+
+Para jogar em rede (duas abas, LAN ou internet), suba o servidor WebSocket incluído na pasta `server/`:
+
+```bash
+cd server
+npm install
+npm start
+```
+
+Depois clique em **ONLINE** na tela de seleção de personagens para criar ou entrar em uma sala com código de 4 caracteres. Para publicar o servidor na nuvem com `wss://` (Fly.io em São Paulo, Render ou Railway), siga o passo a passo em [`server/README.md`](server/README.md).
 
 ---
 
@@ -90,10 +102,17 @@ mortal-kombate-tads/
 ├── index.html                  # Estrutura principal e carregamento dos módulos
 ├── license.md                  # Licenciamento duplo (MIT + CC BY-NC 4.0)
 ├── README.md                   # Documentação principal
+├── server/
+│   ├── server.js               # Servidor WebSocket (Node.js + ws) para salas 1v1
+│   ├── package.json            # Dependências do servidor
+│   ├── Dockerfile              # Imagem pronta para deploy em nuvem
+│   ├── fly.toml                # Configuração Fly.io (região São Paulo - gru)
+│   └── README.md               # Guia de execução local, LAN e deploy
 ├── css/
 │   ├── style.css               # Estilos globais
 │   ├── welcome.css             # Tela inicial arcade
 │   ├── characterSelect.css     # Tela de seleção de personagens
+│   ├── online.css              # Modal e badge do modo Multiplayer Online
 │   └── game.css                # Arena, HUD e layout de combate
 ├── js/
 │   ├── main.js                 # Ponto de entrada da aplicação
@@ -111,6 +130,8 @@ mortal-kombate-tads/
 │   ├── collision.js            # Hitboxes e colisões
 │   ├── renderer.js             # Renderização no Canvas API
 │   ├── ui.js                   # HUD, barras de vida e cronômetro
+│   ├── ai.js                   # Inteligência artificial (CPU Fácil/Médio/Difícil)
+│   ├── network.js              # Cliente WebSocket e lobby Online 1v1
 │   └── audio.js                # Controle de trilha e efeitos sonoros
 └── assets/
     ├── favicon.ico
