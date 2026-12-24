@@ -162,6 +162,10 @@
       };
     }
 
+    if (MK.FullscreenManager && typeof MK.FullscreenManager.init === "function") {
+      MK.FullscreenManager.init({ renderer: renderer });
+    }
+
     window.mortalKodeGame = game;
     window.mortalKodeAudio = audio;
   }
