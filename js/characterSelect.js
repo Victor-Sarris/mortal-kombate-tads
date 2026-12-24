@@ -74,9 +74,17 @@
 
   function createReservedIconSvg() {
     return (
-      '<svg class="cs-reserved-svg" viewBox="0 0 40 44" aria-hidden="true">' +
-      '<rect x="7" y="6" width="26" height="32" rx="2" fill="none" stroke="rgba(214,162,74,0.34)" stroke-width="1.4" stroke-dasharray="3 2"/>' +
-      '<text x="20" y="27" text-anchor="middle" font-family="Courier New, monospace" font-size="18" font-weight="700" fill="rgba(214,162,74,0.48)">?</text>' +
+      '<svg class="cs-reserved-svg" viewBox="0 0 40 44" shape-rendering="crispEdges" aria-hidden="true">' +
+      '<rect x="7" y="6" width="26" height="32" fill="none" stroke="rgba(214,162,74,0.34)" stroke-width="2" stroke-dasharray="4 2"/>' +
+      '<g fill="rgba(214,162,74,0.52)">' +
+      '<rect x="16" y="13" width="8" height="2"/>' +
+      '<rect x="14" y="15" width="2" height="3"/>' +
+      '<rect x="24" y="15" width="2" height="5"/>' +
+      '<rect x="22" y="20" width="2" height="2"/>' +
+      '<rect x="19" y="22" width="3" height="2"/>' +
+      '<rect x="19" y="24" width="2" height="3"/>' +
+      '<rect x="19" y="29" width="2" height="2"/>' +
+      "</g>" +
       "</svg>"
     );
   }
@@ -1218,7 +1226,7 @@
       ctx.restore();
 
       ctx.save();
-      ctx.font = "bold 8px 'Courier New', monospace";
+      ctx.font = "6px 'Press Start 2P', monospace";
       ctx.textAlign = "center";
       for (let i = 0; i < this._streams.length; i++) {
         const s = this._streams[i];
