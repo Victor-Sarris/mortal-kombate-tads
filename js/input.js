@@ -107,6 +107,21 @@
       this._processJustPressed.clear();
     }
 
+    setVirtualCode(code, pressed) {
+      if (!code || !this._codeToActions.has(code)) {
+        return;
+      }
+      if (pressed) {
+        if (!this._pressedCodes.has(code)) {
+          this._pressedCodes.add(code);
+          this._physicsJustPressed.add(code);
+          this._processJustPressed.add(code);
+        }
+      } else {
+        this._pressedCodes.delete(code);
+      }
+    }
+
     _handleKeyDown(event) {
       const code = event.code;
       if (!this._codeToActions.has(code)) {
