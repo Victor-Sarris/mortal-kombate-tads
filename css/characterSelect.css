@@ -715,12 +715,13 @@
   right: 0;
   bottom: 0;
   z-index: 2;
-  font-size: 4.4px;
+  font-size: 3.8px;
   font-weight: 400;
-  letter-spacing: 0.02em;
+  letter-spacing: 0;
+  line-height: 1.25;
   text-align: center;
-  padding: 2px 2px;
-  background: rgba(0, 0, 0, 0.78);
+  padding: 2px 1px;
+  background: rgba(0, 0, 0, 0.8);
   color: #f8e8c8;
   white-space: nowrap;
   overflow: hidden;
