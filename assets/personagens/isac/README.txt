@@ -1,0 +1,17 @@
+Mortal-Kode / TADS Edition - Isac
+
+Conteúdo:
+- portrait.png: retrato para a grade de seleção (fundo vermelho refeito, sem a etiqueta da prancha).
+- preview.png: arte ampliada com fundo transparente.
+- Uma pasta por animação, com frames PNG numerados e fundo transparente.
+- projectile/: bola de energia em 2 frames (o motor ainda não usa projétil).
+- spritesheet_original.png: prancha original para conferência.
+
+Padrão dos frames:
+- Altura fixa de 128 px em todas as animações (igual ao TARGET_HEIGHT do renderer.js, desenho 1:1).
+- Pés na base da imagem e quadril no centro horizontal, para o lutador não pular de lugar entre frames.
+- Escala corrigida por animação: na prancha o personagem muda de tamanho de uma linha para outra.
+
+Quantidade:
+idle 4 | walk 6 | jump 5 | crouch 5 | punch 6 | kick 5
+special 4 | block 4 | hurt 5 | victory 5 | defeat 5 | projectile 2
