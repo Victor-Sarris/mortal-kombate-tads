@@ -13,8 +13,6 @@
 
   const SPRITE_CONFIG = Object.freeze({
     TARGET_HEIGHT: 128.0,
-    // Resolução interna máxima: 3x o espaço lógico (640x360 -> 1920x1080)
-    MAX_RENDER_SCALE: 3,
     CROUCH_SCALE_Y: 0.92,
     FEET_OFFSET_Y: 2.0,
     FPS: Object.freeze({
@@ -51,8 +49,9 @@
       this.stage = stageElement;
       this.world = worldConstants;
 
-      this.renderScale = 0;
-      this._setRenderScale(1);
+      this.canvas.width = worldConstants.VIEW_W;
+      this.canvas.height = worldConstants.VIEW_H;
+      this.ctx.imageSmoothingEnabled = false;
 
       this.debugHitboxes = Boolean(cfg.debugHitboxes);
       this._bgImage = null;
@@ -102,24 +101,6 @@
       const vh = window.innerHeight;
       const scale = Math.min(vw / this.world.VIEW_W, vh / this.world.VIEW_H);
       this.stage.style.transform = "scale(" + scale + ")";
-      this._setRenderScale(scale * (window.devicePixelRatio || 1));
-    }
-
-    /**
-     * Ajusta a resolução interna do canvas ao tamanho real na tela. O jogo
-     * continua desenhando em coordenadas lógicas (640x360).
-     */
-    _setRenderScale(wanted) {
-      const max = SPRITE_CONFIG.MAX_RENDER_SCALE;
-      const next = Math.max(1, Math.min(max, Math.ceil((Number(wanted) || 1) - 0.05)));
-      if (next === this.renderScale) {
-        return;
-      }
-      this.renderScale = next;
-      this.canvas.width = this.world.VIEW_W * next;
-      this.canvas.height = this.world.VIEW_H * next;
-      this.ctx.imageSmoothingEnabled = false;
-      this.ctx.imageSmoothingQuality = "high";
     }
 
     triggerShake(intensity) {
@@ -187,7 +168,7 @@
       this._pauseMenu = state && state.visible ? state : null;
     }
 
-    render(fighters, delta) {
+    render(fighters, delta, projectiles) {
       const ctx = this.ctx;
       const nowSec = (typeof performance !== "undefined" ? performance.now() : Date.now()) / 1000.0;
       const dt =
@@ -210,7 +191,6 @@
           ? Math.round((Math.random() * 2 - 1) * this._shakeMagnitude * 0.7)
           : 0;
 
-      ctx.setTransform(this.renderScale, 0, 0, this.renderScale, 0, 0);
       ctx.save();
       if (shakeX !== 0 || shakeY !== 0) {
         ctx.translate(shakeX, shakeY);
@@ -227,6 +207,7 @@
           this._drawGroundShadow(ctx, fighters[i]);
         }
 
+        ctx.imageSmoothingEnabled = false;
         for (let i = 0; i < fighters.length; i++) {
           const fighter = fighters[i];
           const frame = this._selectSpriteFrame(fighter);
@@ -242,6 +223,7 @@
         }
       }
 
+      this._drawProjectiles(ctx, projectiles, fighters);
       this._drawParticlesAndRings(ctx);
       ctx.restore();
 
@@ -304,6 +286,79 @@
         const px = Math.round((cx + Math.cos(a) * rad) / p) * p;
         const py = Math.round((cy + Math.sin(a) * rad) / p) * p;
         ctx.fillRect(px, py, p, p);
+      }
+    }
+
+    _drawProjectiles(ctx, projectiles, fighters) {
+      if (!Array.isArray(projectiles) || projectiles.length === 0) {
+        return;
+      }
+
+      for (let i = 0; i < projectiles.length; i++) {
+        const proj = projectiles[i];
+        let owner = proj.owner;
+        if (!owner && Array.isArray(fighters)) {
+          owner = proj.ownerSide === 2 ? fighters[1] : fighters[0];
+        }
+
+        const frames =
+          owner &&
+          owner.assets &&
+          owner.assets.animations &&
+          Array.isArray(owner.assets.animations.projectile)
+            ? owner.assets.animations.projectile
+            : null;
+
+        ctx.save();
+        ctx.imageSmoothingEnabled = false;
+        const px = Math.round(proj.x);
+        const py = Math.round(proj.y);
+        const dir = proj.dir < 0 ? -1 : 1;
+
+        // Rastro sutil em pixel-art atrás do projétil
+        const trailColor = proj.accentColor || "#ffe047";
+        ctx.fillStyle = trailColor;
+        ctx.globalAlpha = 0.55;
+        ctx.fillRect(px - dir * 18, py - 4, 8, 8);
+        ctx.globalAlpha = 0.3;
+        ctx.fillRect(px - dir * 28, py - 2, 6, 4);
+        ctx.globalAlpha = 1.0;
+
+        if (frames && frames.length > 0) {
+          const idx = Math.floor((proj.age || 0) * 10) % frames.length;
+          const img = frames[idx];
+          const natW = img.naturalWidth || img.width || 64;
+          const natH = img.naturalHeight || img.height || 48;
+          const targetH = 44.0;
+          const scale = targetH / Math.max(1, natH);
+          const drawW = Math.round(natW * scale);
+          const drawH = Math.round(natH * scale);
+
+          ctx.translate(px, py);
+          if (dir < 0) {
+            ctx.scale(-1, 1);
+          }
+          ctx.drawImage(img, Math.round(-drawW * 0.5), Math.round(-drawH * 0.5), drawW, drawH);
+        } else {
+          // Fallback em pixel-art caso o sprite ainda esteja carregando
+          const mainColor = proj.color || "#ff8c2b";
+          ctx.fillStyle = "#141013";
+          ctx.fillRect(px - 16, py - 10, 32, 20);
+          ctx.fillStyle = mainColor;
+          ctx.fillRect(px - 14, py - 8, 28, 16);
+          ctx.fillStyle = trailColor;
+          ctx.fillRect(px - 8, py - 4, 16, 8);
+        }
+
+        if (this.debugHitboxes) {
+          const w = proj.w || 38.0;
+          const h = proj.h || 28.0;
+          ctx.strokeStyle = "#00ffea";
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(proj.x - w * 0.5, proj.y - h * 0.5, w, h);
+        }
+
+        ctx.restore();
       }
     }
 
@@ -631,7 +686,7 @@
           sy = (img.naturalHeight - sh) * 0.5;
         }
 
-        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingEnabled = false;
         ctx.drawImage(img, sx, sy, sw, sh, 0, 0, w, h);
 
         const grad = ctx.createLinearGradient(0, this.world.FLOOR_Y - 24, 0, h);
@@ -818,8 +873,6 @@
         ctx.globalAlpha = 0.72;
       }
 
-      // Sprites HD (384px): reduzir com suavização evita serrilhado
-      ctx.imageSmoothingEnabled = true;
       ctx.drawImage(img, -Math.round(drawW * 0.5), -drawH, drawW, drawH);
       ctx.restore();
     }
