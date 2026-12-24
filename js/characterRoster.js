@@ -173,7 +173,7 @@
       skins: [
         {
           id: "beatriz",
-          name: "Beatriz",
+          name: "Escarlate",
           portrait: "assets/personagens/jamily/skins/beatriz/portrait.png",
           preview: "assets/personagens/jamily/skins/beatriz/preview.png",
           description: "Mascarada e veloz, luta com energia escarlate.",
