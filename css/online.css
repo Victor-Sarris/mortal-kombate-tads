@@ -1,0 +1,210 @@
+/* Modal e controles do modo Multiplayer Online (pixel-art no padrão da HUD) */
+.cs-top-btn.is-online-active {
+  background: #14361a;
+  border-color: #2dff45;
+  color: #7dff8b;
+}
+
+.mk-online-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(8, 2, 4, 0.78);
+  font-family: "Press Start 2P", "Courier New", monospace;
+}
+
+.mk-online-backdrop.is-hidden {
+  display: none;
+}
+
+.mk-online-modal {
+  width: 344px;
+  padding: 12px 14px 10px;
+  background: #1a1216;
+  border: 2px solid #b89b86;
+  border-bottom-color: #6b5649;
+  border-right-color: #6b5649;
+  box-shadow:
+    inset 0 0 0 2px #42332a,
+    0 0 0 2px #141013,
+    4px 4px 0 #000000;
+  color: #f8f0dc;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mk-online-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 2px solid #42332a;
+  padding-bottom: 6px;
+}
+
+.mk-online-title {
+  margin: 0;
+  font-size: 8.5px;
+  font-weight: 400;
+  color: #ffe259;
+  text-shadow: 1px 1px 0 #000000;
+}
+
+.mk-online-close {
+  cursor: pointer;
+  background: #2b0a0c;
+  border: 1px solid #b89b86;
+  color: #ffd782;
+  font-family: inherit;
+  font-size: 6px;
+  padding: 2px 5px;
+  box-shadow: 1px 1px 0 #000000;
+}
+
+.mk-online-close:hover {
+  background: #c84b11;
+  color: #ffffff;
+}
+
+.mk-online-field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.mk-online-label {
+  font-size: 5px;
+  color: #c8b6a6;
+  letter-spacing: 0.04em;
+}
+
+.mk-online-input {
+  width: 100%;
+  box-sizing: border-box;
+  background: #0d080a;
+  border: 2px solid #6b5649;
+  color: #fff2cc;
+  font-family: inherit;
+  font-size: 6px;
+  padding: 5px 6px;
+  outline: none;
+}
+
+.mk-online-input:focus {
+  border-color: #ffe259;
+}
+
+.mk-online-row {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+}
+
+.mk-online-code-input {
+  width: 96px;
+  text-transform: uppercase;
+  text-align: center;
+  letter-spacing: 0.16em;
+  font-size: 8px;
+}
+
+.mk-online-btn {
+  flex: 1;
+  cursor: pointer;
+  background: #241714;
+  border: 2px solid #b89b86;
+  border-bottom-color: #6b5649;
+  border-right-color: #6b5649;
+  box-shadow: 0 0 0 1px #141013, 2px 2px 0 #000000;
+  color: #ffe259;
+  font-family: inherit;
+  font-size: 5.8px;
+  padding: 6px 6px;
+  text-shadow: 1px 1px 0 #000000;
+}
+
+.mk-online-btn:hover {
+  background: #c84b11;
+  border-color: #ffe38f;
+  color: #ffffff;
+}
+
+.mk-online-btn.is-primary {
+  background: #14361a;
+  border-color: #2dff45;
+  color: #7dff8b;
+}
+
+.mk-online-btn.is-primary:hover {
+  background: #1e6b29;
+  color: #ffffff;
+}
+
+.mk-online-btn.is-danger {
+  background: #3d0d10;
+  border-color: #ff4b52;
+  color: #ff9c9f;
+}
+
+.mk-online-room-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 8px;
+  background: #0d080a;
+  border: 2px solid #7d6556;
+}
+
+.mk-online-room-box.is-hidden {
+  display: none;
+}
+
+.mk-online-room-code {
+  font-size: 11px;
+  color: #2dff45;
+  letter-spacing: 0.14em;
+  text-shadow: 1px 1px 0 #000000;
+}
+
+.mk-online-status {
+  font-size: 5.2px;
+  line-height: 1.5;
+  color: #ffd782;
+  background: #120b0e;
+  border: 1px solid #42332a;
+  padding: 5px 6px;
+  min-height: 18px;
+}
+
+.mk-online-status.is-error {
+  color: #ff8c90;
+  border-color: #ff4b52;
+}
+
+.mk-online-status.is-ready {
+  color: #7dff8b;
+  border-color: #2dff45;
+}
+
+.mk-online-hud-badge {
+  position: absolute;
+  bottom: 5px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 12;
+  pointer-events: none;
+  font-family: "Press Start 2P", "Courier New", monospace;
+  font-size: 5px;
+  color: #7dff8b;
+  background: rgba(16, 10, 14, 0.86);
+  border: 1px solid #6b5649;
+  padding: 2px 6px;
+  text-shadow: 1px 1px 0 #000000;
+}
+
+.mk-online-hud-badge.is-hidden {
+  display: none;
+}

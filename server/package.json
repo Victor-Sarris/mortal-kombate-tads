@@ -1,0 +1,12 @@
+{
+  "name": "mortal-kode-server",
+  "version": "0.1.0",
+  "description": "Servidor WebSocket (Node.js + ws) para o MVP multiplayer online do Mortal-Kode TADS Edition",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  }
+}
