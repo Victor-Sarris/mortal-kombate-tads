@@ -275,17 +275,26 @@
       }
     }
 
+    _drawPixelRing(ctx, cx, cy, radius, color) {
+      const p = 2;
+      const rad = Math.max(p * 2, Math.round(radius / p) * p);
+      const steps = Math.max(12, Math.round((Math.PI * 2 * rad) / (p * 2.2)));
+      ctx.fillStyle = color;
+      for (let s = 0; s < steps; s++) {
+        const a = (Math.PI * 2 * s) / steps;
+        const px = Math.round((cx + Math.cos(a) * rad) / p) * p;
+        const py = Math.round((cy + Math.sin(a) * rad) / p) * p;
+        ctx.fillRect(px, py, p, p);
+      }
+    }
+
     _drawParticlesAndRings(ctx) {
       for (let i = 0; i < this._rings.length; i++) {
         const r = this._rings[i];
         const alpha = Math.max(0, r.life / r.maxLife);
         ctx.save();
-        ctx.globalAlpha = alpha * 0.85;
-        ctx.strokeStyle = r.color;
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(Math.round(r.x), Math.round(r.y), r.radius, 0, Math.PI * 2);
-        ctx.stroke();
+        ctx.globalAlpha = alpha * 0.9;
+        this._drawPixelRing(ctx, Math.round(r.x), Math.round(r.y), r.radius, r.color);
         ctx.restore();
       }
 
@@ -320,15 +329,15 @@
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
 
-        ctx.font = "900 22px 'Courier New', monospace";
+        ctx.font = "14px 'Press Start 2P', 'Courier New', monospace";
         ctx.lineWidth = 4;
-        ctx.strokeStyle = "#12060d";
+        ctx.strokeStyle = "#141013";
         ctx.strokeText(String(b.count) + " HITS!", 0, 0);
         ctx.fillStyle = b.count >= 4 ? "#ff4fd8" : b.count >= 3 ? "#ff8c2b" : "#ffe047";
         ctx.fillText(String(b.count) + " HITS!", 0, 0);
 
-        ctx.font = "700 9px 'Courier New', monospace";
-        ctx.strokeStyle = "#12060d";
+        ctx.font = "7px 'Press Start 2P', 'Courier New', monospace";
+        ctx.strokeStyle = "#141013";
         ctx.lineWidth = 3;
         ctx.strokeText("COMBO", 0, 16);
         ctx.fillStyle = "#ffffff";
@@ -337,32 +346,141 @@
       }
     }
 
+    _drawPixelDigit(ctx, digit, x, y, scale, topColor, mainColor, shadowColor) {
+      const GLYPHS = {
+        "0": ["01110", "11011", "11011", "11011", "11011", "11011", "01110"],
+        "1": ["00110", "01110", "00110", "00110", "00110", "00110", "01111"],
+        "2": ["01110", "11011", "00011", "00110", "01100", "11000", "11111"],
+        "3": ["11110", "00011", "00011", "01110", "00011", "00011", "11110"],
+        "4": ["00110", "01110", "11010", "11010", "11111", "00010", "00010"],
+        "5": ["11111", "11000", "11110", "00011", "00011", "11011", "01110"],
+        "6": ["01110", "11000", "11110", "11011", "11011", "11011", "01110"],
+        "7": ["11111", "00011", "00110", "00110", "01100", "01100", "01100"],
+        "8": ["01110", "11011", "11011", "01110", "11011", "11011", "01110"],
+        "9": ["01110", "11011", "11011", "01111", "00011", "00011", "01110"]
+      };
+      const rows = GLYPHS[digit];
+      if (!rows) {
+        return;
+      }
+      // Sombra pixelada escura (+scale em X e Y)
+      ctx.fillStyle = shadowColor;
+      for (let r = 0; r < rows.length; r++) {
+        for (let c = 0; c < rows[r].length; c++) {
+          if (rows[r][c] === "1") {
+            ctx.fillRect(x + c * scale + scale, y + r * scale + scale, scale, scale);
+          }
+        }
+      }
+      // Corpo do dígito com brilho superior em 2 tons
+      for (let r = 0; r < rows.length; r++) {
+        ctx.fillStyle = r < 2 ? topColor : mainColor;
+        for (let c = 0; c < rows[r].length; c++) {
+          if (rows[r][c] === "1") {
+            ctx.fillRect(x + c * scale, y + r * scale, scale, scale);
+          }
+        }
+      }
+    }
+
     _drawRoundTimer(ctx) {
       if (this._roundTimer === null) {
         return;
       }
-      const cx = this.world.VIEW_W * 0.5;
-      const boxW = 46;
-      const boxH = 26;
-      const x = Math.round(cx - boxW * 0.5);
-      const y = 12;
+      const p = 2; // Unidade de pixel-art (mesma escala 2x da HUD)
+      const cx = Math.round(this.world.VIEW_W * 0.5);
+      const w = 52; // 26 * 2px
+      const h = 32; // 16 * 2px
+      const x = Math.round(cx - w * 0.5);
+      const y = 14;
       const lowTime = this._roundTimer <= 10;
       const pulse = lowTime && Math.floor(this._animClock * 6) % 2 === 0;
       const text = String(this._roundTimer).padStart(2, "0");
 
+      const outline = "#141013";
+      const frameHi = lowTime && pulse ? "#ffb38a" : "#b89b86";
+      const frameMid = lowTime && pulse ? "#9c4333" : "#7d6556";
+      const frameSide = lowTime && pulse ? "#7a3024" : "#6b5649";
+      const frameDark = lowTime && pulse ? "#4f1a14" : "#42332a";
+      const innerBg = lowTime && pulse ? "#2b0c12" : "#181016";
+      const innerTop = lowTime && pulse ? "#1a060a" : "#100a0e";
+
       ctx.save();
-      ctx.fillStyle = "rgba(10, 6, 18, 0.84)";
-      ctx.fillRect(x, y, boxW, boxH);
+      ctx.imageSmoothingEnabled = false;
 
-      ctx.lineWidth = 2;
-      ctx.strokeStyle = lowTime ? (pulse ? "#ff3b30" : "#ff8c2b") : "#d9a441";
-      ctx.strokeRect(x + 1, y + 1, boxW - 2, boxH - 2);
+      // 1. Contorno externo chanfrado em pixel-art (#141013)
+      ctx.fillStyle = outline;
+      ctx.fillRect(x + 2 * p, y, w - 4 * p, h);
+      ctx.fillRect(x + p, y + p, w - 2 * p, h - 2 * p);
+      ctx.fillRect(x, y + 2 * p, w, h - 4 * p);
+      // Detalhe ornamental superior e inferior central
+      ctx.fillRect(cx - 5 * p, y - p, 10 * p, p);
+      ctx.fillRect(cx - 4 * p, y + h, 8 * p, p);
 
-      ctx.font = "900 17px 'Courier New', monospace";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillStyle = lowTime ? (pulse ? "#ff5252" : "#ffd166") : "#fff4d6";
-      ctx.fillText(text, cx, y + boxH * 0.5 + 1);
+      // 2. Corpo bronze/pedra da moldura (paleta idêntica às barras de vida)
+      ctx.fillStyle = frameMid;
+      ctx.fillRect(x + 2 * p, y + p, w - 4 * p, h - 2 * p);
+      ctx.fillRect(x + p, y + 2 * p, w - 2 * p, h - 4 * p);
+
+      // Bisel claro (topo e esquerda)
+      ctx.fillStyle = frameHi;
+      ctx.fillRect(x + 2 * p, y + p, w - 4 * p, p);
+      ctx.fillRect(x + p, y + 2 * p, p, h - 5 * p);
+      ctx.fillRect(cx - 4 * p, y, 8 * p, p);
+
+      // Bisel escuro (base e direita)
+      ctx.fillStyle = frameSide;
+      ctx.fillRect(x + w - 2 * p, y + 2 * p, p, h - 4 * p);
+      ctx.fillStyle = frameDark;
+      ctx.fillRect(x + 2 * p, y + h - 2 * p, w - 4 * p, p);
+      ctx.fillRect(cx - 3 * p, y + h - p, 6 * p, p);
+
+      // Rebites nos 4 cantos
+      ctx.fillStyle = frameDark;
+      ctx.fillRect(x + 2 * p, y + 2 * p, p, p);
+      ctx.fillRect(x + w - 3 * p, y + 2 * p, p, p);
+      ctx.fillRect(x + 2 * p, y + h - 3 * p, p, p);
+      ctx.fillRect(x + w - 3 * p, y + h - 3 * p, p, p);
+
+      // 3. Visor interno recuado com contorno preto
+      const ix = x + 3 * p;
+      const iy = y + 3 * p;
+      const iw = w - 6 * p;
+      const ih = h - 6 * p;
+      ctx.fillStyle = outline;
+      ctx.fillRect(ix - p, iy - p, iw + 2 * p, ih + 2 * p);
+      ctx.fillStyle = innerBg;
+      ctx.fillRect(ix, iy, iw, ih);
+      ctx.fillStyle = innerTop;
+      ctx.fillRect(ix, iy, iw, p);
+      ctx.fillStyle = lowTime ? (pulse ? "#ff5252" : "#b84a1e") : "#36262e";
+      ctx.fillRect(ix, iy + ih - p, iw, p);
+
+      // 4. Dígitos pixel-art 5x7 em escala 2x (10x14px cada)
+      const digitScale = 2;
+      const digitW = 5 * digitScale;
+      const digitH = 7 * digitScale;
+      const gap = 4;
+      const totalW = digitW * text.length + gap * (text.length - 1);
+      const startX = Math.round(cx - totalW * 0.5);
+      const startY = Math.round(iy + (ih - digitH) * 0.5);
+
+      const topColor = lowTime ? (pulse ? "#ffe3e3" : "#fff0b3") : "#fff8dc";
+      const mainColor = lowTime ? (pulse ? "#ff4d4d" : "#ffb703") : "#f2c14e";
+
+      for (let i = 0; i < text.length; i++) {
+        this._drawPixelDigit(
+          ctx,
+          text[i],
+          startX + i * (digitW + gap),
+          startY,
+          digitScale,
+          topColor,
+          mainColor,
+          "#09050a"
+        );
+      }
+
       ctx.restore();
     }
 
@@ -371,59 +489,104 @@
       if (!menu || !menu.visible) {
         return;
       }
+      const p = 2;
       const w = this.world.VIEW_W;
       const h = this.world.VIEW_H;
-      const cx = w * 0.5;
-      const boxW = 280;
-      const boxH = 186;
+      const cx = Math.round(w * 0.5);
+      const boxW = 328;
+      const boxH = 192;
       const bx = Math.round(cx - boxW * 0.5);
       const by = Math.round(h * 0.5 - boxH * 0.5);
 
+      const outline = "#141013";
+      const frameHi = "#b89b86";
+      const frameMid = "#7d6556";
+      const frameSide = "#6b5649";
+      const frameDark = "#42332a";
+
       ctx.save();
-      ctx.fillStyle = "rgba(7, 4, 14, 0.74)";
+      ctx.imageSmoothingEnabled = false;
+      ctx.fillStyle = "rgba(8, 4, 12, 0.78)";
       ctx.fillRect(0, 0, w, h);
 
-      ctx.fillStyle = "rgba(18, 11, 28, 0.96)";
-      ctx.fillRect(bx, by, boxW, boxH);
-      ctx.lineWidth = 2;
-      ctx.strokeStyle = "#d9a441";
-      ctx.strokeRect(bx + 1, by + 1, boxW - 2, boxH - 2);
+      // Moldura externa chanfrada pixel-art (mesmo padrão da HUD e timer 99)
+      ctx.fillStyle = outline;
+      ctx.fillRect(bx + 2 * p, by, boxW - 4 * p, boxH);
+      ctx.fillRect(bx + p, by + p, boxW - 2 * p, boxH - 2 * p);
+      ctx.fillRect(bx, by + 2 * p, boxW, boxH - 4 * p);
+
+      ctx.fillStyle = frameMid;
+      ctx.fillRect(bx + 2 * p, by + p, boxW - 4 * p, boxH - 2 * p);
+      ctx.fillRect(bx + p, by + 2 * p, boxW - 2 * p, boxH - 4 * p);
+
+      ctx.fillStyle = frameHi;
+      ctx.fillRect(bx + 2 * p, by + p, boxW - 4 * p, p);
+      ctx.fillRect(bx + p, by + 2 * p, p, boxH - 5 * p);
+
+      ctx.fillStyle = frameSide;
+      ctx.fillRect(bx + boxW - 2 * p, by + 2 * p, p, boxH - 4 * p);
+      ctx.fillStyle = frameDark;
+      ctx.fillRect(bx + 2 * p, by + boxH - 2 * p, boxW - 4 * p, p);
+
+      // Rebites nos 4 cantos
+      ctx.fillStyle = frameDark;
+      ctx.fillRect(bx + 2 * p, by + 2 * p, p, p);
+      ctx.fillRect(bx + boxW - 3 * p, by + 2 * p, p, p);
+      ctx.fillRect(bx + 2 * p, by + boxH - 3 * p, p, p);
+      ctx.fillRect(bx + boxW - 3 * p, by + boxH - 3 * p, p, p);
+
+      // Painel interno recuado
+      const ix = bx + 4 * p;
+      const iy = by + 4 * p;
+      const iw = boxW - 8 * p;
+      const ih = boxH - 8 * p;
+      ctx.fillStyle = outline;
+      ctx.fillRect(ix - p, iy - p, iw + 2 * p, ih + 2 * p);
+      ctx.fillStyle = "#181018";
+      ctx.fillRect(ix, iy, iw, ih);
+      ctx.fillStyle = "#100910";
+      ctx.fillRect(ix, iy, iw, p);
 
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
 
-      ctx.font = "900 22px 'Courier New', monospace";
+      ctx.font = "14px 'Press Start 2P', 'Courier New', monospace";
+      ctx.fillStyle = "#141013";
+      ctx.fillText("PAUSADO", cx + 2, by + 32 + 2);
       ctx.fillStyle = "#ffe066";
-      ctx.fillText("PAUSADO", cx, by + 28);
+      ctx.fillText("PAUSADO", cx, by + 32);
 
       const meta = [menu.modeLabel, menu.stageName ? "ARENA: " + menu.stageName : ""]
         .filter(Boolean)
-        .join("  ·  ");
+        .join(" · ");
       if (meta) {
-        ctx.font = "700 9px 'Courier New', monospace";
+        ctx.font = "6px 'Press Start 2P', 'Courier New', monospace";
         ctx.fillStyle = "#c9b8d9";
-        ctx.fillText(meta, cx, by + 48);
+        ctx.fillText(meta, cx, by + 54);
       }
 
       const options = menu.options || [];
       for (let i = 0; i < options.length; i++) {
-        const oy = by + 80 + i * 28;
+        const oy = by + 88 + i * 28;
         const selected = i === menu.selectedIndex;
         if (selected) {
-          ctx.fillStyle = "rgba(217, 164, 65, 0.22)";
-          ctx.fillRect(bx + 24, oy - 11, boxW - 48, 22);
-          ctx.strokeStyle = "#ffe066";
-          ctx.lineWidth = 1.5;
-          ctx.strokeRect(bx + 24, oy - 11, boxW - 48, 22);
+          const sx = bx + 28;
+          const sw = boxW - 56;
+          ctx.fillStyle = outline;
+          ctx.fillRect(sx - 2, oy - 12, sw + 4, 24);
+          ctx.fillStyle = "#d9a441";
+          ctx.fillRect(sx, oy - 10, sw, 20);
+          ctx.fillStyle = "#332218";
+          ctx.fillRect(sx + 2, oy - 8, sw - 4, 16);
         }
-        ctx.font = selected ? "900 13px 'Courier New', monospace" : "700 12px 'Courier New', monospace";
+        ctx.font = "9px 'Press Start 2P', 'Courier New', monospace";
         ctx.fillStyle = selected ? "#fff6d6" : "#a99bb8";
-        ctx.fillText((selected ? "▸ " : "") + options[i], cx, oy);
+        ctx.fillText((selected ? "> " : "") + options[i], cx, oy);
       }
 
-      ctx.font = "700 8px 'Courier New', monospace";
+      ctx.font = "5.5px 'Press Start 2P', 'Courier New', monospace";
       ctx.fillStyle = "#8f82a3";
-      ctx.fillText("W/S ou ↑/↓: navegar  ·  ENTER: confirmar  ·  ESC: voltar", cx, by + boxH - 14);
+      ctx.fillText("W/S: NAVEGAR · ENTER: OK · ESC: VOLTAR", cx, by + boxH - 18);
       ctx.restore();
     }
 
@@ -449,7 +612,7 @@
           sy = (img.naturalHeight - sh) * 0.5;
         }
 
-        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingEnabled = false;
         ctx.drawImage(img, sx, sy, sw, sh, 0, 0, w, h);
 
         const grad = ctx.createLinearGradient(0, this.world.FLOOR_Y - 24, 0, h);
@@ -593,11 +756,15 @@
       const radiusX = 28.0 * airFactor;
       const radiusY = 6.5 * airFactor;
 
+      const p = 2;
+      const sx = Math.round(fighter.x / p) * p;
+      const sy = Math.round((this.world.FLOOR_Y + 2.0) / p) * p;
+      const rw = Math.max(p * 4, Math.round(radiusX / p) * p);
       ctx.save();
       ctx.fillStyle = PALETTE.SHADOW;
-      ctx.beginPath();
-      ctx.ellipse(fighter.x, this.world.FLOOR_Y + 2.0, radiusX, radiusY, 0, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.fillRect(sx - rw, sy - p, rw * 2, p * 2);
+      ctx.fillRect(sx - rw + p * 2, sy - p * 2, (rw - p * 2) * 2, p);
+      ctx.fillRect(sx - rw + p * 2, sy + p, (rw - p * 2) * 2, p);
       ctx.restore();
     }
 

@@ -321,32 +321,34 @@
       aura.addColorStop(0.55, "rgba(180, 26, 0, 0.14)");
       aura.addColorStop(1, "rgba(0, 0, 0, 0)");
       ctx.fillStyle = aura;
-      ctx.beginPath();
-      ctx.arc(cx, cy, 138, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.fillRect(Math.round(cx - 140), Math.round(cy - 140), 280, 280);
 
       ctx.save();
-      ctx.strokeStyle = "rgba(255, 168, 56, 0.18)";
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.arc(cx, cy, 94, 0, Math.PI * 2);
-      ctx.stroke();
+      // Anel do selo em pixel-art (passos de 2px)
+      ctx.fillStyle = "rgba(255, 168, 56, 0.22)";
+      const ringSteps = 96;
+      for (let s = 0; s < ringSteps; s++) {
+        const ang = (s / ringSteps) * Math.PI * 2;
+        const px = Math.round((cx + Math.cos(ang) * 94) / 2) * 2;
+        const py = Math.round((cy + Math.sin(ang) * 94) / 2) * 2;
+        ctx.fillRect(px, py, 2, 2);
+      }
 
-      ctx.strokeStyle = "rgba(255, 110, 24, 0.14)";
-      ctx.lineWidth = 1;
+      // Raios externos em passos de 2px
       for (let i = 0; i < 12; i++) {
         const a = (i / 12) * Math.PI * 2 + t * 0.06;
-        const x1 = cx + Math.cos(a) * 94;
-        const y1 = cy + Math.sin(a) * 94;
-        const x2 = cx + Math.cos(a) * (i % 3 === 0 ? 110 : 102);
-        const y2 = cy + Math.sin(a) * (i % 3 === 0 ? 110 : 102);
-        ctx.beginPath();
-        ctx.moveTo(x1, y1);
-        ctx.lineTo(x2, y2);
-        ctx.stroke();
+        const maxR = i % 3 === 0 ? 110 : 102;
+        ctx.fillStyle = "rgba(255, 110, 24, 0.18)";
+        for (let r = 96; r <= maxR; r += 2) {
+          const rx = Math.round((cx + Math.cos(a) * r) / 2) * 2;
+          const ry = Math.round((cy + Math.sin(a) * r) / 2) * 2;
+          ctx.fillRect(rx, ry, 2, 2);
+        }
         if (i % 3 === 0) {
-          ctx.fillStyle = "rgba(255, 190, 75, 0.30)";
-          ctx.fillRect(Math.round(x2 - 2), Math.round(y2 - 2), 4, 4);
+          const nx = Math.round((cx + Math.cos(a) * maxR) / 2) * 2;
+          const ny = Math.round((cy + Math.sin(a) * maxR) / 2) * 2;
+          ctx.fillStyle = "rgba(255, 190, 75, 0.34)";
+          ctx.fillRect(nx - 2, ny - 2, 4, 4);
         }
       }
       ctx.restore();
@@ -354,7 +356,7 @@
 
     _drawCodeStreams(ctx, t) {
       ctx.save();
-      ctx.font = "bold 9px 'Courier New', monospace";
+      ctx.font = "6px 'Press Start 2P', monospace";
       ctx.textAlign = "center";
       for (let i = 0; i < this._streams.length; i++) {
         const s = this._streams[i];

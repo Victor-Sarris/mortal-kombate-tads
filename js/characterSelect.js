@@ -74,9 +74,17 @@
 
   function createReservedIconSvg() {
     return (
-      '<svg class="cs-reserved-svg" viewBox="0 0 40 44" aria-hidden="true">' +
-      '<rect x="7" y="6" width="26" height="32" rx="2" fill="none" stroke="rgba(214,162,74,0.34)" stroke-width="1.4" stroke-dasharray="3 2"/>' +
-      '<text x="20" y="27" text-anchor="middle" font-family="Courier New, monospace" font-size="18" font-weight="700" fill="rgba(214,162,74,0.48)">?</text>' +
+      '<svg class="cs-reserved-svg" viewBox="0 0 40 44" shape-rendering="crispEdges" aria-hidden="true">' +
+      '<rect x="7" y="6" width="26" height="32" fill="none" stroke="rgba(214,162,74,0.34)" stroke-width="2" stroke-dasharray="4 2"/>' +
+      '<g fill="rgba(214,162,74,0.52)">' +
+      '<rect x="16" y="13" width="8" height="2"/>' +
+      '<rect x="14" y="15" width="2" height="3"/>' +
+      '<rect x="24" y="15" width="2" height="5"/>' +
+      '<rect x="22" y="20" width="2" height="2"/>' +
+      '<rect x="19" y="22" width="3" height="2"/>' +
+      '<rect x="19" y="24" width="2" height="3"/>' +
+      '<rect x="19" y="29" width="2" height="2"/>' +
+      "</g>" +
       "</svg>"
     );
   }
@@ -453,7 +461,30 @@
       this.modeButton.setAttribute("aria-pressed", isCpu ? "true" : "false");
     }
 
+    _arrangeTopbar() {
+      if (!this.container) {
+        return;
+      }
+      const topbar = this.container.querySelector(".cs-topbar");
+      const credits = topbar ? topbar.querySelector(".arcade-credits") : null;
+      const backBtn = this.container.querySelector("#cs-btn-back");
+      if (!topbar || !credits || !backBtn) {
+        return;
+      }
+      let leftGroup = topbar.querySelector(".cs-topbar-left");
+      if (!leftGroup) {
+        leftGroup = document.createElement("div");
+        leftGroup.className = "cs-topbar-left";
+        topbar.insertBefore(leftGroup, credits);
+        leftGroup.appendChild(credits);
+      }
+      if (backBtn.parentNode !== leftGroup) {
+        leftGroup.appendChild(backBtn);
+      }
+    }
+
     _ensureStageButton() {
+      this._arrangeTopbar();
       if (this.stageButton || !this.container) {
         return;
       }
@@ -1039,26 +1070,84 @@
       }
     }
 
+    _ensureZoneElements() {
+      if (!this.zoneEl) {
+        return null;
+      }
+      let thumb = this.zoneEl.querySelector(".cs-zone-thumb");
+      let textEl = this.zoneEl.querySelector(".cs-zone-text");
+      let hintEl = this.zoneEl.querySelector(".cs-zone-hint");
+      if (!thumb || !textEl || !hintEl) {
+        this.zoneEl.textContent = "";
+        thumb = document.createElement("span");
+        thumb.className = "cs-zone-thumb";
+        textEl = document.createElement("span");
+        textEl.className = "cs-zone-text";
+        hintEl = document.createElement("span");
+        hintEl.className = "cs-zone-hint";
+        hintEl.textContent = "C";
+        hintEl.title = "Pressione C ou clique para trocar cenário";
+        this.zoneEl.appendChild(thumb);
+        this.zoneEl.appendChild(textEl);
+        this.zoneEl.appendChild(hintEl);
+      }
+      return { thumb: thumb, textEl: textEl, hintEl: hintEl };
+    }
+
     _updateZoneBanner() {
       if (!this.zoneEl || this._transitioning) {
         return;
       }
-      const stageName =
+      const els = this._ensureZoneElements();
+      if (!els) {
+        return;
+      }
+      const stage =
         MK.GameManager && typeof MK.GameManager.getSelectedStage === "function"
-          ? MK.GameManager.getSelectedStage().name
+          ? MK.GameManager.getSelectedStage()
           : null;
+      const stageName = stage ? stage.name : null;
+      const stageImg = stage ? stage.image : null;
+      const isRandom = stage && stage.id === "random";
+
+      if (isRandom || !stageImg) {
+        let randEl = els.thumb.querySelector(".cs-zone-thumb-random");
+        if (!randEl) {
+          els.thumb.innerHTML = "";
+          randEl = document.createElement("span");
+          randEl.className = "cs-zone-thumb-random";
+          randEl.textContent = "?";
+          els.thumb.appendChild(randEl);
+        }
+      } else {
+        let imgEl = els.thumb.querySelector("img");
+        if (!imgEl) {
+          els.thumb.innerHTML = "";
+          imgEl = document.createElement("img");
+          imgEl.alt = stageName || "Arena";
+          els.thumb.appendChild(imgEl);
+        }
+        if (imgEl.getAttribute("src") !== stageImg) {
+          imgEl.setAttribute("src", stageImg);
+        }
+        if (imgEl.getAttribute("alt") !== (stageName || "Arena")) {
+          imgEl.setAttribute("alt", stageName || "Arena");
+        }
+      }
+
       const baseLabel = stageName
-        ? "KOMBAT ZONE: " + stageName + "  (C: TROCAR)"
+        ? "KOMBAT ZONE: " + stageName
         : MK.CharacterRoster
           ? MK.CharacterRoster.LAYOUT_CONFIG.zoneLabel
           : "KOMBAT ZONE: LAB-TADS";
       const sameSlot = this._p1Slot === this._p2Slot;
       const slot = this._gridData ? this._gridData.slots[this._p1Slot] : null;
       if (sameSlot && slot && !slot.isReserved) {
-        this.zoneEl.textContent = baseLabel + " · MIRROR";
+        els.textEl.textContent = baseLabel + " · MIRROR";
       } else {
-        this.zoneEl.textContent = baseLabel;
+        els.textEl.textContent = baseLabel;
       }
+      els.hintEl.style.display = stageName ? "" : "none";
     }
 
     _tick(now) {
@@ -1137,7 +1226,7 @@
       ctx.restore();
 
       ctx.save();
-      ctx.font = "bold 8px 'Courier New', monospace";
+      ctx.font = "6px 'Press Start 2P', monospace";
       ctx.textAlign = "center";
       for (let i = 0; i < this._streams.length; i++) {
         const s = this._streams[i];

@@ -262,6 +262,7 @@
             }
           } else {
             this.hud.setCenter("");
+            this.hud.setSubtitle("");
             this._setControl(true);
             this.phase = Phase.FIGHT;
             this.phaseTime = 0.0;
@@ -422,6 +423,9 @@
     }
 
     _syncPauseOverlay() {
+      if (this.hud && typeof this.hud.setOverlayHidden === "function") {
+        this.hud.setOverlayHidden(this.paused);
+      }
       if (!this.renderer || typeof this.renderer.setPauseMenu !== "function") {
         return;
       }
