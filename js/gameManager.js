@@ -74,6 +74,8 @@
     characterCatalog: [],
     p1Index: 0,
     p2Index: 1,
+    p1Skin: 0,
+    p2Skin: 0,
     roundsToWin: 2,
     allowMirrorMatch: true,
     gameMode: "2p",
@@ -186,18 +188,25 @@
       return playableStages[Math.floor(Math.random() * playableStages.length)] || STAGES[0];
     },
 
-    selectCharacter: function (playerNum, index) {
+    selectCharacter: function (playerNum, index, skinIndex) {
       if (this.roster.length === 0) {
         return null;
       }
       const clamped = clampIndex(index, 0, this.roster.length - 1);
-      const entry = this.characterCatalog[clamped] || null;
+      const base = this.characterCatalog[clamped] || null;
+      const entry =
+        base && MK.CharacterRoster
+          ? MK.CharacterRoster.getSkin(base, skinIndex)
+          : base;
+      const skin = entry ? entry.skinIndex | 0 : 0;
 
       if (playerNum === 1) {
         this.p1Index = clamped;
+        this.p1Skin = skin;
         this.selectedCharacters.p1 = entry;
       } else if (playerNum === 2) {
         this.p2Index = clamped;
+        this.p2Skin = skin;
         this.selectedCharacters.p2 = entry;
       }
 
@@ -224,6 +233,8 @@
       return {
         p1Index: this.p1Index,
         p2Index: this.p2Index,
+        p1Skin: this.p1Skin,
+        p2Skin: this.p2Skin,
         p1: this.selectedCharacters.p1,
         p2: this.selectedCharacters.p2,
         p1Data: this.p1Data(),
@@ -236,12 +247,24 @@
       };
     },
 
+    /** Ficha do lutador com a cor e o especial da skin escolhida (atributos iguais). */
+    _dataWithSkin: function (index, entry) {
+      const data = this.roster[clampIndex(index, 0, this.roster.length - 1)];
+      if (!data || !entry || !entry.skinIndex) {
+        return data;
+      }
+      return Object.assign(Object.create(Object.getPrototypeOf(data)), data, {
+        color: entry.color,
+        specialName: entry.specialName
+      });
+    },
+
     p1Data: function () {
-      return this.roster[clampIndex(this.p1Index, 0, this.roster.length - 1)];
+      return this._dataWithSkin(this.p1Index, this.selectedCharacters.p1);
     },
 
     p2Data: function () {
-      return this.roster[clampIndex(this.p2Index, 0, this.roster.length - 1)];
+      return this._dataWithSkin(this.p2Index, this.selectedCharacters.p2);
     }
   };
 

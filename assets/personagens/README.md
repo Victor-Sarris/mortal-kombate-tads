@@ -90,6 +90,37 @@ const ADDITIONAL_CHARACTERS = [
    - Se mais de 12 personagens forem cadastrados, novas linhas são criadas automaticamente na grade mantendo o alinhamento e a proporção das células.
    - O `GameManager` (`js/gameManager.js`) e o motor de combate (`js/game.js`) recebem automaticamente o personagem escolhido e o pacote `f.assets` carregado pelo `CharacterLoader`.
 
+## Como adicionar uma skin
+
+Skins são visuais alternativos de um personagem que já existe. Elas trocam **só a aparência** (imagens, cores e textos): vida, velocidade e dano são sempre os do personagem.
+
+1. Coloque os arquivos em `assets/personagens/<personagem>/skins/<skin>/`, com a mesma estrutura de um personagem (`portrait.png`, `preview.png` e uma pasta por animação).
+2. Em `js/characterRoster.js`, adicione a skin na lista `skins` do personagem (veja a Jamily como exemplo):
+
+```javascript
+skinName: "Original", // rótulo do visual padrão (opcional)
+skins: [
+  {
+    id: "beatriz",
+    name: "Beatriz",
+    portrait: "assets/personagens/jamily/skins/beatriz/portrait.png",
+    preview: "assets/personagens/jamily/skins/beatriz/preview.png",
+    color: "#a3182b",             // opcional
+    accentColor: "#ff5a63",       // opcional
+    specialName: "Rajada Escarlate", // opcional
+    animations: {
+      idle: buildFrames("jamily/skins/beatriz", "idle", 4),
+      walk: buildFrames("jamily/skins/beatriz", "walk", 6)
+      // ...demais animações
+    }
+  }
+]
+```
+
+- Pode cadastrar quantas skins quiser. O que a skin não declarar é herdado do personagem.
+- O seletor de skin aparece sozinho na tela de seleção quando o personagem tem mais de uma. Teclas: `G` (Jogador 1) e `Num2` ou `K` (Jogador 2), ou clique/toque nas setas do painel.
+- No modo online, quem cria a sala escolhe os lutadores e as skins dos dois lados.
+
 ## Regras de carregamento (`js/characterLoader.js`)
 
 - Funciona tanto abrindo `index.html` via `file://` quanto em servidor HTTP local (sem `fetch()`, sem CORS).

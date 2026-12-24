@@ -169,6 +169,32 @@
         victory: buildFrames("jamily", "victory", 5),
         defeat: buildFrames("jamily", "defeat", 5),
       },
+      skinName: "Original",
+      skins: [
+        {
+          id: "beatriz",
+          name: "Beatriz",
+          portrait: "assets/personagens/jamily/skins/beatriz/portrait.png",
+          preview: "assets/personagens/jamily/skins/beatriz/preview.png",
+          description: "Mascarada e veloz, luta com energia escarlate.",
+          color: "#a3182b",
+          accentColor: "#ff5a63",
+          specialName: "Rajada Escarlate",
+          animations: {
+            idle: buildFrames("jamily/skins/beatriz", "idle", 4),
+            walk: buildFrames("jamily/skins/beatriz", "walk", 6),
+            jump: buildFrames("jamily/skins/beatriz", "jump", 5),
+            crouch: buildFrames("jamily/skins/beatriz", "crouch", 5),
+            punch: buildFrames("jamily/skins/beatriz", "punch", 6),
+            kick: buildFrames("jamily/skins/beatriz", "kick", 5),
+            special: buildFrames("jamily/skins/beatriz", "special", 4),
+            block: buildFrames("jamily/skins/beatriz", "block", 4),
+            hurt: buildFrames("jamily/skins/beatriz", "hurt", 5),
+            victory: buildFrames("jamily/skins/beatriz", "victory", 5),
+            defeat: buildFrames("jamily/skins/beatriz", "defeat", 5),
+          },
+        },
+      ],
       playable: true,
     },
     {
@@ -273,6 +299,40 @@
       },
       playable: true,
     },
+    {
+      id: "james",
+      code: "08",
+      name: "James",
+      portrait: "assets/personagens/james/portrait.png",
+      preview: "assets/personagens/james/preview.png",
+      description:
+        "Calmo de polo branca, guarda a energia dourada para o golpe certo.",
+      color: "#e0a020",
+      accentColor: "#ffd166",
+      specialName: "Golpe Dourado",
+      stats: {
+        maxHealth: 100,
+        walkSpeed: 235.0,
+        jumpForce: 525.0,
+        punchDamage: 8,
+        kickDamage: 12,
+        specialDamage: 20,
+      },
+      animations: {
+        idle: buildFrames("james", "idle", 4),
+        walk: buildFrames("james", "walk", 6),
+        jump: buildFrames("james", "jump", 5),
+        crouch: buildFrames("james", "crouch", 5),
+        punch: buildFrames("james", "punch", 6),
+        kick: buildFrames("james", "kick", 5),
+        special: buildFrames("james", "special", 4),
+        block: buildFrames("james", "block", 4),
+        hurt: buildFrames("james", "hurt", 5),
+        victory: buildFrames("james", "victory", 5),
+        defeat: buildFrames("james", "defeat", 5),
+      },
+      playable: true,
+    },
   ];
 
   /**
@@ -312,9 +372,66 @@
     //     victory: [],
     //     defeat: []
     //   },
+    //   skinName: "Original", // rótulo do visual padrão (opcional)
+    //   skins: [              // visuais extras (opcional); só muda a aparência
+    //     {
+    //       id: "nome_da_skin",
+    //       name: "NOME DA SKIN",
+    //       portrait: "assets/personagens/personagem_03/skins/nome_da_skin/portrait.png",
+    //       preview: "assets/personagens/personagem_03/skins/nome_da_skin/preview.png",
+    //       animations: {
+    //         idle: buildFrames("personagem_03/skins/nome_da_skin", "idle", 4)
+    //       }
+    //     }
+    //   ],
     //   playable: true
     // }
   ];
+
+  const ANIMATION_KEYS = Object.freeze([
+    "idle",
+    "walk",
+    "jump",
+    "crouch",
+    "punch",
+    "kick",
+    "special",
+    "block",
+    "hurt",
+    "victory",
+    "defeat",
+  ]);
+
+  /**
+   * Monta uma skin a partir do personagem base. A skin troca só a aparência
+   * (imagens, cores e textos): os atributos de luta são sempre os do base.
+   * O que a skin não declarar é herdado dele.
+   */
+  function normalizeSkin(raw, base, skinIndex) {
+    const anims = raw.animations || {};
+    const animations = {};
+    for (let i = 0; i < ANIMATION_KEYS.length; i++) {
+      const key = ANIMATION_KEYS[i];
+      animations[key] =
+        Array.isArray(anims[key]) && anims[key].length > 0
+          ? anims[key].slice()
+          : base.animations[key];
+    }
+    return Object.freeze(
+      Object.assign({}, base, {
+        skinIndex: skinIndex,
+        skinId: raw.id || "skin_" + (skinIndex + 1),
+        skinName: raw.name || "Skin " + (skinIndex + 1),
+        portrait: raw.portrait || base.portrait,
+        preview: raw.preview || base.preview,
+        description: raw.description || base.description,
+        color: raw.color || base.color,
+        accentColor: raw.accentColor || raw.color || base.accentColor,
+        specialName: raw.specialName || base.specialName,
+        animations: Object.freeze(animations),
+      }),
+    );
+  }
 
   function normalizeEntry(raw, index) {
     const code = raw.code
@@ -323,7 +440,8 @@
     const stats = raw.stats || {};
     const anims = raw.animations || {};
 
-    return Object.freeze({
+    const skins = [];
+    const entry = {
       rosterIndex: index,
       id: raw.id || "personagem_" + code,
       code: code,
@@ -357,7 +475,20 @@
         defeat: Array.isArray(anims.defeat) ? anims.defeat.slice() : [],
       }),
       playable: raw.playable !== false,
-    });
+      skinIndex: 0,
+      skinId: "original",
+      skinName: raw.skinName || "Original",
+      skins: skins,
+    };
+
+    // skins[0] é sempre o visual padrão; as demais vêm de raw.skins, na ordem.
+    skins.push(entry);
+    const extras = Array.isArray(raw.skins) ? raw.skins : [];
+    for (let i = 0; i < extras.length; i++) {
+      skins.push(normalizeSkin(extras[i] || {}, entry, i + 1));
+    }
+    Object.freeze(skins);
+    return Object.freeze(entry);
   }
 
   function buildCatalog() {
@@ -378,6 +509,16 @@
       }
     }
     return null;
+  }
+
+  /** Skins disponíveis do personagem (a posição 0 é o visual padrão). */
+  function getSkins(entry) {
+    return entry && Array.isArray(entry.skins) ? entry.skins : [];
+  }
+
+  /** Devolve o personagem já vestido com a skin; índice inválido cai no padrão. */
+  function getSkin(entry, skinIndex) {
+    return getSkins(entry)[skinIndex | 0] || entry || null;
   }
 
   function toFighterDataList() {
@@ -440,6 +581,8 @@
     buildFrames: buildFrames,
     all: all,
     getById: getById,
+    getSkins: getSkins,
+    getSkin: getSkin,
     toFighterDataList: toFighterDataList,
     getGridSlots: getGridSlots,
   });

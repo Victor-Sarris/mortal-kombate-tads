@@ -17,6 +17,7 @@ Jogo de luta arcade 2D inspirado nos clássicos dos anos 90 com temática de **A
 
 - **Tela inicial estilo arcade** com navegação via clique, `Enter` ou `Espaço` (`welcome.js`).
 - **Seleção de personagens (P1 vs. P2)** com grade, retratos, prévia e painel de informações (`characterSelect.js`).
+- **Skins por personagem**: troque o visual ainda na seleção, sem mudar os atributos de luta (`characterRoster.js`, `characterSelect.js`).
 - **Sistema modular de sprites** com carregamento dinâmico por ação (`characterLoader.js`, `characterRoster.js`).
 - **Combate 2D em Canvas API** com detecção de colisão, estados de lutador e interface de batalha (`combat.js`, `collision.js`, `player.js`, `renderer.js`, `ui.js`).
 - **Gerenciamento centralizado de estados e áudio** (`gameManager.js`, `game.js`, `audio.js`).
@@ -89,6 +90,7 @@ Depois clique em **ONLINE** na tela de seleção de personagens para criar ou en
 | **Tela inicial**          | Iniciar (`PRESS START`)         | Clique, `Enter` ou `Espaço` |
 | **Seleção de personagem** | Navegar (Jogador 1 / Jogador 2) | `WASD` e `Setas`            |
 | **Seleção de personagem** | Confirmar escolha               | `Enter`                     |
+| **Seleção de personagem** | Trocar skin (J1 / J2)           | `G` e `Num2` (ou `K`)       |
 | **Seleção de personagem** | Voltar / Cancelar               | `Esc`                       |
 
 Para consultar ou personalizar o mapeamento completo das teclas de combate (soco, chute, defesa, pulo e especial), verifique o arquivo [`js/input.js`](js/input.js).
