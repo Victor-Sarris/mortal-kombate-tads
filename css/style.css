@@ -12,7 +12,9 @@ body {
   height: 100%;
   overflow: hidden;
   background-color: #000000;
-  font-family: "Noto Sans", "Segoe UI", Arial, sans-serif;
+  font-family: "Press Start 2P", "Courier New", monospace;
+  -webkit-font-smoothing: none;
+  font-smooth: never;
 }
 
 #viewport {
