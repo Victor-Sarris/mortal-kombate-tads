@@ -8,7 +8,7 @@
   background-color: #160103;
   user-select: none;
   color: #f8f0dc;
-  font-family: "Courier New", "DejaVu Sans Mono", monospace;
+  font-family: "Press Start 2P", "Courier New", monospace;
 }
 
 #welcome-screen.is-hidden {
@@ -74,31 +74,34 @@
 }
 
 .arcade-credits {
-  font-size: 8px;
-  font-weight: 700;
-  letter-spacing: 0.14em;
+  font-size: 6px;
+  font-weight: 400;
+  letter-spacing: 0.08em;
   color: #f0c264;
-  text-shadow:
-    1px 1px 0 #000000,
-    0 0 6px rgba(255, 140, 20, 0.35);
+  text-shadow: 1px 1px 0 #000000;
 }
 
 .arcade-sfx-btn {
   pointer-events: auto;
   cursor: pointer;
-  background: rgba(18, 2, 4, 0.82);
-  border: 1px solid #b58435;
+  background: #1a0709;
+  border: 2px solid #b89b86;
+  border-bottom-color: #6b5649;
+  border-right-color: #6b5649;
+  box-shadow:
+    0 0 0 1px #141013,
+    2px 2px 0 #000000;
   color: #ffd782;
-  padding: 1px 6px;
+  padding: 2px 5px;
   font-family: inherit;
-  font-size: 7.5px;
-  font-weight: 700;
-  letter-spacing: 0.1em;
+  font-size: 5.5px;
+  font-weight: 400;
+  letter-spacing: 0.06em;
   text-shadow: 1px 1px 0 #000000;
   transition:
-    background-color 140ms ease,
-    color 140ms ease,
-    border-color 140ms ease;
+    background-color 100ms steps(2),
+    color 100ms steps(2),
+    border-color 100ms steps(2);
 }
 
 .arcade-sfx-btn:hover,
@@ -165,51 +168,42 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 2px 14px;
-  background: linear-gradient(
-    180deg,
-    rgba(46, 6, 8, 0.94),
-    rgba(14, 1, 2, 0.94)
-  );
-  border-top: 1px solid #f0b24a;
-  border-bottom: 1px solid #9f4b10;
-  border-left: 1px solid #c97f26;
-  border-right: 1px solid #c97f26;
+  padding: 3px 12px;
+  background: #240709;
+  border: 2px solid #b89b86;
+  border-bottom-color: #6b5649;
+  border-right-color: #6b5649;
   color: #ffd97a;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.28em;
-  text-shadow:
-    1px 1px 0 #000000,
-    0 0 8px rgba(255, 136, 16, 0.55);
+  font-size: 7.5px;
+  font-weight: 400;
+  letter-spacing: 0.16em;
+  text-shadow: 1px 1px 0 #000000;
   box-shadow:
-    0 2px 0 #000000,
-    0 0 12px rgba(255, 90, 0, 0.28);
+    0 0 0 1px #141013,
+    2px 2px 0 #000000;
   animation: mk-fade-up 480ms ease-out 260ms both;
 }
 
 .sub-ornament {
-  width: 6px;
-  height: 6px;
+  width: 5px;
+  height: 5px;
   background: #ff9d2e;
-  transform: rotate(45deg);
-  box-shadow: 0 0 5px #ff6200;
+  box-shadow: 1px 1px 0 #000000;
 }
 
 .welcome-tagline {
-  margin-top: 8px;
-  font-family:
-    "Liberation Sans Narrow", "Arial Narrow", Impact, "Noto Sans", sans-serif;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
+  margin-top: 9px;
+  font-family: "Press Start 2P", "Courier New", monospace;
+  font-size: 6.5px;
+  font-weight: 400;
+  letter-spacing: 0.04em;
   color: #fff2cc;
   text-align: center;
   text-shadow:
     1px 1px 0 #000000,
     -1px -1px 0 #000000,
-    0 2px 4px rgba(0, 0, 0, 0.95),
-    0 0 10px rgba(255, 96, 0, 0.42);
+    1px -1px 0 #000000,
+    -1px 1px 0 #000000;
   animation: mk-fade-up 520ms ease-out 380ms both;
 }
 
@@ -226,35 +220,31 @@
   appearance: none;
   background: transparent;
   border: none;
-  padding: 4px 18px;
+  padding: 4px 16px;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  font-family: "Courier New", "DejaVu Sans Mono", monospace;
-  font-size: 19px;
-  font-weight: 900;
-  letter-spacing: 0.14em;
+  font-family: "Press Start 2P", "Courier New", monospace;
+  font-size: 13px;
+  font-weight: 400;
+  letter-spacing: 0.08em;
   color: #2dff45;
   text-shadow:
     2px 2px 0 #000000,
     -1px -1px 0 #000000,
     1px -1px 0 #000000,
-    -1px 1px 0 #000000,
-    0 0 10px rgba(45, 255, 69, 0.72);
+    -1px 1px 0 #000000;
   animation: mk-press-blink 1.15s steps(2, start) infinite;
   transition:
-    transform 120ms ease,
-    color 120ms ease,
-    text-shadow 120ms ease;
+    transform 100ms steps(2),
+    color 100ms steps(2);
 }
 
 .cta-cursor {
-  font-size: 14px;
+  font-size: 10px;
   opacity: 0;
-  transition:
-    opacity 120ms ease,
-    transform 120ms ease;
+  transition: opacity 100ms steps(2);
 }
 
 #btn-press-start:hover,
@@ -283,10 +273,10 @@
 }
 
 .welcome-controls-hint {
-  font-size: 8px;
-  font-weight: 700;
-  letter-spacing: 0.14em;
-  color: rgba(232, 224, 210, 0.78);
+  font-size: 5.5px;
+  font-weight: 400;
+  letter-spacing: 0.06em;
+  color: rgba(232, 224, 210, 0.82);
   text-shadow: 1px 1px 0 #000000;
 }
 
@@ -294,30 +284,28 @@
   position: absolute;
   left: 0;
   right: 0;
-  bottom: 4px;
+  bottom: 5px;
   z-index: 6;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 2px;
+  gap: 3px;
   pointer-events: none;
   text-align: center;
 }
 
 .footer-primary {
-  font-size: 7.5px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
+  font-size: 5.5px;
+  font-weight: 400;
+  letter-spacing: 0.04em;
   color: #f2f2f2;
-  text-shadow:
-    1px 1px 0 #000000,
-    0 0 4px #000000;
+  text-shadow: 1px 1px 0 #000000;
 }
 
 .footer-secondary {
-  font-size: 6.5px;
-  font-weight: 700;
-  letter-spacing: 0.1em;
+  font-size: 4.8px;
+  font-weight: 400;
+  letter-spacing: 0.06em;
   color: #d9a156;
   text-shadow: 1px 1px 0 #000000;
 }
