@@ -74,10 +74,17 @@
   pointer-events: none;
 }
 
+.cs-topbar-left {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  pointer-events: auto;
+}
+
 .cs-topbar-actions {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   pointer-events: auto;
 }
 
@@ -86,11 +93,12 @@
   background: rgba(18, 2, 4, 0.86);
   border: 1px solid #b58435;
   color: #ffd782;
-  padding: 1px 5px;
+  padding: 1px 4px;
   font-family: inherit;
-  font-size: 6.5px;
+  font-size: 6px;
   font-weight: 700;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
   text-shadow: 1px 1px 0 #000000;
   transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
 }
