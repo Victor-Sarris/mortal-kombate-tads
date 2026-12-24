@@ -620,15 +620,27 @@
   background:
     repeating-linear-gradient(
       -45deg,
-      rgba(255, 255, 255, 0.025) 0px,
-      rgba(255, 255, 255, 0.025) 3px,
-      rgba(0, 0, 0, 0.25) 3px,
-      rgba(0, 0, 0, 0.25) 6px
+      rgba(255, 255, 255, 0.014) 0px,
+      rgba(255, 255, 255, 0.014) 3px,
+      rgba(0, 0, 0, 0.28) 3px,
+      rgba(0, 0, 0, 0.28) 6px
     ),
-    #0b0b10;
-  border-color: #363a42;
-  border-top-color: #464c56;
-  border-left-color: #3d424b;
+    #08080c;
+  border-color: #22252c;
+  border-top-color: #2a2e36;
+  border-left-color: #252930;
+  opacity: 0.56;
+  transition: opacity 140ms ease, filter 140ms ease;
+}
+
+.cs-slot.is-reserved:hover,
+.cs-slot.is-reserved.is-p1,
+.cs-slot.is-reserved.is-p2 {
+  opacity: 0.88;
+}
+
+.cs-slot.is-reserved .cs-reserved-svg {
+  opacity: 0.45;
 }
 
 .cs-slot-art {
@@ -684,7 +696,7 @@
 }
 
 .cs-slot.is-reserved .cs-slot-code {
-  color: rgba(180, 160, 120, 0.55);
+  color: rgba(160, 148, 124, 0.36);
 }
 
 .cs-slot-mini-name,
@@ -707,8 +719,8 @@
 }
 
 .cs-slot.is-reserved .cs-slot-tag {
-  color: rgba(214, 162, 74, 0.52);
-  background: rgba(0, 0, 0, 0.58);
+  color: rgba(185, 148, 86, 0.34);
+  background: rgba(0, 0, 0, 0.42);
 }
 
 .cs-slot:hover {
