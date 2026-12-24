@@ -133,6 +133,8 @@
       this._slotButtons = [];
       this._loadedPortraits = new Map();
       this._loadedPreviews = new Map();
+      // Skin escolhida por jogador, lembrada para cada personagem (id -> índice)
+      this._skinChoice = { 1: new Map(), 2: new Map() };
 
       this._p1Slot = 0;
       this._p2Slot = 1;
@@ -337,6 +339,9 @@
             '<img class="cs-slot-img" alt="' + ch.name + '" decoding="async" />' +
             "</div>" +
             '<span class="cs-slot-code">' + ch.code + "</span>" +
+            (ch.skins.length > 1
+              ? '<span class="cs-slot-skins" aria-hidden="true">' + ch.skins.length + " SKINS</span>"
+              : "") +
             '<span class="cs-slot-mini-name">' + ch.name + "</span>" +
             '<span class="cs-slot-flash" aria-hidden="true"></span>' +
             '<span class="cs-cursor-badge cs-badge-p1" aria-hidden="true">1</span>' +
@@ -369,17 +374,22 @@
       if (!MK.CharacterLoader || !MK.CharacterRoster) {
         return;
       }
-      const entries = MK.CharacterRoster.all();
+      const entries = [];
+      MK.CharacterRoster.all().forEach(function (ch) {
+        MK.CharacterRoster.getSkins(ch).forEach(function (skin) {
+          entries.push(skin);
+        });
+      });
       const self = this;
 
       MK.CharacterLoader.preloadRosterPortraits(entries, function (payload) {
         if (!payload || !payload.entry) {
           return;
         }
-        const id = payload.entry.id;
+        const id = self._assetKey(payload.entry);
         if (payload.portrait && payload.portrait.ok) {
           self._loadedPortraits.set(id, payload.portrait.src);
-          self._applyLoadedPortrait(id, payload.portrait.src);
+          self._syncSlotPortraits();
         }
         if (payload.preview && payload.preview.ok) {
           self._loadedPreviews.set(id, payload.preview.src);
@@ -391,24 +401,130 @@
       });
     }
 
-    _applyLoadedPortrait(charId, src) {
+    _assetKey(entry) {
+      return entry.id + ":" + entry.skinIndex;
+    }
+
+    /** Personagem sob o cursor do jogador, já com a skin escolhida (ou null). */
+    _getPlayerEntry(playerNum) {
+      const slot = this._gridData
+        ? this._gridData.slots[playerNum === 1 ? this._p1Slot : this._p2Slot]
+        : null;
+      if (!slot || slot.isReserved) {
+        return null;
+      }
+      return MK.CharacterRoster.getSkin(
+        slot.character,
+        this._skinChoice[playerNum].get(slot.character.id)
+      );
+    }
+
+    /** Troca a skin do personagem sob o cursor (step: 1 próxima, -1 anterior). */
+    _cycleSkin(playerNum, step) {
+      const isLocked = playerNum === 1 ? this._p1Locked : this._p2Locked;
+      if (!this._active || this._transitioning || isLocked || !this._gridData) {
+        return;
+      }
+      const entry = this._getPlayerEntry(playerNum);
+      const count = entry ? entry.skins.length : 0;
+      if (count < 2) {
+        this._pulseError(
+          playerNum,
+          playerNum === 1 ? this._p1Slot : this._p2Slot,
+          entry ? "SÓ TEM UMA SKIN" : "SLOT RESERVADO"
+        );
+        return;
+      }
+      this._skinChoice[playerNum].set(
+        entry.id,
+        (entry.skinIndex + step + count) % count
+      );
+      if (this.audio && typeof this.audio.playMove === "function") {
+        this.audio.playMove(playerNum);
+      }
+      this._renderSelection();
+      this._pulseSkinSwap(playerNum);
+    }
+
+    _pulseSkinSwap(playerNum) {
+      const panel = playerNum === 1 ? this.p1Panel : this.p2Panel;
+      const stage = panel ? panel.querySelector(".cs-preview-stage") : null;
+      if (!stage) {
+        return;
+      }
+      stage.classList.remove("is-skin-swap");
+      void stage.offsetWidth;
+      stage.classList.add("is-skin-swap");
+    }
+
+    /** O retrato da grade acompanha a skin de quem está com o cursor nele (P1 tem prioridade). */
+    _syncSlotPortraits() {
       if (!this._gridData) {
         return;
       }
       for (let i = 0; i < this._gridData.slots.length; i++) {
         const slot = this._gridData.slots[i];
-        if (!slot.isReserved && slot.character.id === charId) {
-          const btn = this._slotButtons[i];
-          if (!btn) {
-            continue;
-          }
-          const img = btn.querySelector(".cs-slot-img");
-          if (img) {
-            img.src = src;
-          }
-          btn.classList.add("has-portrait");
+        const btn = this._slotButtons[i];
+        if (slot.isReserved || !btn) {
+          continue;
         }
+        const entry =
+          i === this._p1Slot
+            ? this._getPlayerEntry(1)
+            : i === this._p2Slot
+              ? this._getPlayerEntry(2)
+              : slot.character;
+        const src =
+          this._loadedPortraits.get(this._assetKey(entry)) ||
+          this._loadedPortraits.get(this._assetKey(slot.character));
+        if (!src) {
+          continue;
+        }
+        const img = btn.querySelector(".cs-slot-img");
+        if (img && img.getAttribute("src") !== src) {
+          img.src = src;
+        }
+        btn.classList.add("has-portrait");
       }
+    }
+
+    /** Seletor de skin do painel lateral; só aparece se o personagem tiver mais de uma. */
+    _updateSkinRow(panel, playerNum, entry, isLocked) {
+      let row = panel.querySelector(".cs-skin-row");
+      if (!row) {
+        const stats = panel.querySelector(".cs-stats-list");
+        if (!stats || !stats.parentNode) {
+          return;
+        }
+        row = document.createElement("div");
+        row.className = "cs-skin-row";
+        row.innerHTML =
+          '<button type="button" class="cs-skin-btn" data-step="-1" aria-label="Skin anterior">&#9664;</button>' +
+          '<span class="cs-skin-label" aria-live="polite"></span>' +
+          '<button type="button" class="cs-skin-btn" data-step="1" aria-label="Próxima skin">&#9654;</button>';
+        const self = this;
+        const buttons = row.querySelectorAll(".cs-skin-btn");
+        for (let i = 0; i < buttons.length; i++) {
+          buttons[i].addEventListener("click", function (event) {
+            event.stopPropagation();
+            self._cycleSkin(playerNum, Number(this.dataset.step));
+            this.blur();
+          });
+        }
+        row.querySelector(".cs-skin-label").addEventListener("click", function () {
+          self._cycleSkin(playerNum, 1);
+        });
+        stats.parentNode.insertBefore(row, stats.nextSibling);
+      }
+      const hasSkins = Boolean(entry && entry.skins.length > 1);
+      row.classList.toggle("is-hidden", !hasSkins);
+      if (!hasSkins) {
+        return;
+      }
+      row.classList.toggle("is-locked", isLocked);
+      row.style.setProperty("--skin-accent", entry.accentColor);
+      row.querySelector(".cs-skin-label").textContent =
+        "SKIN " + (entry.skinIndex + 1) + "/" + entry.skins.length + " · " + entry.skinName;
     }
 
     _handleSfxClick(event) {
@@ -593,6 +709,11 @@
       if (event.ctrlKey || event.metaKey || event.altKey) {
         return;
       }
+      // Não captura letras digitadas em campos de texto (ex.: código da sala online)
+      const tag = event.target && event.target.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA") {
+        return;
+      }
       const code = event.code;
 
       if (code === "Tab") {
@@ -631,6 +752,9 @@
         case "Space":
           this._confirmPlayer(1);
           break;
+        case "KeyG":
+          this._cycleSkin(1, 1);
+          break;
         case "KeyH":
           this._cancelPlayer(1);
           break;
@@ -649,6 +773,10 @@
           break;
         case "Numpad1":
           this._confirmPlayer(2);
+          break;
+        case "Numpad2":
+        case "KeyK":
+          this._cycleSkin(2, 1);
           break;
         case "Numpad3":
           this._cancelPlayer(2);
@@ -754,7 +882,8 @@
         this._p2Locked = true;
       }
 
-      MK.GameManager.selectCharacter(playerNum, slot.character.rosterIndex);
+      const entry = this._getPlayerEntry(playerNum);
+      MK.GameManager.selectCharacter(playerNum, entry.rosterIndex, entry.skinIndex);
 
       if (this.audio && typeof this.audio.playSelect === "function") {
         this.audio.playSelect(playerNum);
@@ -844,13 +973,11 @@
 
     _finalizeSelection() {
       this._transitioning = true;
-      const p1Slot = this._gridData.slots[this._p1Slot];
-      const p2Slot = this._gridData.slots[this._p2Slot];
-      const p1Entry = p1Slot.character;
-      const p2Entry = p2Slot.character;
+      const p1Entry = this._getPlayerEntry(1);
+      const p2Entry = this._getPlayerEntry(2);
 
-      MK.GameManager.selectCharacter(1, p1Entry.rosterIndex);
-      MK.GameManager.selectCharacter(2, p2Entry.rosterIndex);
+      MK.GameManager.selectCharacter(1, p1Entry.rosterIndex, p1Entry.skinIndex);
+      MK.GameManager.selectCharacter(2, p2Entry.rosterIndex, p2Entry.skinIndex);
 
       if (this.audio && typeof this.audio.playMatchReady === "function") {
         this.audio.playMatchReady();
@@ -918,6 +1045,7 @@
         btn.classList.toggle("is-p2-locked", isP2 && this._p2Locked);
       }
 
+      this._syncSlotPortraits();
       this._updateSidePanel(1);
       this._updateSidePanel(2);
       this._updateStatusBars();
@@ -935,6 +1063,9 @@
 
       panel.classList.toggle("is-locked", isLocked);
       panel.classList.toggle("is-reserved-preview", slot.isReserved);
+
+      const ch = this._getPlayerEntry(playerNum);
+      this._updateSkinRow(panel, playerNum, ch, isLocked);
 
       const badge = panel.querySelector(".cs-panel-state");
       const artWrap = panel.querySelector(".cs-preview-art");
@@ -985,9 +1116,9 @@
         return;
       }
 
-      const ch = slot.character;
+      const assetKey = this._assetKey(ch);
       const previewSrc =
-        this._loadedPreviews.get(ch.id) || this._loadedPortraits.get(ch.id) || null;
+        this._loadedPreviews.get(assetKey) || this._loadedPortraits.get(assetKey) || null;
 
       if (badge) {
         badge.textContent = isLocked ? "PRONTO ✓" : "ATIVO";
@@ -1052,19 +1183,21 @@
       if (!this._gridData) {
         return;
       }
-      const p1Slot = this._gridData.slots[this._p1Slot];
-      const p2Slot = this._gridData.slots[this._p2Slot];
+      const readyName = (playerNum) => {
+        const entry = this._getPlayerEntry(playerNum);
+        return entry.name + (entry.skinIndex > 0 ? " · " + entry.skinName : "");
+      };
 
       if (this.p1StatusEl && !this.p1StatusEl.classList.contains("is-error")) {
         this.p1StatusEl.textContent = this._p1Locked
-          ? "PLAYER 1: READY! — " + p1Slot.character.name
+          ? "PLAYER 1: READY! — " + readyName(1)
           : "PLAYER 1: SELECT YOUR FIGHTER";
         this.p1StatusEl.classList.toggle("is-ready", this._p1Locked);
       }
 
       if (this.p2StatusEl && !this.p2StatusEl.classList.contains("is-error")) {
         this.p2StatusEl.textContent = this._p2Locked
-          ? "PLAYER 2: READY! — " + p2Slot.character.name
+          ? "PLAYER 2: READY! — " + readyName(2)
           : "PLAYER 2: SELECT YOUR FIGHTER";
         this.p2StatusEl.classList.toggle("is-ready", this._p2Locked);
       }

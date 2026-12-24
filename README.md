@@ -18,16 +18,13 @@ Jogo de luta arcade 2D inspirado nos clássicos dos anos 90 com temática de **A
 
 ## Funcionalidades
 
-- **Estética Pixel-Art 16-bit unificada:** tela inicial, seleção de personagens, logos em pixel-art, cronômetro de 99 segundos, menu de pausa e efeitos visuais de impacto/combo com fonte `'Press Start 2P'`.
-- **Três modos de jogo:**
-  - **2P Local** no mesmo teclado (`WASD` vs. `Setas`).
-  - **1P vs. CPU** com três níveis de dificuldade (`Fácil`, `Médio` e `Difícil` em `js/ai.js`).
-  - **Multiplayer Online 1v1** via WebSocket com salas privadas por código de 4 caracteres (`js/network.js`, `server/`).
-- **7 lutadores jogáveis** em grade arcade de 12 slots (5 slots reservados para expansão), cada um com retrato, prévia, cor temática, golpe especial e 11 conjuntos de animação.
-- **Seletor de arenas** diretamente na tela de seleção, com 4 cenários inspirados no cotidiano universitário + opção **Aleatório**.
-- **Combate 2D em Canvas API:** física de pulo e agachamento, ataques aéreos, defesa em pé/agachada, *hitstop*, barra de especial dividida em 3 segmentos, cronômetro de 99s por round (melhor de 3) e efeitos sonoros sintetizados (`js/audio.js`).
-- **Controles Touch para celular:** D-Pad direcional à esquerda, botões circulares em formato de cruz à direita (`ESP`, `SOCO`, `CHUTE`, `DEF`), botões de ação rápida (`PAUSA`, `OK`, `TELA`) e suporte a multi-toque (`js/touchControls.js`).
-- **Modo Tela Cheia (PC e Celular):** ativável por `Alt + Enter` ou pelos botões **TELA CHEIA** / **TELA**, com ajuste de área segura (`viewport-fit=cover`, `100dvh`) e fallback automático no iOS Safari (`js/fullscreen.js`).
+- **Tela inicial estilo arcade** com navegação via clique, `Enter` ou `Espaço` (`welcome.js`).
+- **Seleção de personagens (P1 vs. P2)** com grade, retratos, prévia e painel de informações (`characterSelect.js`).
+- **Skins por personagem**: troque o visual ainda na seleção, sem mudar os atributos de luta (`characterRoster.js`, `characterSelect.js`).
+- **Sistema modular de sprites** com carregamento dinâmico por ação (`characterLoader.js`, `characterRoster.js`).
+- **Combate 2D em Canvas API** com detecção de colisão, estados de lutador e interface de batalha (`combat.js`, `collision.js`, `player.js`, `renderer.js`, `ui.js`).
+- **Gerenciamento centralizado de estados e áudio** (`gameManager.js`, `game.js`, `audio.js`).
+- **Cenários personalizados** ambientados em locais do cotidiano universitário (`assets/cenarios/`).
 
 ---
 
@@ -119,7 +116,21 @@ npm install
 npm start
 ```
 
-Na tela de seleção de personagens, clique em **ONLINE** para criar uma sala ou entrar com o código de 4 caracteres. Para publicar o servidor na nuvem com `wss://` (Fly.io em São Paulo, Render ou Railway), siga o guia completo em [server/README.md](https://www.google.com/search?q=server%2FREADME.md).
+Depois clique em **ONLINE** na tela de seleção de personagens para criar ou entrar em uma sala com código de 4 caracteres. Para publicar o servidor na nuvem com `wss://` (Fly.io em São Paulo, Render ou Railway), siga o passo a passo em [`server/README.md`](server/README.md).
+
+---
+
+## Controles
+
+| Tela                      | Ação                            | Tecla / Entrada             |
+| ------------------------- | ------------------------------- | --------------------------- |
+| **Tela inicial**          | Iniciar (`PRESS START`)         | Clique, `Enter` ou `Espaço` |
+| **Seleção de personagem** | Navegar (Jogador 1 / Jogador 2) | `WASD` e `Setas`            |
+| **Seleção de personagem** | Confirmar escolha               | `Enter`                     |
+| **Seleção de personagem** | Trocar skin (J1 / J2)           | `G` e `Num2` (ou `K`)       |
+| **Seleção de personagem** | Voltar / Cancelar               | `Esc`                       |
+
+Para consultar ou personalizar o mapeamento completo das teclas de combate (soco, chute, defesa, pulo e especial), verifique o arquivo [`js/input.js`](js/input.js).
 
 ---
 
