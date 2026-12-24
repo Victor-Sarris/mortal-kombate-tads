@@ -1,26 +1,17 @@
-LADY SHADOW — Mortal-Kode / TADS Edition
+Mortal-Kode / TADS Edition - Sabrina
 
 Conteúdo:
-- portrait.png: recorte da área de retrato.
-- preview.png: recorte da arte ampliada.
-- Uma pasta por animação, com frames PNG numerados.
+- portrait.png: retrato para a grade de seleção.
+- preview.png: arte ampliada com fundo transparente.
+- Uma pasta por animação, com frames PNG numerados e fundo transparente.
+- projectile/: rajada e adaga em 2 frames (o motor ainda não usa projétil).
 - spritesheet_original.png: prancha original para conferência.
 
-IMPORTANTE:
-Os frames foram recortados individualmente por regiões aproximadas da prancha.
-O fundo roxo, rótulos parciais ou elementos gráficos podem permanecer em alguns recortes.
-A prancha não contém transparência limpa nos frames: será necessário remover/ajustar o fundo
-e validar alinhamento, escala, sequência e timing antes de integrar ao motor do jogo.
+Padrão dos frames:
+- Altura fixa de 128 px em todas as animações (igual ao TARGET_HEIGHT do renderer.js, desenho 1:1).
+- Pés na base da imagem e quadril no centro horizontal, para o lutador não pular de lugar entre frames.
+- Escala corrigida por animação: na prancha o personagem muda de tamanho de uma linha para outra.
 
-As categorias e quantidades refletem a organização visual da prancha:
-- idle: 4 frame(s)
-- walk: 6 frame(s)
-- jump: 5 frame(s)
-- crouch: 5 frame(s)
-- punch: 6 frame(s)
-- kick: 5 frame(s)
-- special: 4 frame(s)
-- block: 4 frame(s)
-- hurt: 5 frame(s)
-- victory: 5 frame(s)
-- defeat: 5 frame(s)
+Quantidade:
+idle 4 | walk 6 | jump 5 | crouch 5 | punch 6 | kick 5
+special 4 | block 4 | hurt 5 | victory 5 | defeat 5 | projectile 2

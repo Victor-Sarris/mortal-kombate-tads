@@ -1,12 +1,17 @@
-Mortal-Kode — Victor
+Mortal-Kode / TADS Edition - Sarrís
 
 Conteúdo:
-- portrait.png: retrato recortado da prancha.
-- preview.png: arte ampliada recortada da prancha.
-- pastas de animação: frames recortados individualmente, numerados em sequência.
+- portrait.png: retrato para a grade de seleção.
+- preview.png: arte ampliada com fundo transparente.
+- Uma pasta por animação, com frames PNG numerados e fundo transparente.
+- projectile/: bola de energia (1 frame; o motor ainda não usa projétil).
+- spritesheet_original.png: prancha original para conferência.
 
-Observação importante:
-Os recortes foram feitos a partir da prancha ilustrativa gerada. O fundo/textura original
-pode permanecer nas imagens e alguns limites de recorte podem exigir ajuste manual.
-As sequências são uma organização visual inicial; valide timing, alinhamento e continuidade
-antes de usar no motor do Mortal-Kode. Não foram inventados frames adicionais.
+Padrão dos frames:
+- Altura fixa de 128 px em todas as animações (igual ao TARGET_HEIGHT do renderer.js, desenho 1:1).
+- Pés na base da imagem e quadril no centro horizontal, para o lutador não pular de lugar entre frames.
+- Escala corrigida por animação: na prancha o personagem muda de tamanho de uma linha para outra.
+
+Quantidade:
+idle 5 | walk 6 | jump 5 | crouch 5 | punch 6 | kick 5
+special 5 | block 4 | hurt 5 | victory 5 | defeat 5 | projectile 1

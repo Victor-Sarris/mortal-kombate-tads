@@ -64,7 +64,7 @@
         special: buildFrames("sarris", "special", 5),
         block: buildFrames("sarris", "block", 4),
         hurt: buildFrames("sarris", "hurt", 5),
-        victory: buildFrames("sarris", "victory", 4),
+        victory: buildFrames("sarris", "victory", 5),
         defeat: buildFrames("sarris", "defeat", 5),
       },
       playable: true,

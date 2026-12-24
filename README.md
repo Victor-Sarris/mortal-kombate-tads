@@ -30,7 +30,7 @@ Jogo de luta arcade 2D inspirado nos clássicos dos anos 90 com temática de **A
 
 | Personagem  | Pasta                         | Retrato / Preview             | Animações                                                                                                                                      |
 | ----------- | ----------------------------- | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Sarris**  | `assets/personagens/sarris/`  | `portrait.png`, `preview.png` | `idle` (5), `walk` (6), `jump` (5), `crouch` (5), `block` (4), `punch` (6), `kick` (5), `special` (5), `hurt` (5), `defeat` (5), `victory` (4) |
+| **Sarris**  | `assets/personagens/sarris/`  | `portrait.png`, `preview.png` | `idle` (5), `walk` (6), `jump` (5), `crouch` (5), `block` (4), `punch` (6), `kick` (5), `special` (5), `hurt` (5), `defeat` (5), `victory` (5) |
 | **Sabrina** | `assets/personagens/sabrina/` | `portrait.png`, `preview.png` | `idle` (4), `walk` (6), `jump` (5), `crouch` (5), `block` (4), `punch` (6), `kick` (5), `special` (4), `hurt` (5), `defeat` (5), `victory` (5) |
 
 Cada lutador também mantém o arquivo `spritesheet_original.png` e um `README.txt` próprio com detalhes do conjunto de sprites.
