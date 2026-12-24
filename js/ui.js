@@ -121,8 +121,16 @@
         this.p2Core.style.backgroundColor = p2.data.color;
       }
 
-      this._updatePortrait(this.p1Portrait, p1.data.portrait);
-      this._updatePortrait(this.p2Portrait, p2.data.portrait);
+      const p1PortraitSrc =
+        p1.data.portrait ||
+        (p1.characterMeta && p1.characterMeta.portrait) ||
+        null;
+      const p2PortraitSrc =
+        p2.data.portrait ||
+        (p2.characterMeta && p2.characterMeta.portrait) ||
+        null;
+      this._updatePortrait(this.p1Portrait, p1PortraitSrc);
+      this._updatePortrait(this.p2Portrait, p2PortraitSrc);
 
       this._updateSpecialBar(
         this.p1SpecialWrap,
@@ -154,6 +162,16 @@
 
     setSubtitle(text) {
       this.subtitleLabel.textContent = text;
+    }
+
+    setOverlayHidden(hidden) {
+      const vis = hidden ? "hidden" : "";
+      if (this.centerLabel) {
+        this.centerLabel.style.visibility = vis;
+      }
+      if (this.subtitleLabel) {
+        this.subtitleLabel.style.visibility = vis;
+      }
     }
 
     _updateBar(wrapEl, fillEl, damageEl, state, rawRatio, anchorRight) {
