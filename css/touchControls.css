@@ -1,0 +1,256 @@
+/* Controles virtuais mobile em pixel-art (visíveis em telas touch durante a luta) */
+.mk-touch-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  pointer-events: none;
+  display: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: none;
+  font-family: "Press Start 2P", "Courier New", monospace;
+}
+
+body.mk-touch-active.mk-in-battle .mk-touch-layer {
+  display: block;
+}
+
+/* Botões utilitários no centro inferior (PAUSA / ENTER) */
+.mk-touch-meta {
+  position: absolute;
+  bottom: max(10px, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  pointer-events: auto;
+}
+
+.mk-touch-pill {
+  appearance: none;
+  background: rgba(26, 18, 22, 0.72);
+  border: 2px solid #b89b86;
+  border-bottom-color: #6b5649;
+  border-right-color: #6b5649;
+  box-shadow: 0 0 0 1px #141013, 2px 2px 0 rgba(0, 0, 0, 0.85);
+  color: #ffd782;
+  font-family: inherit;
+  font-size: 8px;
+  padding: 6px 10px;
+  letter-spacing: 0.04em;
+  text-shadow: 1px 1px 0 #000000;
+  touch-action: none;
+}
+
+.mk-touch-pill.is-pressed {
+  background: rgba(200, 75, 17, 0.9);
+  border-color: #ffe259;
+  color: #ffffff;
+  transform: translate(1px, 1px);
+}
+
+/* D-pad à esquerda */
+.mk-touch-dpad {
+  position: absolute;
+  left: max(14px, env(safe-area-inset-left));
+  bottom: max(14px, env(safe-area-inset-bottom));
+  width: 144px;
+  height: 144px;
+  display: grid;
+  grid-template-columns: repeat(3, 46px);
+  grid-template-rows: repeat(3, 46px);
+  gap: 3px;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.mk-dpad-btn {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(26, 18, 22, 0.68);
+  border: 2px solid #b89b86;
+  border-bottom-color: #6b5649;
+  border-right-color: #6b5649;
+  box-shadow: 0 0 0 1px #141013, 2px 2px 0 rgba(0, 0, 0, 0.85);
+  color: #f8f0dc;
+  font-family: inherit;
+  font-size: 13px;
+  text-shadow: 1px 1px 0 #000000;
+  touch-action: none;
+}
+
+.mk-dpad-up { grid-column: 2; grid-row: 1; }
+.mk-dpad-left { grid-column: 1; grid-row: 2; }
+.mk-dpad-center {
+  grid-column: 2;
+  grid-row: 2;
+  background: rgba(20, 14, 18, 0.55);
+  border: 2px solid #42332a;
+  pointer-events: none;
+}
+.mk-dpad-right { grid-column: 3; grid-row: 2; }
+.mk-dpad-down { grid-column: 2; grid-row: 3; }
+
+.mk-dpad-btn.is-pressed {
+  background: rgba(217, 164, 65, 0.88);
+  border-color: #fff2b2;
+  color: #140808;
+  text-shadow: none;
+  transform: translate(1px, 1px);
+}
+
+/* Botões de ação à direita (formato de cruz com botões circulares, simétrico ao D-pad) */
+.mk-touch-actions {
+  position: absolute;
+  right: max(14px, env(safe-area-inset-right));
+  bottom: max(14px, env(safe-area-inset-bottom));
+  width: 144px;
+  height: 144px;
+  display: grid;
+  grid-template-columns: repeat(3, 46px);
+  grid-template-rows: repeat(3, 46px);
+  gap: 3px;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.mk-act-btn {
+  appearance: none;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(26, 18, 22, 0.76);
+  border: 2px solid #b89b86;
+  box-shadow: 0 0 0 1px #141013, 2px 2px 0 rgba(0, 0, 0, 0.85);
+  color: #fff2cc;
+  font-family: inherit;
+  font-size: 6.5px;
+  letter-spacing: 0.01em;
+  text-shadow: 1px 1px 0 #000000;
+  touch-action: none;
+}
+
+.mk-act-special {
+  grid-column: 2;
+  grid-row: 1;
+  background: rgba(94, 24, 118, 0.78);
+  border-color: #e28cff;
+  color: #fbe6ff;
+}
+
+.mk-act-punch {
+  grid-column: 1;
+  grid-row: 2;
+  background: rgba(140, 74, 12, 0.78);
+  border-color: #ffcf5c;
+  color: #fff5cc;
+}
+
+.mk-act-kick {
+  grid-column: 3;
+  grid-row: 2;
+  background: rgba(140, 22, 26, 0.78);
+  border-color: #ff6b70;
+  color: #ffe0e0;
+}
+
+.mk-act-block {
+  grid-column: 2;
+  grid-row: 3;
+  background: rgba(24, 68, 102, 0.78);
+  border-color: #7cc4ff;
+  color: #e0f2ff;
+}
+
+.mk-act-btn.is-pressed {
+  filter: brightness(1.32);
+  border-color: #ffffff;
+  transform: translate(1px, 1px);
+}
+
+/* Aviso discreto para girar o celular em modo retrato (portrait) */
+.mk-rotate-hint {
+  position: fixed;
+  top: max(8px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 45;
+  display: none;
+  pointer-events: none;
+  white-space: nowrap;
+  padding: 6px 10px;
+  background: rgba(26, 18, 22, 0.92);
+  border: 2px solid #ffe259;
+  box-shadow: 0 0 0 1px #141013, 2px 2px 0 #000000;
+  color: #ffe259;
+  font-family: "Press Start 2P", "Courier New", monospace;
+  font-size: 7px;
+  text-shadow: 1px 1px 0 #000000;
+}
+
+@media (orientation: portrait) {
+  body.mk-touch-active .mk-rotate-hint {
+    display: block;
+  }
+
+  .mk-touch-meta {
+    bottom: 164px;
+  }
+
+  .mk-touch-dpad {
+    width: 132px;
+    height: 132px;
+    grid-template-columns: repeat(3, 42px);
+    grid-template-rows: repeat(3, 42px);
+  }
+
+  .mk-touch-actions {
+    width: 132px;
+    height: 132px;
+    grid-template-columns: repeat(3, 42px);
+    grid-template-rows: repeat(3, 42px);
+    gap: 3px;
+  }
+
+  .mk-act-btn {
+    font-size: 6px;
+  }
+}
+
+/* Telas muito baixas (ex.: celular landscape com barra do navegador) */
+@media (orientation: landscape) and (max-height: 430px) {
+  .mk-touch-dpad {
+    width: 126px;
+    height: 126px;
+    grid-template-columns: repeat(3, 40px);
+    grid-template-rows: repeat(3, 40px);
+    bottom: max(8px, env(safe-area-inset-bottom));
+    left: max(10px, env(safe-area-inset-left));
+  }
+
+  .mk-touch-actions {
+    width: 126px;
+    height: 126px;
+    grid-template-columns: repeat(3, 40px);
+    grid-template-rows: repeat(3, 40px);
+    gap: 3px;
+    bottom: max(8px, env(safe-area-inset-bottom));
+    right: max(10px, env(safe-area-inset-right));
+  }
+
+  .mk-act-btn {
+    font-size: 5.5px;
+  }
+
+  .mk-touch-pill {
+    font-size: 7px;
+    padding: 5px 8px;
+  }
+}
