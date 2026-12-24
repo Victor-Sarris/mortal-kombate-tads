@@ -360,6 +360,8 @@
         type: "start_match",
         p1Index: payload.p1Index | 0,
         p2Index: payload.p2Index | 0,
+        p1Skin: payload.p1Skin | 0,
+        p2Skin: payload.p2Skin | 0,
         stageIndex: payload.stageIndex | 0
       });
     }

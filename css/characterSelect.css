@@ -546,6 +546,67 @@
   color: #e6d2a2;
 }
 
+/* Seletor de skin (só aparece em quem tem mais de uma) */
+.cs-skin-row {
+  --skin-accent: #ffe259;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 3px;
+  height: 14px;
+  margin-top: 2px;
+  background: #141013;
+  border: 1px solid #6b5649;
+}
+
+.cs-skin-row.is-hidden {
+  display: none;
+}
+
+.cs-skin-label {
+  flex: 1;
+  min-width: 0;
+  line-height: 12px;
+  cursor: pointer;
+  font-size: 4.5px;
+  text-align: center;
+  color: var(--skin-accent);
+  text-shadow: 1px 1px 0 #000000;
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cs-skin-btn {
+  align-self: stretch;
+  flex-shrink: 0;
+  width: 20px;
+  padding: 0;
+  border: 0;
+  background: #3a1214;
+  color: #ffd782;
+  font-family: inherit;
+  font-size: 5px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.cs-skin-btn:hover,
+.cs-skin-btn:focus-visible {
+  outline: none;
+  background: #c84b11;
+  color: #ffffff;
+}
+
+.cs-skin-row.is-locked .cs-skin-btn {
+  visibility: hidden;
+}
+
+.cs-preview-stage.is-skin-swap .cs-preview-img {
+  animation: cs-skin-swap 260ms steps(5);
+}
+
 .cs-info-desc {
   margin-top: auto;
   font-size: 4.3px;
@@ -726,6 +787,17 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.cs-slot-skins {
+  position: absolute;
+  right: 1px;
+  bottom: 9.5px;
+  z-index: 2;
+  padding: 1px 1.5px;
+  font-size: 3.4px;
+  color: #120404;
+  background: #ffe259;
 }
 
 .cs-slot.is-reserved .cs-slot-tag {
@@ -992,7 +1064,7 @@
 
 .cs-controls-hint {
   text-align: center;
-  font-size: 4.5px;
+  font-size: 4.3px;
   font-weight: 400;
   letter-spacing: 0.02em;
   white-space: nowrap;
@@ -1124,6 +1196,15 @@
   }
 }
 
+@keyframes cs-skin-swap {
+  0% {
+    filter: brightness(4) saturate(0);
+  }
+  100% {
+    filter: brightness(1) saturate(1);
+  }
+}
+
 @keyframes cs-shake {
   0%, 100% {
     transform: translateX(0);
@@ -1179,6 +1260,7 @@
   .cs-slot.is-p2,
   .cs-slot.is-confirming,
   .cs-slot.is-shake,
+  .cs-preview-stage.is-skin-swap .cs-preview-img,
   .cs-vs-badge {
     animation: none !important;
   }

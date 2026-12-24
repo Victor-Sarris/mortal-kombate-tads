@@ -75,6 +75,8 @@
             MK.NetworkManager.sendStartMatch({
               p1Index: MK.GameManager.p1Index,
               p2Index: MK.GameManager.p2Index,
+              p1Skin: MK.GameManager.p1Skin,
+              p2Skin: MK.GameManager.p2Skin,
               stageIndex: MK.GameManager.stageIndex
             });
           }
@@ -122,14 +124,18 @@
     if (MK.NetworkManager) {
       MK.NetworkManager.mountUi();
       MK.NetworkManager.onStartMatch = function (payload) {
-        MK.GameManager.selectCharacter(1, payload.p1Index);
-        MK.GameManager.selectCharacter(2, payload.p2Index);
+        MK.GameManager.selectCharacter(1, payload.p1Index, payload.p1Skin);
+        MK.GameManager.selectCharacter(2, payload.p2Index, payload.p2Skin);
+        // Descarta sprites de uma luta anterior: o renderer carrega os da skin recebida.
+        MK.GameManager.setLoadedAssets(1, null);
+        MK.GameManager.setLoadedAssets(2, null);
         MK.GameManager.selectStage(payload.stageIndex);
 
         const startGuestBattle = function () {
           input.clearAll();
           if (welcome) {
-            welcome.hide();
+            welcome.destroy();
+            welcomeElement.classList.add("is-hidden");
           }
           if (characterSelect) {
             characterSelect.hide();
