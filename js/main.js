@@ -5,6 +5,9 @@
     const input = new MK.InputManager();
     MK.GameManager.init(input);
     input.attach();
+    if (MK.TouchControls && typeof MK.TouchControls.init === "function") {
+      MK.TouchControls.init(input);
+    }
 
     const canvas = document.getElementById("game-canvas");
     const stage = document.getElementById("stage");
