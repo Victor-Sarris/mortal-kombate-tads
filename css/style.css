@@ -19,10 +19,27 @@ body {
 
 #viewport {
   width: 100vw;
+  width: 100dvw;
   height: 100vh;
+  height: 100dvh;
   display: flex;
   align-items: center;
   justify-content: center;
   overflow: hidden;
   background-color: #000000;
+}
+
+body.mk-pseudo-fullscreen,
+body.mk-pseudo-fullscreen #viewport {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  width: 100dvw;
+  height: 100vh;
+  height: 100dvh;
+}
+
+.is-fs-active {
+  border-color: #2dff45 !important;
+  color: #7dff8b !important;
 }
