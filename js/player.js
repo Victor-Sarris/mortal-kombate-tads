@@ -74,6 +74,7 @@
       this.attackRecovery = 0.0;
       this.isAirAttack = false;
       this.hasHit = false;
+      this.projectileFired = false;
       this.swingVisible = false;
 
       this._bufferedAttack = null;
@@ -84,7 +85,8 @@
         health_changed: [],
         attack_started: [],
         hit_landed: [],
-        blocked: []
+        blocked: [],
+        projectile_spawned: []
       };
     }
 
@@ -381,9 +383,29 @@
         this.attackStartup,
         this.attackActive
       );
-      this.swingVisible = inActive;
+      const firesProj = Boolean(this.attackSpec && this.attackSpec.firesProjectile);
+      this.swingVisible = inActive && !firesProj;
 
-      if (inActive && !this.hasHit && this._hitCheck()) {
+      if (firesProj) {
+        if (inActive && !this.projectileFired) {
+          this.projectileFired = true;
+          this.hasHit = true;
+          const offsetX = MK.Combat.CONSTANTS.PROJECTILE_SPAWN_OFFSET_X || 34.0;
+          const offsetY = MK.Combat.CONSTANTS.PROJECTILE_SPAWN_OFFSET_Y || -12.0;
+          this._emit("projectile_spawned", {
+            x: this.x + this.facing * offsetX,
+            y: this.y + offsetY,
+            dir: this.facing,
+            damage: this.attackDamage,
+            spec: this.attackSpec,
+            color: this.data ? this.data.color : "#ff8c2b",
+            accentColor:
+              this.characterMeta && this.characterMeta.accentColor
+                ? this.characterMeta.accentColor
+                : "#ffe047"
+          });
+        }
+      } else if (inActive && !this.hasHit && this._hitCheck()) {
         this.hasHit = true;
       }
 
@@ -447,6 +469,7 @@
         return;
       }
       this.hasHit = false;
+      this.projectileFired = false;
       this.isAirAttack = actualKind === "air_punch" || actualKind === "air_kick";
       if (!this.isAirAttack) {
         this.velocity.x = 0.0;
@@ -615,6 +638,7 @@
         this.attackKind = null;
         this.attackSpec = null;
         this.isAirAttack = false;
+        this.projectileFired = false;
       }
       if (newState === State.IDLE || newState === State.WALK) {
         this.comboCount = 0;

@@ -41,6 +41,8 @@
       this.p1 = null;
       this.p2 = null;
       this.ai = null;
+      this.projectiles = [];
+      this._nextProjectileId = 1;
       this.currentStage = null;
       this.p1Wins = 0;
       this.p2Wins = 0;
@@ -49,6 +51,7 @@
       this.phaseTime = 0.0;
       this._fightCuePlayed = false;
       this._hitstopTimer = 0.0;
+      this.projectiles = [];
       this.roundTimer = WORLD.ROUND_TIME;
       this.paused = false;
       this._pauseIndex = 0;
@@ -113,6 +116,7 @@
       const onAttack = this._onAttackStarted.bind(this);
       const onHit = this._onHitLanded.bind(this);
       const onBlock = this._onBlocked.bind(this);
+      const onProjectile = this._onProjectileSpawned.bind(this);
 
       const fighters = [this.p1, this.p2];
       for (let i = 0; i < fighters.length; i++) {
@@ -120,7 +124,9 @@
         fighters[i].on("attack_started", onAttack);
         fighters[i].on("hit_landed", onHit);
         fighters[i].on("blocked", onBlock);
+        fighters[i].on("projectile_spawned", onProjectile);
       }
+      this.projectiles = [];
     }
 
     _spawn(data, prefix, facing, x, meta, assets, inputSource) {
@@ -168,7 +174,7 @@
       this._startRound();
       this.hud.update(this.p1, this.p2, this.p1Wins, this.p2Wins);
       this.renderer.fitViewport();
-      this.renderer.render([this.p1, this.p2], 0);
+      this.renderer.render([this.p1, this.p2], 0, this.projectiles);
 
       this._running = true;
       this._lastTimestamp = performance.now();
@@ -199,7 +205,7 @@
         this._togglePause();
         this.input.endPhysicsTick();
         this.input.endProcessFrame();
-        this.renderer.render([this.p1, this.p2], 0);
+        this.renderer.render([this.p1, this.p2], 0, this.projectiles);
         this._rafId = window.requestAnimationFrame(this._boundTick);
         return;
       }
@@ -211,14 +217,14 @@
         if (!this._running) {
           return;
         }
-        this.renderer.render([this.p1, this.p2], 0);
+        this.renderer.render([this.p1, this.p2], 0, this.projectiles);
         this._rafId = window.requestAnimationFrame(this._boundTick);
         return;
       }
 
       if (this._hitstopTimer > 0.0) {
         this._hitstopTimer = Math.max(0.0, this._hitstopTimer - frameDt);
-        this.renderer.render([this.p1, this.p2], frameDt);
+        this.renderer.render([this.p1, this.p2], frameDt, this.projectiles);
         this._rafId = window.requestAnimationFrame(this._boundTick);
         return;
       }
@@ -232,7 +238,7 @@
         }
         this._consumeNetFx(net.consumePendingFx());
         this.hud.update(this.p1, this.p2, this.p1Wins, this.p2Wins);
-        this.renderer.render([this.p1, this.p2], frameDt);
+        this.renderer.render([this.p1, this.p2], frameDt, this.projectiles);
         this.input.endPhysicsTick();
         this.input.endProcessFrame();
         this._rafId = window.requestAnimationFrame(this._boundTick);
@@ -246,6 +252,7 @@
         }
         this.p1.physicsProcess(WORLD.FIXED_DT, this.floor);
         this.p2.physicsProcess(WORLD.FIXED_DT, this.floor);
+        this._updateProjectiles(WORLD.FIXED_DT);
         this.input.endPhysicsTick();
         if (this.ai) {
           this.ai.endPhysicsTick();
@@ -263,7 +270,7 @@
       if (net && net.isHost()) {
         net.sendState(this._serializeNetSnapshot());
       }
-      this.renderer.render([this.p1, this.p2], frameDt);
+      this.renderer.render([this.p1, this.p2], frameDt, this.projectiles);
       this.input.endProcessFrame();
 
       this._rafId = window.requestAnimationFrame(this._boundTick);
@@ -393,6 +400,130 @@
     _onAttackStarted(_fighter, kind) {
       if (this.audio && typeof this.audio.playSwing === "function") {
         this.audio.playSwing(kind);
+      }
+    }
+
+    _onProjectileSpawned(fighter, detail) {
+      const c = MK.Combat ? MK.Combat.CONSTANTS : {};
+      const speed = c.PROJECTILE_SPEED || 380.0;
+      const w = c.PROJECTILE_WIDTH || 38.0;
+      const h = c.PROJECTILE_HEIGHT || 28.0;
+      const maxLife = c.PROJECTILE_MAX_LIFE || 2.2;
+      const dir = detail && detail.dir ? detail.dir : fighter.facing || 1;
+
+      this.projectiles.push({
+        id: this._nextProjectileId++,
+        owner: fighter,
+        ownerSide: fighter === this.p2 ? 2 : 1,
+        x: detail && typeof detail.x === "number" ? detail.x : fighter.x + dir * 34.0,
+        y: detail && typeof detail.y === "number" ? detail.y : fighter.y - 12.0,
+        vx: dir * speed,
+        dir: dir,
+        w: w,
+        h: h,
+        damage: detail && typeof detail.damage === "number" ? detail.damage : fighter.data.specialDamage,
+        spec: detail ? detail.spec : null,
+        color: detail && detail.color ? detail.color : "#ff8c2b",
+        accentColor: detail && detail.accentColor ? detail.accentColor : "#ffe047",
+        age: 0.0,
+        maxLife: maxLife
+      });
+
+      if (this.renderer && typeof this.renderer.spawnHitSpark === "function") {
+        this.renderer.spawnHitSpark(
+          detail && typeof detail.x === "number" ? detail.x : fighter.x + dir * 34.0,
+          detail && typeof detail.y === "number" ? detail.y : fighter.y - 12.0,
+          "special"
+        );
+      }
+    }
+
+    _updateProjectiles(dt) {
+      if (!this.projectiles || this.projectiles.length === 0) {
+        return;
+      }
+
+      // 1. Move e remove projéteis expirados ou fora da arena
+      for (let i = this.projectiles.length - 1; i >= 0; i--) {
+        const proj = this.projectiles[i];
+        proj.x += proj.vx * dt;
+        proj.age += dt;
+        if (
+          proj.age >= proj.maxLife ||
+          proj.x < -80.0 ||
+          proj.x > WORLD.VIEW_W + 80.0
+        ) {
+          this.projectiles.splice(i, 1);
+        }
+      }
+
+      // 2. Choque entre projéteis opostos (anulam-se com faísca)
+      for (let i = this.projectiles.length - 1; i >= 0; i--) {
+        const a = this.projectiles[i];
+        if (!a) continue;
+        const rectA = MK.Collision.createRect(a.x - a.w * 0.5, a.y - a.h * 0.5, a.w, a.h);
+        for (let j = i - 1; j >= 0; j--) {
+          const b = this.projectiles[j];
+          if (!b || a.ownerSide === b.ownerSide) continue;
+          const rectB = MK.Collision.createRect(b.x - b.w * 0.5, b.y - b.h * 0.5, b.w, b.h);
+          if (MK.Collision.rectsIntersect(rectA, rectB)) {
+            const cx = (a.x + b.x) * 0.5;
+            const cy = (a.y + b.y) * 0.5;
+            if (this.renderer) {
+              if (typeof this.renderer.spawnHitSpark === "function") {
+                this.renderer.spawnHitSpark(cx, cy, "special");
+              }
+              if (typeof this.renderer.triggerShake === "function") {
+                this.renderer.triggerShake(4.0);
+              }
+            }
+            if (this.audio && typeof this.audio.playBlock === "function") {
+              this.audio.playBlock();
+            }
+            const net = MK.NetworkManager;
+            if (net && net.isHost() && typeof net.recordFx === "function") {
+              net.recordFx("hit", cx, cy, "special");
+            }
+            this.projectiles.splice(i, 1);
+            this.projectiles.splice(j, 1);
+            i -= 1;
+            break;
+          }
+        }
+      }
+
+      // 3. Colisão projétil vs lutador adversário
+      for (let i = this.projectiles.length - 1; i >= 0; i--) {
+        const proj = this.projectiles[i];
+        const target = proj.ownerSide === 1 ? this.p2 : this.p1;
+        if (!target || target.state === MK.FighterState.KO) {
+          continue;
+        }
+        const projRect = MK.Collision.createRect(
+          proj.x - proj.w * 0.5,
+          proj.y - proj.h * 0.5,
+          proj.w,
+          proj.h
+        );
+        const oppRect = target.getBodyRect();
+        if (MK.Collision.rectsIntersect(projRect, oppRect)) {
+          const impactX =
+            (Math.max(projRect.x, oppRect.x) +
+              Math.min(projRect.x + projRect.w, oppRect.x + oppRect.w)) *
+            0.5;
+          const impactY =
+            (Math.max(projRect.y, oppRect.y) +
+              Math.min(projRect.y + projRect.h, oppRect.y + oppRect.h)) *
+            0.5;
+          target.takeHit(proj.damage, proj.dir, {
+            kind: "special",
+            spec: proj.spec,
+            attacker: proj.owner,
+            impactX: impactX,
+            impactY: impactY
+          });
+          this.projectiles.splice(i, 1);
+        }
       }
     }
 
@@ -643,7 +774,16 @@
         ph: this.phase,
         rt: Math.round(this.roundTimer * 10) / 10,
         ct: this.hud && this.hud.centerLabel ? this.hud.centerLabel.textContent : "",
-        sb: this.hud && this.hud.subtitleLabel ? this.hud.subtitleLabel.textContent : ""
+        sb: this.hud && this.hud.subtitleLabel ? this.hud.subtitleLabel.textContent : "",
+        pr: (this.projectiles || []).map(function (pr) {
+          return {
+            o: pr.ownerSide,
+            x: Math.round(pr.x * 10) / 10,
+            y: Math.round(pr.y * 10) / 10,
+            d: pr.dir,
+            a: Math.round(pr.age * 1000) / 1000
+          };
+        })
       };
     }
 
@@ -657,6 +797,30 @@
       this.roundTimer = typeof snap.rt === "number" ? snap.rt : this.roundTimer;
       if (this.renderer && typeof this.renderer.setRoundTimer === "function") {
         this.renderer.setRoundTimer(this.roundTimer);
+      }
+      if (Array.isArray(snap.pr)) {
+        const p1Ref = this.p1;
+        const p2Ref = this.p2;
+        this.projectiles = snap.pr.map(function (pr) {
+          const owner = pr.o === 2 ? p2Ref : p1Ref;
+          return {
+            owner: owner,
+            ownerSide: pr.o === 2 ? 2 : 1,
+            x: pr.x,
+            y: pr.y,
+            dir: pr.d || 1,
+            w: 38.0,
+            h: 28.0,
+            age: pr.a || 0,
+            color: owner && owner.data ? owner.data.color : "#ff8c2b",
+            accentColor:
+              owner && owner.characterMeta && owner.characterMeta.accentColor
+                ? owner.characterMeta.accentColor
+                : "#ffe047"
+          };
+        });
+      } else {
+        this.projectiles = [];
       }
       if (this.hud) {
         if (typeof snap.ct === "string") this.hud.setCenter(snap.ct);
