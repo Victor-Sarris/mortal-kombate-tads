@@ -39,7 +39,8 @@
       height: "mid",
       cancelable: false,
       knockdown: true,
-      hitstun: 0.38
+      hitstun: 0.38,
+      firesProjectile: true
     }),
     sweep: Object.freeze({
       damageKey: "kickDamage",
@@ -99,7 +100,13 @@
     HURT_DURATION: 0.28,
     BLOCK_HITSTOP: 0.04,
     KO_HITSTOP: 0.14,
-    KO_SHAKE: 10.0
+    KO_SHAKE: 10.0,
+    PROJECTILE_SPEED: 380.0,
+    PROJECTILE_WIDTH: 38.0,
+    PROJECTILE_HEIGHT: 28.0,
+    PROJECTILE_MAX_LIFE: 2.2,
+    PROJECTILE_SPAWN_OFFSET_X: 34.0,
+    PROJECTILE_SPAWN_OFFSET_Y: -12.0
   });
 
   function buildAttackSpec(kind, data) {
@@ -119,7 +126,8 @@
       height: def.height,
       cancelable: def.cancelable,
       knockdown: def.knockdown,
-      hitstun: def.hitstun
+      hitstun: def.hitstun,
+      firesProjectile: Boolean(def.firesProjectile)
     };
   }
 
