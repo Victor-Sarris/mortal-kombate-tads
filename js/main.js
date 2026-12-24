@@ -68,6 +68,13 @@
         audio: audio,
         onConfirm: function () {
           input.clearAll();
+          if (MK.NetworkManager && MK.NetworkManager.isHost()) {
+            MK.NetworkManager.sendStartMatch({
+              p1Index: MK.GameManager.p1Index,
+              p2Index: MK.GameManager.p2Index,
+              stageIndex: MK.GameManager.stageIndex
+            });
+          }
           game.start();
         },
         onBack: function () {
@@ -107,6 +114,49 @@
       characterSelect.show();
     } else {
       game.start();
+    }
+
+    if (MK.NetworkManager) {
+      MK.NetworkManager.mountUi();
+      MK.NetworkManager.onStartMatch = function (payload) {
+        MK.GameManager.selectCharacter(1, payload.p1Index);
+        MK.GameManager.selectCharacter(2, payload.p2Index);
+        MK.GameManager.selectStage(payload.stageIndex);
+
+        const startGuestBattle = function () {
+          input.clearAll();
+          if (welcome) {
+            welcome.hide();
+          }
+          if (characterSelect) {
+            characterSelect.hide();
+          }
+          game.start();
+        };
+
+        if (MK.CharacterLoader && typeof MK.CharacterLoader.loadCharacter === "function") {
+          const p1Meta = MK.GameManager.getSelectedCharacter(1);
+          const p2Meta = MK.GameManager.getSelectedCharacter(2);
+          Promise.all([
+            p1Meta ? MK.CharacterLoader.loadCharacter(p1Meta) : Promise.resolve(null),
+            p2Meta ? MK.CharacterLoader.loadCharacter(p2Meta) : Promise.resolve(null)
+          ]).then(function (packs) {
+            MK.GameManager.setLoadedAssets(1, packs[0]);
+            MK.GameManager.setLoadedAssets(2, packs[1]);
+            startGuestBattle();
+          }).catch(startGuestBattle);
+        } else {
+          startGuestBattle();
+        }
+      };
+
+      MK.NetworkManager.onBackToSelect = function () {
+        game.stop();
+        input.clearAll();
+        if (characterSelect) {
+          characterSelect.show();
+        }
+      };
     }
 
     window.mortalKodeGame = game;

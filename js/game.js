@@ -70,7 +70,10 @@
     }
 
     _buildFighters() {
+      const net = MK.NetworkManager;
+      const isOnline = Boolean(net && net.isOnline());
       const useCpu =
+        !isOnline &&
         MK.GameManager &&
         typeof MK.GameManager.isCpuMode === "function" &&
         MK.GameManager.isCpuMode() &&
@@ -79,6 +82,11 @@
       this.ai = useCpu
         ? new MK.AIController(MK.GameManager.getCpuDifficulty(), "p2_")
         : null;
+
+      const p2InputSource =
+        isOnline && net.isHost()
+          ? net.remoteInput
+          : this.ai || this.input;
 
       this.p1 = this._spawn(
         MK.GameManager.p1Data(),
@@ -96,7 +104,7 @@
         WORLD.P2_X,
         MK.GameManager.getSelectedCharacter(2),
         MK.GameManager.getLoadedAssets(2),
-        this.ai || this.input
+        p2InputSource
       );
       this.p1.opponent = this.p2;
       this.p2.opponent = this.p1;
@@ -215,6 +223,22 @@
         return;
       }
 
+      const net = MK.NetworkManager;
+      if (net && net.isGuest()) {
+        net.sendLocalGuestInput(this.input);
+        const snap = net.consumeLatestState();
+        if (snap) {
+          this._applyNetSnapshot(snap);
+        }
+        this._consumeNetFx(net.consumePendingFx());
+        this.hud.update(this.p1, this.p2, this.p1Wins, this.p2Wins);
+        this.renderer.render([this.p1, this.p2], frameDt);
+        this.input.endPhysicsTick();
+        this.input.endProcessFrame();
+        this._rafId = window.requestAnimationFrame(this._boundTick);
+        return;
+      }
+
       this._physicsAccum += frameDt;
       while (this._physicsAccum >= WORLD.FIXED_DT) {
         if (this.ai) {
@@ -226,12 +250,18 @@
         if (this.ai) {
           this.ai.endPhysicsTick();
         }
+        if (net && net.isHost()) {
+          net.remoteInput.endPhysicsTick();
+        }
         this._physicsAccum -= WORLD.FIXED_DT;
       }
 
       this._process(frameDt);
       if (!this._running) {
         return;
+      }
+      if (net && net.isHost()) {
+        net.sendState(this._serializeNetSnapshot());
       }
       this.renderer.render([this.p1, this.p2], frameDt);
       this.input.endProcessFrame();
@@ -566,6 +596,97 @@
       );
       this.phase = Phase.MATCH_OVER;
       this.phaseTime = 0.0;
+    }
+
+    _packFighterState(f) {
+      return {
+        x: Math.round(f.x * 10) / 10,
+        y: Math.round(f.y * 10) / 10,
+        f: f.facing,
+        s: f.state,
+        st: Math.round(f.stateTime * 1000) / 1000,
+        h: Math.round(f.health * 10) / 10,
+        sp: Math.round(f.specialEnergy * 10) / 10,
+        cc: f.comboCount | 0,
+        ak: f.attackKind || null,
+        sw: f.swingVisible ? 1 : 0,
+        air: f.isAirAttack ? 1 : 0,
+        cb: f.isCrouchBlocking ? 1 : 0,
+        fl: f.isOnFloor ? 1 : 0
+      };
+    }
+
+    _applyFighterState(f, d) {
+      if (!f || !d) return;
+      f.x = d.x;
+      f.y = d.y;
+      f.facing = d.f;
+      f.state = d.s;
+      f.stateTime = d.st;
+      f.health = d.h;
+      f.specialEnergy = d.sp;
+      f.comboCount = d.cc;
+      f.attackKind = d.ak;
+      f.swingVisible = Boolean(d.sw);
+      f.isAirAttack = Boolean(d.air);
+      f.isCrouchBlocking = Boolean(d.cb);
+      f.isOnFloor = Boolean(d.fl);
+    }
+
+    _serializeNetSnapshot() {
+      return {
+        p1: this._packFighterState(this.p1),
+        p2: this._packFighterState(this.p2),
+        w1: this.p1Wins,
+        w2: this.p2Wins,
+        rn: this.roundNum,
+        ph: this.phase,
+        rt: Math.round(this.roundTimer * 10) / 10,
+        ct: this.hud && this.hud.centerLabel ? this.hud.centerLabel.textContent : "",
+        sb: this.hud && this.hud.subtitleLabel ? this.hud.subtitleLabel.textContent : ""
+      };
+    }
+
+    _applyNetSnapshot(snap) {
+      this._applyFighterState(this.p1, snap.p1);
+      this._applyFighterState(this.p2, snap.p2);
+      this.p1Wins = snap.w1 | 0;
+      this.p2Wins = snap.w2 | 0;
+      this.roundNum = snap.rn | 0;
+      this.phase = snap.ph | 0;
+      this.roundTimer = typeof snap.rt === "number" ? snap.rt : this.roundTimer;
+      if (this.renderer && typeof this.renderer.setRoundTimer === "function") {
+        this.renderer.setRoundTimer(this.roundTimer);
+      }
+      if (this.hud) {
+        if (typeof snap.ct === "string") this.hud.setCenter(snap.ct);
+        if (typeof snap.sb === "string") this.hud.setSubtitle(snap.sb);
+      }
+    }
+
+    _consumeNetFx(events) {
+      for (let i = 0; i < events.length; i++) {
+        const ev = events[i];
+        if (ev.kind === "hit") {
+          if (this.renderer && typeof this.renderer.spawnHitSpark === "function") {
+            this.renderer.spawnHitSpark(ev.x, ev.y, ev.extra || "punch");
+          }
+          if (this.audio && typeof this.audio.playHit === "function") {
+            this.audio.playHit(ev.extra || "punch");
+          }
+        } else if (ev.kind === "block") {
+          if (this.renderer && typeof this.renderer.spawnHitSpark === "function") {
+            this.renderer.spawnHitSpark(ev.x, ev.y, "block");
+          }
+          if (this.audio && typeof this.audio.playBlock === "function") {
+            this.audio.playBlock();
+          }
+        } else if (ev.kind === "ko") {
+          if (this.audio && typeof this.audio.playKO === "function") {
+            this.audio.playKO();
+          }
+        }
+      }
     }
 
     _restartMatch() {
