@@ -12,9 +12,7 @@
   display: block;
   width: 640px;
   height: 360px;
-  image-rendering: -moz-crisp-edges;
-  image-rendering: pixelated;
-  image-rendering: crisp-edges;
+  image-rendering: auto;
 }
 
 #hud {
