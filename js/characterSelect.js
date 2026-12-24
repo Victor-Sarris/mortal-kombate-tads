@@ -453,7 +453,30 @@
       this.modeButton.setAttribute("aria-pressed", isCpu ? "true" : "false");
     }
 
+    _arrangeTopbar() {
+      if (!this.container) {
+        return;
+      }
+      const topbar = this.container.querySelector(".cs-topbar");
+      const credits = topbar ? topbar.querySelector(".arcade-credits") : null;
+      const backBtn = this.container.querySelector("#cs-btn-back");
+      if (!topbar || !credits || !backBtn) {
+        return;
+      }
+      let leftGroup = topbar.querySelector(".cs-topbar-left");
+      if (!leftGroup) {
+        leftGroup = document.createElement("div");
+        leftGroup.className = "cs-topbar-left";
+        topbar.insertBefore(leftGroup, credits);
+        leftGroup.appendChild(credits);
+      }
+      if (backBtn.parentNode !== leftGroup) {
+        leftGroup.appendChild(backBtn);
+      }
+    }
+
     _ensureStageButton() {
+      this._arrangeTopbar();
       if (this.stageButton || !this.container) {
         return;
       }
