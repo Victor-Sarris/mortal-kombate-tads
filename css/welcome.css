@@ -81,6 +81,13 @@
   text-shadow: 1px 1px 0 #000000;
 }
 
+.welcome-topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  pointer-events: auto;
+}
+
 .arcade-sfx-btn {
   pointer-events: auto;
   cursor: pointer;
