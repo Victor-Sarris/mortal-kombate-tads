@@ -8,7 +8,7 @@ Conteúdo:
 - spritesheet_original.png: prancha original para conferência.
 
 Padrão dos frames:
-- Altura fixa de 128 px em todas as animações (igual ao TARGET_HEIGHT do renderer.js, desenho 1:1).
+- Altura fixa de 384 px em todas as animações (3x o TARGET_HEIGHT de 128 do renderer.js, para telas até 1920x1080).
 - Pés na base da imagem e quadril no centro horizontal, para o lutador não pular de lugar entre frames.
 - Escala corrigida por animação: na prancha o personagem muda de tamanho de uma linha para outra.
 

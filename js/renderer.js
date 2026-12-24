@@ -13,6 +13,8 @@
 
   const SPRITE_CONFIG = Object.freeze({
     TARGET_HEIGHT: 128.0,
+    // Resolução interna máxima: 3x o espaço lógico (640x360 -> 1920x1080)
+    MAX_RENDER_SCALE: 3,
     CROUCH_SCALE_Y: 0.92,
     FEET_OFFSET_Y: 2.0,
     FPS: Object.freeze({
@@ -49,9 +51,8 @@
       this.stage = stageElement;
       this.world = worldConstants;
 
-      this.canvas.width = worldConstants.VIEW_W;
-      this.canvas.height = worldConstants.VIEW_H;
-      this.ctx.imageSmoothingEnabled = false;
+      this.renderScale = 0;
+      this._setRenderScale(1);
 
       this.debugHitboxes = Boolean(cfg.debugHitboxes);
       this._bgImage = null;
@@ -101,6 +102,24 @@
       const vh = window.innerHeight;
       const scale = Math.min(vw / this.world.VIEW_W, vh / this.world.VIEW_H);
       this.stage.style.transform = "scale(" + scale + ")";
+      this._setRenderScale(scale * (window.devicePixelRatio || 1));
+    }
+
+    /**
+     * Ajusta a resolução interna do canvas ao tamanho real na tela. O jogo
+     * continua desenhando em coordenadas lógicas (640x360).
+     */
+    _setRenderScale(wanted) {
+      const max = SPRITE_CONFIG.MAX_RENDER_SCALE;
+      const next = Math.max(1, Math.min(max, Math.ceil((Number(wanted) || 1) - 0.05)));
+      if (next === this.renderScale) {
+        return;
+      }
+      this.renderScale = next;
+      this.canvas.width = this.world.VIEW_W * next;
+      this.canvas.height = this.world.VIEW_H * next;
+      this.ctx.imageSmoothingEnabled = false;
+      this.ctx.imageSmoothingQuality = "high";
     }
 
     triggerShake(intensity) {
@@ -191,6 +210,7 @@
           ? Math.round((Math.random() * 2 - 1) * this._shakeMagnitude * 0.7)
           : 0;
 
+      ctx.setTransform(this.renderScale, 0, 0, this.renderScale, 0, 0);
       ctx.save();
       if (shakeX !== 0 || shakeY !== 0) {
         ctx.translate(shakeX, shakeY);
@@ -207,7 +227,6 @@
           this._drawGroundShadow(ctx, fighters[i]);
         }
 
-        ctx.imageSmoothingEnabled = false;
         for (let i = 0; i < fighters.length; i++) {
           const fighter = fighters[i];
           const frame = this._selectSpriteFrame(fighter);
@@ -612,7 +631,7 @@
           sy = (img.naturalHeight - sh) * 0.5;
         }
 
-        ctx.imageSmoothingEnabled = false;
+        ctx.imageSmoothingEnabled = true;
         ctx.drawImage(img, sx, sy, sw, sh, 0, 0, w, h);
 
         const grad = ctx.createLinearGradient(0, this.world.FLOOR_Y - 24, 0, h);
@@ -799,6 +818,8 @@
         ctx.globalAlpha = 0.72;
       }
 
+      // Sprites HD (384px): reduzir com suavização evita serrilhado
+      ctx.imageSmoothingEnabled = true;
       ctx.drawImage(img, -Math.round(drawW * 0.5), -drawH, drawW, drawH);
       ctx.restore();
     }
