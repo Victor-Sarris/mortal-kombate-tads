@@ -106,15 +106,15 @@
       playable: true,
     },
     {
-      id: "isac brito",
+      id: "isac",
       code: "03",
       name: "Isac",
       portrait: "assets/personagens/isac/portrait.png",
       preview: "assets/personagens/isac/preview.png",
       description:
-        "Ágil e precisa, combina mobilidade aérea com ataques sombrios velozes.",
-      color: "#9b59b6",
-      accentColor: "#d291ff",
+        "Estrategista ágil de estilo imprevisível, combina golpes rápidos com rajadas de energia azul-ciano.",
+      color: "#00a8cc",
+      accentColor: "#67e8f9",
       specialName: "Golpe da Raposa",
       stats: {
         maxHealth: 100,
@@ -252,9 +252,9 @@
       portrait: "assets/personagens/pedro_lucas/portrait.png",
       preview: "assets/personagens/pedro_lucas/preview.png",
       description:
-        "Faixa preta de óculos, une chutes precisos a rajadas de energia vermelha.",
-      color: "#c0392b",
-      accentColor: "#ff6b5e",
+        "Lutador de kimono laranja e óculos escuros, combina pressão ofensiva com a rajada flamejante Macaxera.",
+      color: "#e67e22",
+      accentColor: "#ffb142",
       specialName: "Macaxera",
       stats: {
         maxHealth: 100,
