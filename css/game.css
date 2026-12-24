@@ -305,7 +305,7 @@
 
 .hud-meta {
   position: absolute;
-  top: 54px;
+  top: 56px;
   width: 200px;
   height: 22px;
   display: flex;
@@ -342,9 +342,9 @@
 
 #p1-label,
 #p2-label {
-  font-size: 9px;
-  letter-spacing: 0.5px;
-  color: #e6d4b5;
+  font-size: 8px;
+  letter-spacing: 0.4px;
+  color: #f0dfbe;
 }
 
 #p1-label {
