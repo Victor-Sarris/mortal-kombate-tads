@@ -9,7 +9,8 @@
     ATTACK: 4,
     BLOCK: 5,
     HURT: 6,
-    KO: 7
+    KO: 7,
+    DASH: 8
   });
 
   const CONSTANTS = Object.freeze({
@@ -19,7 +20,7 @@
     PUSHBOX_WIDTH_RATIO: 0.85,
     ATTACK_REACH: 46.0,
     SWEEP_REACH: 54.0,
-    AIR_REACH: 50.0,
+    AIR_REACH: 54.0,
     SWING_OFFSET_Y: -20.0,
     SWING_HEIGHT: 30.0,
     CROUCH_HEIGHT_RATIO: 0.6,
@@ -80,6 +81,13 @@
       this._bufferedAttack = null;
       this._bufferTimer = 0.0;
 
+      this.dashDir = 0;
+      this.isBackdash = false;
+      this.dashDuration = 0.0;
+      this.dashCooldown = 0.0;
+      this._lastDirTap = 0;
+      this._lastDirTapTimer = 0.0;
+
       this._listeners = {
         knocked_out: [],
         health_changed: [],
@@ -122,6 +130,16 @@
         );
       }
 
+      if (this.dashCooldown > 0.0) {
+        this.dashCooldown = Math.max(0.0, this.dashCooldown - delta);
+      }
+      if (this._lastDirTapTimer > 0.0) {
+        this._lastDirTapTimer = Math.max(0.0, this._lastDirTapTimer - delta);
+        if (this._lastDirTapTimer <= 0.0) {
+          this._lastDirTap = 0;
+        }
+      }
+
       this._updateInputBuffer(delta);
 
       if (!this.isOnFloor) {
@@ -147,6 +165,9 @@
           break;
         case State.HURT:
           this._processHurt(delta);
+          break;
+        case State.DASH:
+          this._processDash(delta);
           break;
         case State.KO:
           this.velocity.x = moveToward(this.velocity.x, 0.0, CONSTANTS.KO_DECEL * delta);
@@ -194,8 +215,26 @@
         return null;
       }
 
-      if (down && this._just("punch")) {
+      // Especial: tecla dedicada (E / U / Numpad0 / botão ESP) ou Soco + Chute simultâneos
+      if (
+        this._just("special") ||
+        (this._just("punch") && this._pressed("kick")) ||
+        (this._just("kick") && this._pressed("punch"))
+      ) {
         return "special";
+      }
+
+      // Agarrão (Throw): Soco + Defesa simultâneos
+      if (
+        (this._just("punch") && this._pressed("block")) ||
+        (this._just("block") && this._pressed("punch"))
+      ) {
+        return "throw";
+      }
+
+      // Agachado: Baixo + Soco = Uppercut (anti-aéreo), Baixo + Chute = Rasteira
+      if (down && this._just("punch")) {
+        return "uppercut";
       }
       if (down && this._just("kick")) {
         return "sweep";
@@ -317,6 +356,20 @@
         return;
       }
 
+      // Toque duplo rápido na esquerda/direita ativa Avanço (Dash) ou Recuo (Backdash)
+      const tapDir = this._just("right") ? 1 : this._just("left") ? -1 : 0;
+      if (tapDir !== 0) {
+        const win = MK.Combat ? MK.Combat.CONSTANTS.DASH_DOUBLE_TAP_WINDOW : 0.22;
+        if (this._lastDirTap === tapDir && this._lastDirTapTimer > 0.0 && this.dashCooldown <= 0.0) {
+          this._lastDirTap = 0;
+          this._lastDirTapTimer = 0.0;
+          this._startDash(tapDir);
+          return;
+        }
+        this._lastDirTap = tapDir;
+        this._lastDirTapTimer = win;
+      }
+
       let dir = 0.0;
       if (this._pressed("left")) {
         dir -= 1.0;
@@ -326,6 +379,48 @@
       }
       this.velocity.x = dir * this.data.walkSpeed;
       this.state = dir !== 0.0 ? State.WALK : State.IDLE;
+    }
+
+    _startDash(dir) {
+      const c = MK.Combat ? MK.Combat.CONSTANTS : {};
+      this.dashDir = dir >= 0 ? 1 : -1;
+      this.isBackdash = this.dashDir !== this.facing;
+      this.dashDuration = this.isBackdash
+        ? (c.BACKDASH_DURATION || 0.18)
+        : (c.DASH_DURATION || 0.16);
+      this.dashCooldown = c.DASH_COOLDOWN || 0.35;
+      const speed = this.isBackdash
+        ? (c.BACKDASH_SPEED || 410.0)
+        : (c.DASH_SPEED || 460.0);
+      this.velocity.x = this.dashDir * speed;
+      this.enterState(State.DASH);
+    }
+
+    _processDash() {
+      const c = MK.Combat ? MK.Combat.CONSTANTS : {};
+      const speed = this.isBackdash
+        ? (c.BACKDASH_SPEED || 410.0)
+        : (c.DASH_SPEED || 460.0);
+      this.velocity.x = this.dashDir * speed;
+
+      // Avanço para frente pode ser cancelado em ataque ou defesa após 60ms
+      if (!this.isBackdash && this.stateTime >= 0.06) {
+        const buffered = this._consumeBufferedAttack(false);
+        if (buffered) {
+          this._updateFacing();
+          this._startAttack(buffered);
+          return;
+        }
+        if (this._pressed("block")) {
+          this.enterState(State.BLOCK);
+          return;
+        }
+      }
+
+      if (this.stateTime >= this.dashDuration) {
+        this.velocity.x = 0.0;
+        this.enterState(State.IDLE);
+      }
     }
 
     _processCrouch() {
@@ -404,6 +499,10 @@
                 ? this.characterMeta.accentColor
                 : "#ffe047"
           });
+        }
+      } else if (this.attackSpec && this.attackSpec.isThrow) {
+        if (inActive && !this.hasHit && this._throwCheck()) {
+          this.hasHit = true;
         }
       } else if (inActive && !this.hasHit && this._hitCheck()) {
         this.hasHit = true;
@@ -511,14 +610,78 @@
         reach = CONSTANTS.SWEEP_REACH;
         h = 24.0;
         y = this.y + halfH - h;
+      } else if (this.attackKind === "uppercut") {
+        reach = 46.0;
+        h = 68.0;
+        y = this.y - 54.0;
+      } else if (this.attackKind === "throw") {
+        reach = MK.Combat ? MK.Combat.CONSTANTS.THROW_RANGE * 0.65 : 44.0;
+        h = 44.0;
+        y = this.y - 24.0;
       } else if (this.isAirAttack) {
         reach = CONSTANTS.AIR_REACH;
-        h = 34.0;
-        y = this.y - 4.0;
+        h = 36.0;
+        y = this.y - 2.0;
       }
 
       const sx = this.facing > 0 ? this.x + halfW : this.x - halfW - reach;
       return MK.Collision.createRect(sx, y, reach, h);
+    }
+
+    _throwCheck() {
+      const opp = this.opponent;
+      if (!opp || opp.state === State.KO || !opp.isOnFloor) {
+        return false;
+      }
+      const c = MK.Combat ? MK.Combat.CONSTANTS : {};
+      const maxRange = c.THROW_RANGE || 68.0;
+      const dist = Math.abs(opp.x - this.x);
+      if (dist > maxRange) {
+        return false;
+      }
+      // Verifica se o oponente está na frente (ou muito colado)
+      const dx = opp.x - this.x;
+      if (Math.abs(dx) > 10.0 && Math.sign(dx) !== this.facing) {
+        return false;
+      }
+
+      // Throw Tech: se o oponente também tentou agarrar na janela de escape
+      const techWin = c.THROW_TECH_WINDOW || 0.14;
+      const oppTech =
+        (opp.state === State.ATTACK && opp.attackKind === "throw" && opp.stateTime <= techWin) ||
+        (opp._bufferedAttack === "throw");
+      if (oppTech) {
+        const pushDir = this.facing;
+        this.velocity.x = -pushDir * 170.0;
+        opp.velocity.x = pushDir * 170.0;
+        this.enterState(State.IDLE);
+        opp.enterState(State.IDLE);
+        const mx = (this.x + opp.x) * 0.5;
+        const my = this.y - 12.0;
+        this._emit("blocked", {
+          kind: "tech",
+          hitstop: 0.05,
+          shake: 3.0,
+          x: mx,
+          y: my,
+          attacker: this,
+          defender: opp
+        });
+        return true;
+      }
+
+      // Executa o agarrão: arremessa o oponente para o lado oposto (troca de lado)
+      const throwDir = -this.facing;
+      opp.x = this.x + throwDir * 44.0;
+      opp.takeHit(this.attackDamage, throwDir, {
+        kind: "throw",
+        spec: this.attackSpec,
+        attacker: this,
+        impactX: opp.x,
+        impactY: opp.y - 12.0
+      });
+      this.specialEnergy = Math.min(this.maxSpecial, this.specialEnergy + 14.0);
+      return true;
     }
 
     _hitCheck() {
@@ -559,6 +722,31 @@
         return;
       }
 
+      const preInfo = hitInfo && typeof hitInfo === "object" ? hitInfo : {};
+      const preKind = preInfo.kind || (typeof hitInfo === "string" ? hitInfo : "punch");
+      const c = MK.Combat ? MK.Combat.CONSTANTS : {};
+
+      // Invencibilidade curta no início do Recuo (Backdash) contra golpes comuns
+      if (
+        this.state === State.DASH &&
+        this.isBackdash &&
+        this.stateTime < (c.BACKDASH_INVULN || 0.10) &&
+        preKind !== "throw"
+      ) {
+        return;
+      }
+
+      // Invencibilidade Anti-Aérea durante o startup/active do Uppercut
+      if (
+        this.state === State.ATTACK &&
+        this.attackSpec &&
+        this.attackSpec.antiAirInvuln &&
+        this.stateTime < this.attackStartup + this.attackActive &&
+        (preKind === "air_punch" || preKind === "air_kick")
+      ) {
+        return;
+      }
+
       const info =
         hitInfo && typeof hitInfo === "object"
           ? hitInfo
@@ -595,9 +783,18 @@
         this.comboCount = wasInHurt ? this.comboCount + 1 : 1;
         this.hurtDuration = spec ? spec.hitstun : MK.Combat.CONSTANTS.HURT_DURATION;
 
-        if (spec && spec.knockdown) {
+        if (spec && spec.launchY) {
+          this.velocity.x = fromDir * (MK.Combat.CONSTANTS.HIT_KNOCKBACK_X * 0.75);
+          this.velocity.y = spec.launchY;
+          this.isOnFloor = false;
+        } else if (!this.isOnFloor && (kind === "air_punch" || kind === "air_kick")) {
+          // Air-to-air juggle
+          this.velocity.x = fromDir * MK.Combat.CONSTANTS.KNOCKDOWN_X;
+          this.velocity.y = MK.Combat.CONSTANTS.AIR_JUGGLE_Y || -240.0;
+        } else if (spec && spec.knockdown) {
           this.velocity.x = fromDir * MK.Combat.CONSTANTS.KNOCKDOWN_X;
           this.velocity.y = MK.Combat.CONSTANTS.KNOCKDOWN_Y;
+          this.isOnFloor = false;
         } else {
           this.velocity.x = fromDir * MK.Combat.CONSTANTS.HIT_KNOCKBACK_X;
           this.velocity.y = MK.Combat.CONSTANTS.HIT_KNOCKBACK_Y;
