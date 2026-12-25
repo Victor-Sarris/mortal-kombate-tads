@@ -141,6 +141,7 @@
       this._p1Locked = false;
       this._p2Locked = false;
 
+      this._sessionToken = 0;
       this._active = false;
       this._transitioning = false;
       this._rafId = null;
@@ -254,6 +255,10 @@
       }
     }
 
+    isTransitioning() {
+      return this._active && this._transitioning;
+    }
+
     hide() {
       this.destroy();
       this.container.classList.add("is-hidden");
@@ -265,6 +270,7 @@
 
     destroy() {
       this._active = false;
+      this._sessionToken += 1;
       if (this._rafId !== null) {
         window.cancelAnimationFrame(this._rafId);
         this._rafId = null;
@@ -272,10 +278,12 @@
       if (this._statusTimers[1]) {
         window.clearTimeout(this._statusTimers[1]);
         this._statusTimers[1] = null;
+        this.p1StatusEl.classList.remove("is-error");
       }
       if (this._statusTimers[2]) {
         window.clearTimeout(this._statusTimers[2]);
         this._statusTimers[2] = null;
+        this.p2StatusEl.classList.remove("is-error");
       }
       if (this.backButton) {
         this.backButton.removeEventListener("click", this._boundBackClick);
@@ -712,12 +720,29 @@
       if (event.ctrlKey || event.metaKey || event.altKey) {
         return;
       }
+      // Com a janela ONLINE aberta, as teclas são dela; ESC apenas a fecha
+      const net = MK.NetworkManager;
+      if (net && net.isModalOpen()) {
+        if (event.code === "Escape") {
+          event.preventDefault();
+          event.stopPropagation();
+          net.hideModal();
+        }
+        return;
+      }
       // Não captura letras digitadas em campos de texto (ex.: código da sala online)
       const tag = event.target && event.target.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA") {
         return;
       }
       const code = event.code;
+
+      // Tecla segurada só repete o movimento do cursor; confirmar, voltar etc. pedem novo toque
+      if (event.repeat && !/^(Key[WASD]|Arrow)/.test(code)) {
+        event.preventDefault();
+        event.stopPropagation();
+        return;
+      }
 
       if (code === "Tab") {
         event.preventDefault();
@@ -775,6 +800,7 @@
           this._movePlayer(2, 0, 1);
           break;
         case "Numpad1":
+        case "KeyJ":
           this._confirmPlayer(2);
           break;
         case "Numpad2":
@@ -782,6 +808,7 @@
           this._cycleSkin(2, 1);
           break;
         case "Numpad3":
+        case "KeyL":
           this._cancelPlayer(2);
           break;
 
@@ -862,6 +889,12 @@
       }
       const slotIndex = playerNum === 1 ? this._p1Slot : this._p2Slot;
       const slot = this._gridData.slots[slotIndex];
+
+      // No online quem monta a luta é o host; aqui o P2 só espera
+      if (MK.NetworkManager && MK.NetworkManager.isGuest()) {
+        this._pulseError(playerNum, slotIndex, "AGUARDE O HOST");
+        return;
+      }
 
       if (!slot || slot.isReserved || !slot.character.playable) {
         this._pulseError(playerNum, slotIndex, "SLOT RESERVADO");
@@ -1014,13 +1047,20 @@
       });
 
       const self = this;
+      const token = this._sessionToken;
       Promise.all([assetPromise, delayPromise]).then(function (values) {
+        if (token !== self._sessionToken) {
+          return;
+        }
         const assetsPair = values[0];
         MK.GameManager.setLoadedAssets(1, assetsPair[0]);
         MK.GameManager.setLoadedAssets(2, assetsPair[1]);
 
         self.container.classList.add("is-starting");
         window.setTimeout(function () {
+          if (token !== self._sessionToken) {
+            return;
+          }
           self.hide();
           if (self.onConfirm) {
             self.onConfirm({

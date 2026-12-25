@@ -128,16 +128,20 @@
         return;
       }
 
-      if (!event.ctrlKey && !event.metaKey && !event.altKey) {
-        if (
-          code === "ArrowUp" ||
-          code === "ArrowDown" ||
-          code === "ArrowLeft" ||
-          code === "ArrowRight" ||
-          code === "Enter"
-        ) {
-          event.preventDefault();
-        }
+      // Atalhos do navegador e Alt+Enter (tela cheia) não são comandos da luta
+      if (event.ctrlKey || event.metaKey || event.altKey) {
+        return;
+      }
+
+      if (
+        code === "ArrowUp" ||
+        code === "ArrowDown" ||
+        code === "ArrowLeft" ||
+        code === "ArrowRight" ||
+        code === "Enter" ||
+        code === "NumpadEnter"
+      ) {
+        event.preventDefault();
       }
 
       if (event.repeat || this._pressedCodes.has(code)) {

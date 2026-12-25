@@ -210,6 +210,9 @@
       if (!this._active || this._starting) {
         return;
       }
+      if (event.ctrlKey || event.metaKey || event.altKey) {
+        return;
+      }
       if (event.target === this.sfxButton) {
         return;
       }

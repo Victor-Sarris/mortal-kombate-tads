@@ -13,7 +13,6 @@
 
   const SPRITE_CONFIG = Object.freeze({
     TARGET_HEIGHT: 128.0,
-    CROUCH_SCALE_Y: 0.92,
     FEET_OFFSET_Y: 2.0,
     FPS: Object.freeze({
       idle: 7,
@@ -57,6 +56,7 @@
       this._bgImage = null;
       this._bgReady = false;
       this._pendingLoads = new WeakSet();
+      this._victoryStart = new WeakMap();
       this._animClock = 0;
       this._lastRenderTime = 0;
 
@@ -738,13 +738,14 @@
 
       switch (fighter.state) {
         case State.WALK:
+        case State.DASH:
           return "walk";
         case State.CROUCH:
           return "crouch";
         case State.JUMP:
           return "jump";
         case State.BLOCK:
-          return "block";
+          return fighter.isCrouchBlocking ? "crouch" : "block";
         case State.HURT:
           return "hurt";
         case State.KO:
@@ -762,7 +763,7 @@
       if (kind === "sweep" || kind === "air_kick") {
         return "kick";
       }
-      if (kind === "air_punch") {
+      if (kind === "air_punch" || kind === "uppercut" || kind === "throw") {
         return "punch";
       }
       if (kind) {
@@ -786,6 +787,13 @@
       const key = this._resolveAnimationKey(fighter);
       let frames = anims[key];
 
+      // A comemoração tem relógio próprio: o do lutador zera quando o golpe final termina
+      if (key !== "victory") {
+        this._victoryStart.delete(fighter);
+      } else if (!this._victoryStart.has(fighter)) {
+        this._victoryStart.set(fighter, this._animClock);
+      }
+
       if (!Array.isArray(frames) || frames.length === 0) {
         frames = anims.idle;
       }
@@ -797,6 +805,16 @@
       }
 
       const State = MK.FighterState;
+
+      if (key === "victory") {
+        const elapsed = this._animClock - this._victoryStart.get(fighter);
+        return frames[Math.min(frames.length - 1, Math.floor(elapsed * SPRITE_CONFIG.FPS.victory))];
+      }
+
+      // Defesa abaixada segura a pose final de agachar (já com a guarda montada)
+      if (State && fighter.state === State.BLOCK && fighter.isCrouchBlocking) {
+        return frames[frames.length - 1];
+      }
 
       if (State && fighter.state === State.ATTACK) {
         const totalDur =
@@ -848,19 +866,31 @@
 
       const State = MK.FighterState;
       const bodyH = MK.FIGHTER_CONSTANTS ? MK.FIGHTER_CONSTANTS.BODY_H : 96.0;
-      const isLow =
-        State &&
-        (fighter.state === State.CROUCH ||
-          (fighter.state === State.BLOCK && fighter.isCrouchBlocking) ||
-          (fighter.state === State.ATTACK && fighter.attackKind === "sweep"));
-
-      const targetH =
-        SPRITE_CONFIG.TARGET_HEIGHT * (isLow ? SPRITE_CONFIG.CROUCH_SCALE_Y : 1.0);
-      const drawH = Math.round(targetH);
+      // Todos os sprites já vêm na mesma escala, inclusive agachado e na rasteira
+      const drawH = Math.round(SPRITE_CONFIG.TARGET_HEIGHT);
       const drawW = Math.round(drawH * (natW / natH));
 
+      const isUppercut = State && fighter.state === State.ATTACK && fighter.attackKind === "uppercut";
+      const isDash = State && fighter.state === State.DASH;
+      const isAirAtk = State && fighter.state === State.ATTACK && fighter.isAirAttack;
+
       const feetX = Math.round(fighter.x);
-      const feetY = Math.round(fighter.y + bodyH * 0.5 + SPRITE_CONFIG.FEET_OFFSET_Y);
+      const feetY = Math.round(
+        fighter.y + bodyH * 0.5 + SPRITE_CONFIG.FEET_OFFSET_Y + (isUppercut && fighter.swingVisible ? -6 : 0)
+      );
+
+      // Rastro fantasma (afterimage) durante Avanço / Recuo
+      if (isDash) {
+        const trailDir = fighter.dashDir || fighter.facing || 1;
+        for (let g = 2; g >= 1; g--) {
+          ctx.save();
+          ctx.translate(feetX - trailDir * g * 14, feetY);
+          if (fighter.facing < 0) ctx.scale(-1, 1);
+          ctx.globalAlpha = g === 1 ? 0.32 : 0.16;
+          ctx.drawImage(img, -Math.round(drawW * 0.5), -drawH, drawW, drawH);
+          ctx.restore();
+        }
+      }
 
       ctx.save();
       ctx.translate(feetX, feetY);
@@ -869,11 +899,35 @@
         ctx.scale(-1, 1);
       }
 
+      if (isAirAtk) {
+        ctx.translate(0, -Math.round(drawH * 0.5));
+        ctx.rotate(0.14);
+        ctx.translate(0, Math.round(drawH * 0.5));
+      } else if (isUppercut && fighter.swingVisible) {
+        ctx.translate(0, -Math.round(drawH * 0.5));
+        ctx.rotate(-0.08);
+        ctx.translate(0, Math.round(drawH * 0.5));
+      }
+
       if (State && fighter.state === State.HURT && Math.floor(fighter.stateTime * 24) % 2 === 0) {
         ctx.globalAlpha = 0.72;
       }
 
       ctx.drawImage(img, -Math.round(drawW * 0.5), -drawH, drawW, drawH);
+
+      // Arco visual em pixel-art subindo no Uppercut (gancho anti-aéreo)
+      if (isUppercut && fighter.swingVisible) {
+        const arcColor =
+          fighter.characterMeta && fighter.characterMeta.accentColor
+            ? fighter.characterMeta.accentColor
+            : "#ffe047";
+        ctx.fillStyle = arcColor;
+        ctx.globalAlpha = 0.85;
+        ctx.fillRect(14, -drawH + 6, 8, 22);
+        ctx.fillRect(20, -drawH - 6, 8, 18);
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(18, -drawH - 2, 4, 14);
+      }
       ctx.restore();
     }
 

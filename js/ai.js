@@ -139,8 +139,7 @@
           const next = this._comboQueued;
           this._comboQueued = null;
           if (next === "special") {
-            this._hold("down");
-            this._tap("punch");
+            this._tap("special");
           } else if (next === "sweep") {
             this._hold("down");
             this._tap("kick");
@@ -190,8 +189,21 @@
         self.maxSpecial !== undefined &&
         self.specialEnergy >= self.maxSpecial / 3.0;
 
-      // Curta distância (< 86px): atacar, fazer combo, rasteira, especial ou defender
+      // Anti-aéreo: se o oponente pular perto, responde com Uppercut (Baixo + Soco)
+      if (!opponent.isOnFloor && dist < 82 && self.isOnFloor && Math.random() < this.profile.attackAggression * 0.65) {
+        this._hold("down");
+        this._tap("punch");
+        return;
+      }
+
+      // Curta distância (< 86px): atacar, agarrar defesa, fazer combo, rasteira, especial ou defender
       if (dist < 86) {
+        // Quebra defesa prolongada com Agarrão (Soco + Defesa)
+        if (opponent.state === State.BLOCK && dist < 64 && Math.random() < this.profile.attackAggression * 0.55) {
+          this._hold("block");
+          this._tap("punch");
+          return;
+        }
         if (opponent.state === State.ATTACK && Math.random() < this.profile.blockChance) {
           this._currentIntent = opponent.attackKind === "sweep" ? "crouch_block" : "block";
           this._holdTimer = 0.24;
@@ -203,8 +215,7 @@
           this._currentIntent = "idle";
           const roll = Math.random();
           if (hasSpecial && roll < this.profile.specialChance * 0.45) {
-            this._hold("down");
-            this._tap("punch");
+            this._tap("special");
           } else if (roll < 0.45) {
             this._tap("punch");
             if (Math.random() < this.profile.comboFollowChance) {

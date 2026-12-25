@@ -77,7 +77,7 @@
         '  <button type="button" class="mk-act-btn mk-act-punch" data-codes="KeyF" aria-label="Soco">SOCO</button>' +
         '  <button type="button" class="mk-act-btn mk-act-kick" data-codes="KeyG" aria-label="Chute">CHUTE</button>' +
         '  <button type="button" class="mk-act-btn mk-act-block" data-codes="KeyH" aria-label="Defesa">DEF</button>' +
-        '  <button type="button" class="mk-act-btn mk-act-special" data-codes="KeyS,KeyF" aria-label="Golpe Especial">ESP</button>' +
+        '  <button type="button" class="mk-act-btn mk-act-special" data-codes="KeyE" aria-label="Golpe Especial">ESP</button>' +
         "</div>";
 
       document.body.appendChild(layer);

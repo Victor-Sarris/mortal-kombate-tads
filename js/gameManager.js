@@ -20,6 +20,7 @@
     p1_punch: "KeyF",
     p1_kick: "KeyG",
     p1_block: "KeyH",
+    p1_special: "KeyE",
 
     p2_left: "ArrowLeft",
     p2_right: "ArrowRight",
@@ -28,8 +29,9 @@
     p2_punch: Object.freeze(["Numpad1", "KeyJ"]),
     p2_kick: Object.freeze(["Numpad2", "KeyK"]),
     p2_block: Object.freeze(["Numpad3", "KeyL"]),
+    p2_special: Object.freeze(["Numpad0", "KeyU"]),
 
-    restart: "Enter",
+    restart: Object.freeze(["Enter", "NumpadEnter"]),
     back: "Escape"
   });
 

@@ -33,6 +33,8 @@
       };
 
       img.onerror = function () {
+        // Falha não fica em cache: a próxima luta tenta baixar de novo
+        _imageCache.delete(src);
         resolve({
           ok: false,
           src: src,
