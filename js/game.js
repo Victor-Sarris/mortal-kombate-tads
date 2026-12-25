@@ -176,6 +176,10 @@
       this.renderer.fitViewport();
       this.renderer.render([this.p1, this.p2], 0, this.projectiles);
 
+      if (this.audio && typeof this.audio.playMusic === "function") {
+        this.audio.playMusic("battle", true);
+      }
+
       this._running = true;
       this._lastTimestamp = performance.now();
       this._rafId = window.requestAnimationFrame(this._boundTick);
@@ -857,6 +861,9 @@
       this.p1Wins = 0;
       this.p2Wins = 0;
       this.roundNum = 0;
+      if (this.audio && typeof this.audio.playMusic === "function") {
+        this.audio.playMusic("battle", true);
+      }
       this._startRound();
     }
   }

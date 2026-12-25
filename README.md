@@ -24,23 +24,25 @@ Jogo de luta arcade 2D inspirado nos clássicos dos anos 90 com temática de **A
 - **Sistema modular de sprites** com carregamento dinâmico por ação (`characterLoader.js`, `characterRoster.js`).
 - **Combate 2D em Canvas API** com detecção de colisão, estados de lutador e interface de batalha (`combat.js`, `collision.js`, `player.js`, `renderer.js`, `ui.js`).
 - **Gerenciamento centralizado de estados e áudio** (`gameManager.js`, `game.js`, `audio.js`).
+- **Trilha sonora sorteada**: uma música na introdução e na seleção, outra a cada partida (`music.js`).
 - **Cenários personalizados** ambientados em locais do cotidiano universitário (`assets/cenarios/`).
 
 ---
 
 ## Personagens e Cenários
 
-### Lutadores disponíveis (7 de 12 slots)
+### Lutadores disponíveis (8 de 12 slots)
 
 | Código | Personagem | Pasta | Golpe Especial | Velocidade / Pulo | Animações |
 | :---: | :--- | :--- | :--- | :---: | :--- |
 | `01` | **Sarrís** | `assets/personagens/sarris/` | Golpe Sarrís | `230` / `520` | `idle` (5), `walk` (6), `jump` (5), `crouch` (5), `block` (4), `punch` (6), `kick` (5), `special` (5), `hurt` (5), `defeat` (5), `victory` (5) |
-| `02` | **Sabrina** | `assets/personagens/sabrina/` | Golpe Sombrio | `240` / `530` | `idle` (4), `walk` (6), `jump` (5), `crouch` (5), `block` (4), `punch` (6), `kick` (5), `special` (4), `hurt` (5), `defeat` (5), `victory` (5) |
+| `02` | **Sabrina** | `assets/personagens/sabrina/` | Flecha Sombria | `240` / `530` | `idle` (4), `walk` (6), `jump` (5), `crouch` (5), `block` (4), `punch` (6), `kick` (5), `special` (4), `hurt` (5), `defeat` (5), `victory` (5) |
 | `03` | **Isac** | `assets/personagens/isac/` | Golpe da Raposa | `240` / `530` | `idle` (4), `walk` (6), `jump` (5), `crouch` (5), `block` (4), `punch` (6), `kick` (5), `special` (4), `hurt` (5), `defeat` (5), `victory` (5) |
 | `04` | **Jamily** | `assets/personagens/jamily/` | Rajada Verde | `240` / `530` | `idle` (4), `walk` (6), `jump` (5), `crouch` (5), `block` (4), `punch` (6), `kick` (5), `special` (4), `hurt` (5), `defeat` (5), `victory` (5) |
 | `05` | **Izaque** | `assets/personagens/izaque/` | Loop Nerd | `230` / `520` | `idle` (4), `walk` (6), `jump` (5), `crouch` (5), `block` (4), `punch` (6), `kick` (5), `special` (4), `hurt` (5), `defeat` (5), `victory` (5) |
 | `06` | **Yasmim** | `assets/personagens/yasmim/` | Rajada Rubra | `235` / `525` | `idle` (4), `walk` (6), `jump` (5), `crouch` (5), `block` (4), `punch` (6), `kick` (5), `special` (4), `hurt` (5), `defeat` (5), `victory` (5) |
 | `07` | **Pedro Lucas** | `assets/personagens/pedro_lucas/` | Macaxera | `235` / `525` | `idle` (4), `walk` (6), `jump` (5), `crouch` (5), `block` (4), `punch` (6), `kick` (5), `special` (4), `hurt` (5), `defeat` (5), `victory` (5) |
+| `08` | **James** | `assets/personagens/james/` | Salada Flamejante | `235` / `525` | `idle` (4), `walk` (6), `jump` (5), `crouch` (5), `block` (4), `punch` (6), `kick` (5), `special` (4), `hurt` (5), `defeat` (5), `victory` (5) |
 
 Cada pasta de lutador inclui ainda `portrait.png`, `preview.png`, `README.txt` e sprites de projétil em `projectile/` (prontos para futura integração de ataques à distância).
 
@@ -51,6 +53,13 @@ Cada pasta de lutador inclui ainda `portrait.png`, `preview.png`, `README.txt` e
 - **Biblioteca** — `biblioteca.png`
 - **Igreja** — `igreja.png`
 - **Aleatório** — sorteia automaticamente uma das 4 arenas ao iniciar a partida.
+
+### Trilha sonora (`assets/sonoros/`)
+
+- **Introdução e seleção:** `8-bit_track.mp3` (70% de chance) ou `music_introduction.mp3` (30%).
+- **Luta:** `battle1.mp3`, `battle2.mp3` ou `asphalt-authority-batte3.mp3`, com a mesma chance e sem repetir a da partida anterior.
+
+As listas, as chances e os volumes ficam no topo de [`js/music.js`](js/music.js).
 
 ---
 
@@ -66,6 +75,7 @@ Cada pasta de lutador inclui ainda `portrait.png`, `preview.png`, `README.txt` e
 | **Alternar modo (2P / CPU) e arena** | Botões na tela / `C` / `Tab` | Toque nos seletores |
 | **Pausar / Voltar** | `Esc` | Botão `PAUSA` |
 | **Reiniciar após fim da partida** | `Enter` | Botão `OK` |
+| **Alternar som** (tudo / só efeitos / desligado) | `M` ou botão **SOM** | Botão **SOM** |
 | **Alternar Tela Cheia** | `Alt + Enter` ou botão **TELA CHEIA** | Botão **TELA CHEIA** / `TELA` |
 
 ### Combate
@@ -160,7 +170,7 @@ mortal-kombate-tads/
 │   ├── welcome.js              # Lógica da tela inicial
 │   ├── characterSelect.js      # Seleção de lutadores, modo, arena e online
 │   ├── characterLoader.js      # Carregamento assíncrono de sprites por ação
-│   ├── characterRoster.js      # Catálogo oficial dos 7 lutadores e grade (12 slots)
+│   ├── characterRoster.js      # Catálogo oficial dos 8 lutadores e grade (12 slots)
 │   ├── fighterData.js          # Modelo de atributos de cada lutador
 │   ├── roster.js               # Fallback legado de elenco
 │   ├── game.js                 # Loop da partida, rounds, timer 99s e pausa
@@ -174,6 +184,7 @@ mortal-kombate-tads/
 │   ├── network.js              # Cliente WebSocket e sincronização Online 1v1
 │   ├── touchControls.js        # Controles multi-toque para dispositivos móveis
 │   ├── fullscreen.js           # Tela cheia cross-platform (PC, Android e iOS)
+│   ├── music.js                # Trilha sonora: sorteio por peso, volume e transições
 │   └── audio.js                # Sintetizador Web Audio (efeitos e feedback sonoro)
 └── assets/
     ├── favicon.ico
@@ -183,12 +194,14 @@ mortal-kombate-tads/
     │   ├── estacionamento.png
     │   ├── estacionamento02.png
     │   └── igreja.png
+    ├── sonoros/                # Músicas da introdução e das lutas (.mp3)
     └── personagens/
         ├── README.md
         ├── sarris/
         ├── sabrina/
         ├── isac/
         ├── jamily/
+        ├── james/
         ├── izaque/
         ├── yasmim/
         └── pedro_lucas/
