@@ -31,17 +31,18 @@ Jogo de luta arcade 2D inspirado nos clássicos dos anos 90 com temática de **A
 
 ## Personagens e Cenários
 
-### Lutadores disponíveis (7 de 12 slots)
+### Lutadores disponíveis (8 de 12 slots)
 
 | Código | Personagem | Pasta | Golpe Especial | Velocidade / Pulo | Animações |
 | :---: | :--- | :--- | :--- | :---: | :--- |
 | `01` | **Sarrís** | `assets/personagens/sarris/` | Golpe Sarrís | `230` / `520` | `idle` (5), `walk` (6), `jump` (5), `crouch` (5), `block` (4), `punch` (6), `kick` (5), `special` (5), `hurt` (5), `defeat` (5), `victory` (5) |
-| `02` | **Sabrina** | `assets/personagens/sabrina/` | Golpe Sombrio | `240` / `530` | `idle` (4), `walk` (6), `jump` (5), `crouch` (5), `block` (4), `punch` (6), `kick` (5), `special` (4), `hurt` (5), `defeat` (5), `victory` (5) |
+| `02` | **Sabrina** | `assets/personagens/sabrina/` | Flecha Sombria | `240` / `530` | `idle` (4), `walk` (6), `jump` (5), `crouch` (5), `block` (4), `punch` (6), `kick` (5), `special` (4), `hurt` (5), `defeat` (5), `victory` (5) |
 | `03` | **Isac** | `assets/personagens/isac/` | Golpe da Raposa | `240` / `530` | `idle` (4), `walk` (6), `jump` (5), `crouch` (5), `block` (4), `punch` (6), `kick` (5), `special` (4), `hurt` (5), `defeat` (5), `victory` (5) |
 | `04` | **Jamily** | `assets/personagens/jamily/` | Rajada Verde | `240` / `530` | `idle` (4), `walk` (6), `jump` (5), `crouch` (5), `block` (4), `punch` (6), `kick` (5), `special` (4), `hurt` (5), `defeat` (5), `victory` (5) |
 | `05` | **Izaque** | `assets/personagens/izaque/` | Loop Nerd | `230` / `520` | `idle` (4), `walk` (6), `jump` (5), `crouch` (5), `block` (4), `punch` (6), `kick` (5), `special` (4), `hurt` (5), `defeat` (5), `victory` (5) |
 | `06` | **Yasmim** | `assets/personagens/yasmim/` | Rajada Rubra | `235` / `525` | `idle` (4), `walk` (6), `jump` (5), `crouch` (5), `block` (4), `punch` (6), `kick` (5), `special` (4), `hurt` (5), `defeat` (5), `victory` (5) |
 | `07` | **Pedro Lucas** | `assets/personagens/pedro_lucas/` | Macaxera | `235` / `525` | `idle` (4), `walk` (6), `jump` (5), `crouch` (5), `block` (4), `punch` (6), `kick` (5), `special` (4), `hurt` (5), `defeat` (5), `victory` (5) |
+| `08` | **James** | `assets/personagens/james/` | Salada Flamejante | `235` / `525` | `idle` (4), `walk` (6), `jump` (5), `crouch` (5), `block` (4), `punch` (6), `kick` (5), `special` (4), `hurt` (5), `defeat` (5), `victory` (5) |
 
 Cada pasta de lutador inclui ainda `portrait.png`, `preview.png`, `README.txt` e sprites de projétil em `projectile/` (prontos para futura integração de ataques à distância).
 
@@ -169,7 +170,7 @@ mortal-kombate-tads/
 │   ├── welcome.js              # Lógica da tela inicial
 │   ├── characterSelect.js      # Seleção de lutadores, modo, arena e online
 │   ├── characterLoader.js      # Carregamento assíncrono de sprites por ação
-│   ├── characterRoster.js      # Catálogo oficial dos 7 lutadores e grade (12 slots)
+│   ├── characterRoster.js      # Catálogo oficial dos 8 lutadores e grade (12 slots)
 │   ├── fighterData.js          # Modelo de atributos de cada lutador
 │   ├── roster.js               # Fallback legado de elenco
 │   ├── game.js                 # Loop da partida, rounds, timer 99s e pausa
@@ -200,6 +201,7 @@ mortal-kombate-tads/
         ├── sabrina/
         ├── isac/
         ├── jamily/
+        ├── james/
         ├── izaque/
         ├── yasmim/
         └── pedro_lucas/
