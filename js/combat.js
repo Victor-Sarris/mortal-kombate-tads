@@ -80,11 +80,41 @@
       cancelable: false,
       knockdown: false,
       hitstun: 0.34
+    }),
+    uppercut: Object.freeze({
+      damageKey: "punchDamage",
+      damageMultiplier: 1.5,
+      startup: 0.07,
+      active: 0.10,
+      recovery: 0.28,
+      hitstop: 0.085,
+      shake: 6.5,
+      height: "mid",
+      cancelable: false,
+      knockdown: true,
+      hitstun: 0.42,
+      antiAirInvuln: true,
+      launchY: -360.0
+    }),
+    throw: Object.freeze({
+      damageKey: "punchDamage",
+      damageMultiplier: 1.5,
+      startup: 0.06,
+      active: 0.08,
+      recovery: 0.26,
+      hitstop: 0.08,
+      shake: 6.0,
+      height: "throw",
+      cancelable: false,
+      knockdown: true,
+      hitstun: 0.40,
+      unblockable: true,
+      isThrow: true
     })
   });
 
   const CANCEL_ROUTES = Object.freeze({
-    punch: Object.freeze(["kick", "sweep", "special"]),
+    punch: Object.freeze(["kick", "sweep", "uppercut", "special"]),
     kick: Object.freeze(["special"])
   });
 
@@ -106,7 +136,18 @@
     PROJECTILE_HEIGHT: 28.0,
     PROJECTILE_MAX_LIFE: 2.2,
     PROJECTILE_SPAWN_OFFSET_X: 34.0,
-    PROJECTILE_SPAWN_OFFSET_Y: -12.0
+    PROJECTILE_SPAWN_OFFSET_Y: -12.0,
+    UPPERCUT_LAUNCH_Y: -360.0,
+    AIR_JUGGLE_Y: -240.0,
+    THROW_RANGE: 68.0,
+    THROW_TECH_WINDOW: 0.14,
+    DASH_DOUBLE_TAP_WINDOW: 0.22,
+    DASH_SPEED: 460.0,
+    DASH_DURATION: 0.16,
+    BACKDASH_SPEED: 410.0,
+    BACKDASH_DURATION: 0.18,
+    BACKDASH_INVULN: 0.10,
+    DASH_COOLDOWN: 0.35
   });
 
   function buildAttackSpec(kind, data) {
@@ -127,7 +168,11 @@
       cancelable: def.cancelable,
       knockdown: def.knockdown,
       hitstun: def.hitstun,
-      firesProjectile: Boolean(def.firesProjectile)
+      firesProjectile: Boolean(def.firesProjectile),
+      antiAirInvuln: Boolean(def.antiAirInvuln),
+      launchY: def.launchY !== undefined ? def.launchY : null,
+      unblockable: Boolean(def.unblockable),
+      isThrow: Boolean(def.isThrow)
     };
   }
 
@@ -143,6 +188,9 @@
    * - "high" e "mid" podem ser bloqueados em pé ou agachado
    */
   function isBlockValid(isBlocking, isCrouchBlocking, defenderFacing, fromDir, attackHeight) {
+    if (attackHeight === "throw") {
+      return false;
+    }
     if (!isBlocking || defenderFacing !== -fromDir) {
       return false;
     }

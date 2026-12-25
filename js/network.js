@@ -11,7 +11,8 @@
     DOWN: 1 << 3,
     PUNCH: 1 << 4,
     KICK: 1 << 5,
-    BLOCK: 1 << 6
+    BLOCK: 1 << 6,
+    SPECIAL: 1 << 7
   });
 
   const ACTION_BITS = Object.freeze({
@@ -21,7 +22,8 @@
     down: MASK.DOWN,
     punch: MASK.PUNCH,
     kick: MASK.KICK,
-    block: MASK.BLOCK
+    block: MASK.BLOCK,
+    special: MASK.SPECIAL
   });
 
   /**
@@ -95,6 +97,7 @@
     if (input.isActionPressed("p1_punch") || input.isActionPressed("p2_punch")) mask |= MASK.PUNCH;
     if (input.isActionPressed("p1_kick") || input.isActionPressed("p2_kick")) mask |= MASK.KICK;
     if (input.isActionPressed("p1_block") || input.isActionPressed("p2_block")) mask |= MASK.BLOCK;
+    if (input.isActionPressed("p1_special") || input.isActionPressed("p2_special")) mask |= MASK.SPECIAL;
     return mask;
   }
 
