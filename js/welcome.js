@@ -143,6 +143,9 @@
       this._active = true;
       this._starting = false;
       this.container.classList.remove("is-hidden", "is-starting");
+      if (this.audio && typeof this.audio.playMusic === "function") {
+        this.audio.playMusic("intro");
+      }
 
       this.startButton.addEventListener("click", this._boundStartClick);
       this.startButton.addEventListener("mouseenter", this._boundStartHover);
@@ -195,7 +198,7 @@
         return;
       }
       const on = this.audio.enabled;
-      this.sfxButton.textContent = on ? "SFX: ON" : "SFX: OFF";
+      this.sfxButton.textContent = this.audio.getSoundLabel();
       this.sfxButton.setAttribute("aria-pressed", on ? "true" : "false");
     }
 

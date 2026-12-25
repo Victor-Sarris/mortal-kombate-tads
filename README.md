@@ -24,6 +24,7 @@ Jogo de luta arcade 2D inspirado nos clássicos dos anos 90 com temática de **A
 - **Sistema modular de sprites** com carregamento dinâmico por ação (`characterLoader.js`, `characterRoster.js`).
 - **Combate 2D em Canvas API** com detecção de colisão, estados de lutador e interface de batalha (`combat.js`, `collision.js`, `player.js`, `renderer.js`, `ui.js`).
 - **Gerenciamento centralizado de estados e áudio** (`gameManager.js`, `game.js`, `audio.js`).
+- **Trilha sonora sorteada**: uma música na introdução e na seleção, outra a cada partida (`music.js`).
 - **Cenários personalizados** ambientados em locais do cotidiano universitário (`assets/cenarios/`).
 
 ---
@@ -52,6 +53,13 @@ Cada pasta de lutador inclui ainda `portrait.png`, `preview.png`, `README.txt` e
 - **Igreja** — `igreja.png`
 - **Aleatório** — sorteia automaticamente uma das 4 arenas ao iniciar a partida.
 
+### Trilha sonora (`assets/sonoros/`)
+
+- **Introdução e seleção:** `8-bit_track.mp3` (70% de chance) ou `music_introduction.mp3` (30%).
+- **Luta:** `battle1.mp3`, `battle2.mp3` ou `asphalt-authority-batte3.mp3`, com a mesma chance e sem repetir a da partida anterior.
+
+As listas, as chances e os volumes ficam no topo de [`js/music.js`](js/music.js).
+
 ---
 
 ## Controles
@@ -66,6 +74,7 @@ Cada pasta de lutador inclui ainda `portrait.png`, `preview.png`, `README.txt` e
 | **Alternar modo (2P / CPU) e arena** | Botões na tela / `C` / `Tab` | Toque nos seletores |
 | **Pausar / Voltar** | `Esc` | Botão `PAUSA` |
 | **Reiniciar após fim da partida** | `Enter` | Botão `OK` |
+| **Alternar som** (tudo / só efeitos / desligado) | `M` ou botão **SOM** | Botão **SOM** |
 | **Alternar Tela Cheia** | `Alt + Enter` ou botão **TELA CHEIA** | Botão **TELA CHEIA** / `TELA` |
 
 ### Combate
@@ -174,6 +183,7 @@ mortal-kombate-tads/
 │   ├── network.js              # Cliente WebSocket e sincronização Online 1v1
 │   ├── touchControls.js        # Controles multi-toque para dispositivos móveis
 │   ├── fullscreen.js           # Tela cheia cross-platform (PC, Android e iOS)
+│   ├── music.js                # Trilha sonora: sorteio por peso, volume e transições
 │   └── audio.js                # Sintetizador Web Audio (efeitos e feedback sonoro)
 └── assets/
     ├── favicon.ico
@@ -183,6 +193,7 @@ mortal-kombate-tads/
     │   ├── estacionamento.png
     │   ├── estacionamento02.png
     │   └── igreja.png
+    ├── sonoros/                # Músicas da introdução e das lutas (.mp3)
     └── personagens/
         ├── README.md
         ├── sarris/

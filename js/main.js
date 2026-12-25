@@ -168,6 +168,32 @@
       };
     }
 
+    audio.onSoundChange = function () {
+      if (welcome) {
+        welcome._syncSfxLabel();
+      }
+      if (characterSelect) {
+        characterSelect._syncSfxLabel();
+      }
+    };
+
+    // M alterna o som em qualquer tela, inclusive durante a luta
+    window.addEventListener("keydown", function (event) {
+      const tag = event.target && event.target.tagName;
+      if (
+        event.code !== "KeyM" ||
+        event.repeat ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.altKey ||
+        tag === "INPUT" ||
+        tag === "TEXTAREA"
+      ) {
+        return;
+      }
+      audio.toggle();
+    });
+
     if (MK.FullscreenManager && typeof MK.FullscreenManager.init === "function") {
       MK.FullscreenManager.init({ renderer: renderer });
     }
