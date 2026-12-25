@@ -1,12 +1,4 @@
-# Mortal-Kode — TADS Edition | IFPI
-
-
-
-
-
-
-
-
+# Mortal-Kode — TADS Edition | IFPI.
 
 Jogo de luta arcade 2D inspirado nos clássicos dos anos 90 com temática de **Análise e Desenvolvimento de Sistemas (TADS)** — desenvolvido em **HTML5, CSS3, Vanilla JavaScript e Canvas API**, sem frameworks externos, com suporte a **PC, celular (touch)** e **multiplayer online 1v1 via WebSocket**.
 
@@ -33,16 +25,16 @@ Jogo de luta arcade 2D inspirado nos clássicos dos anos 90 com temática de **A
 
 ### Lutadores disponíveis (8 de 12 slots)
 
-| Código | Personagem | Pasta | Golpe Especial | Velocidade / Pulo | Animações |
-| :---: | :--- | :--- | :--- | :---: | :--- |
-| `01` | **Sarrís** | `assets/personagens/sarris/` | Golpe Sarrís | `230` / `520` | `idle` (5), `walk` (6), `jump` (5), `crouch` (5), `block` (4), `punch` (6), `kick` (5), `special` (5), `hurt` (5), `defeat` (5), `victory` (5) |
-| `02` | **Sabrina** | `assets/personagens/sabrina/` | Flecha Sombria | `240` / `530` | `idle` (4), `walk` (6), `jump` (5), `crouch` (5), `block` (4), `punch` (6), `kick` (5), `special` (4), `hurt` (5), `defeat` (5), `victory` (5) |
-| `03` | **Isac** | `assets/personagens/isac/` | Golpe da Raposa | `240` / `530` | `idle` (4), `walk` (6), `jump` (5), `crouch` (5), `block` (4), `punch` (6), `kick` (5), `special` (4), `hurt` (5), `defeat` (5), `victory` (5) |
-| `04` | **Jamily** | `assets/personagens/jamily/` | Rajada Verde | `240` / `530` | `idle` (4), `walk` (6), `jump` (5), `crouch` (5), `block` (4), `punch` (6), `kick` (5), `special` (4), `hurt` (5), `defeat` (5), `victory` (5) |
-| `05` | **Izaque** | `assets/personagens/izaque/` | Loop Nerd | `230` / `520` | `idle` (4), `walk` (6), `jump` (5), `crouch` (5), `block` (4), `punch` (6), `kick` (5), `special` (4), `hurt` (5), `defeat` (5), `victory` (5) |
-| `06` | **Yasmim** | `assets/personagens/yasmim/` | Rajada Rubra | `235` / `525` | `idle` (4), `walk` (6), `jump` (5), `crouch` (5), `block` (4), `punch` (6), `kick` (5), `special` (4), `hurt` (5), `defeat` (5), `victory` (5) |
-| `07` | **Pedro Lucas** | `assets/personagens/pedro_lucas/` | Macaxera | `235` / `525` | `idle` (4), `walk` (6), `jump` (5), `crouch` (5), `block` (4), `punch` (6), `kick` (5), `special` (4), `hurt` (5), `defeat` (5), `victory` (5) |
-| `08` | **James** | `assets/personagens/james/` | Salada Flamejante | `235` / `525` | `idle` (4), `walk` (6), `jump` (5), `crouch` (5), `block` (4), `punch` (6), `kick` (5), `special` (4), `hurt` (5), `defeat` (5), `victory` (5) |
+| Código | Personagem      | Pasta                             | Golpe Especial    | Velocidade / Pulo | Animações                                                                                                                                      |
+| :----: | :-------------- | :-------------------------------- | :---------------- | :---------------: | :--------------------------------------------------------------------------------------------------------------------------------------------- |
+|  `01`  | **Sarrís**      | `assets/personagens/sarris/`      | Golpe Sarrís      |   `230` / `520`   | `idle` (5), `walk` (6), `jump` (5), `crouch` (5), `block` (4), `punch` (6), `kick` (5), `special` (5), `hurt` (5), `defeat` (5), `victory` (5) |
+|  `02`  | **Sabrina**     | `assets/personagens/sabrina/`     | Flecha Sombria    |   `240` / `530`   | `idle` (4), `walk` (6), `jump` (5), `crouch` (5), `block` (4), `punch` (6), `kick` (5), `special` (4), `hurt` (5), `defeat` (5), `victory` (5) |
+|  `03`  | **Isac**        | `assets/personagens/isac/`        | Golpe da Raposa   |   `240` / `530`   | `idle` (4), `walk` (6), `jump` (5), `crouch` (5), `block` (4), `punch` (6), `kick` (5), `special` (4), `hurt` (5), `defeat` (5), `victory` (5) |
+|  `04`  | **Jamily**      | `assets/personagens/jamily/`      | Rajada Verde      |   `240` / `530`   | `idle` (4), `walk` (6), `jump` (5), `crouch` (5), `block` (4), `punch` (6), `kick` (5), `special` (4), `hurt` (5), `defeat` (5), `victory` (5) |
+|  `05`  | **Izaque**      | `assets/personagens/izaque/`      | Loop Nerd         |   `230` / `520`   | `idle` (4), `walk` (6), `jump` (5), `crouch` (5), `block` (4), `punch` (6), `kick` (5), `special` (4), `hurt` (5), `defeat` (5), `victory` (5) |
+|  `06`  | **Yasmim**      | `assets/personagens/yasmim/`      | Rajada Rubra      |   `235` / `525`   | `idle` (4), `walk` (6), `jump` (5), `crouch` (5), `block` (4), `punch` (6), `kick` (5), `special` (4), `hurt` (5), `defeat` (5), `victory` (5) |
+|  `07`  | **Pedro Lucas** | `assets/personagens/pedro_lucas/` | Macaxera          |   `235` / `525`   | `idle` (4), `walk` (6), `jump` (5), `crouch` (5), `block` (4), `punch` (6), `kick` (5), `special` (4), `hurt` (5), `defeat` (5), `victory` (5) |
+|  `08`  | **James**       | `assets/personagens/james/`       | Salada Flamejante |   `235` / `525`   | `idle` (4), `walk` (6), `jump` (5), `crouch` (5), `block` (4), `punch` (6), `kick` (5), `special` (4), `hurt` (5), `defeat` (5), `victory` (5) |
 
 Cada pasta de lutador inclui ainda `portrait.png`, `preview.png`, `README.txt` e sprites de projétil em `projectile/` (prontos para futura integração de ataques à distância).
 
@@ -67,26 +59,26 @@ As listas, as chances e os volumes ficam no topo de [`js/music.js`](js/music.js)
 
 ### Menus e Sistema
 
-| Tela / Ação | Entrada (PC) | Entrada (Celular) |
-| :--- | :--- | :--- |
-| **Iniciar (`PRESS START`)** | Clique, `Enter` ou `Espaço` | Toque na tela |
-| **Selecionar lutador (P1 / P2)** | `WASD` (P1) · `Setas` (P2) | Toque direto no card |
-| **Confirmar seleção / Iniciar luta** | `Enter` ou botão **LUTAR** | Botão **LUTAR** |
-| **Alternar modo (2P / CPU) e arena** | Botões na tela / `C` / `Tab` | Toque nos seletores |
-| **Pausar / Voltar** | `Esc` | Botão `PAUSA` |
-| **Reiniciar após fim da partida** | `Enter` | Botão `OK` |
-| **Alternar som** (tudo / só efeitos / desligado) | `M` ou botão **SOM** | Botão **SOM** |
-| **Alternar Tela Cheia** | `Alt + Enter` ou botão **TELA CHEIA** | Botão **TELA CHEIA** / `TELA` |
+| Tela / Ação                                      | Entrada (PC)                          | Entrada (Celular)             |
+| :----------------------------------------------- | :------------------------------------ | :---------------------------- |
+| **Iniciar (`PRESS START`)**                      | Clique, `Enter` ou `Espaço`           | Toque na tela                 |
+| **Selecionar lutador (P1 / P2)**                 | `WASD` (P1) · `Setas` (P2)            | Toque direto no card          |
+| **Confirmar seleção / Iniciar luta**             | `Enter` ou botão **LUTAR**            | Botão **LUTAR**               |
+| **Alternar modo (2P / CPU) e arena**             | Botões na tela / `C` / `Tab`          | Toque nos seletores           |
+| **Pausar / Voltar**                              | `Esc`                                 | Botão `PAUSA`                 |
+| **Reiniciar após fim da partida**                | `Enter`                               | Botão `OK`                    |
+| **Alternar som** (tudo / só efeitos / desligado) | `M` ou botão **SOM**                  | Botão **SOM**                 |
+| **Alternar Tela Cheia**                          | `Alt + Enter` ou botão **TELA CHEIA** | Botão **TELA CHEIA** / `TELA` |
 
 ### Combate
 
-| Ação | Jogador 1 (PC) | Jogador 2 (PC) | Celular (Touch) |
-| :--- | :---: | :---: | :---: |
-| **Mover / Pular / Agachar** | `W` `A` `S` `D` | `↑` `←` `↓` `→` | D-Pad (esquerda) |
-| **Soco** | `F` | `J` ou `Numpad 1` | Botão `SOCO` |
-| **Chute** | `G` | `K` ou `Numpad 2` | Botão `CHUTE` |
-| **Defesa** | `H` | `L` ou `Numpad 3` | Botão `DEF` |
-| **Golpe Especial** _(consome 1/3 da barra)_ | `F + G` | `J + K` ou `Numpad 1 + 2` | Botão `ESP` |
+| Ação                                        | Jogador 1 (PC)  |      Jogador 2 (PC)       | Celular (Touch)  |
+| :------------------------------------------ | :-------------: | :-----------------------: | :--------------: |
+| **Mover / Pular / Agachar**                 | `W` `A` `S` `D` |      `↑` `←` `↓` `→`      | D-Pad (esquerda) |
+| **Soco**                                    |       `F`       |     `J` ou `Numpad 1`     |   Botão `SOCO`   |
+| **Chute**                                   |       `G`       |     `K` ou `Numpad 2`     |  Botão `CHUTE`   |
+| **Defesa**                                  |       `H`       |     `L` ou `Numpad 3`     |   Botão `DEF`    |
+| **Golpe Especial** _(consome 1/3 da barra)_ |     `F + G`     | `J + K` ou `Numpad 1 + 2` |   Botão `ESP`    |
 
 > O mapeamento físico completo das teclas está definido em [js/gameManager.js](https://www.google.com/search?q=js%2FgameManager.js) (`INPUT_MAP`) e processado por [js/input.js](https://www.google.com/search?q=js%2Finput.js).
 

@@ -13,7 +13,6 @@
 
   const SPRITE_CONFIG = Object.freeze({
     TARGET_HEIGHT: 128.0,
-    CROUCH_SCALE_Y: 0.92,
     FEET_OFFSET_Y: 2.0,
     FPS: Object.freeze({
       idle: 7,
@@ -57,6 +56,7 @@
       this._bgImage = null;
       this._bgReady = false;
       this._pendingLoads = new WeakSet();
+      this._victoryStart = new WeakMap();
       this._animClock = 0;
       this._lastRenderTime = 0;
 
@@ -745,7 +745,7 @@
         case State.JUMP:
           return "jump";
         case State.BLOCK:
-          return "block";
+          return fighter.isCrouchBlocking ? "crouch" : "block";
         case State.HURT:
           return "hurt";
         case State.KO:
@@ -787,6 +787,13 @@
       const key = this._resolveAnimationKey(fighter);
       let frames = anims[key];
 
+      // A comemoração tem relógio próprio: o do lutador zera quando o golpe final termina
+      if (key !== "victory") {
+        this._victoryStart.delete(fighter);
+      } else if (!this._victoryStart.has(fighter)) {
+        this._victoryStart.set(fighter, this._animClock);
+      }
+
       if (!Array.isArray(frames) || frames.length === 0) {
         frames = anims.idle;
       }
@@ -798,6 +805,16 @@
       }
 
       const State = MK.FighterState;
+
+      if (key === "victory") {
+        const elapsed = this._animClock - this._victoryStart.get(fighter);
+        return frames[Math.min(frames.length - 1, Math.floor(elapsed * SPRITE_CONFIG.FPS.victory))];
+      }
+
+      // Defesa abaixada segura a pose final de agachar (já com a guarda montada)
+      if (State && fighter.state === State.BLOCK && fighter.isCrouchBlocking) {
+        return frames[frames.length - 1];
+      }
 
       if (State && fighter.state === State.ATTACK) {
         const totalDur =
@@ -849,22 +866,13 @@
 
       const State = MK.FighterState;
       const bodyH = MK.FIGHTER_CONSTANTS ? MK.FIGHTER_CONSTANTS.BODY_H : 96.0;
-      const isLow =
-        State &&
-        (fighter.state === State.CROUCH ||
-          (fighter.state === State.BLOCK && fighter.isCrouchBlocking) ||
-          (fighter.state === State.ATTACK && fighter.attackKind === "sweep"));
+      // Todos os sprites já vêm na mesma escala, inclusive agachado e na rasteira
+      const drawH = Math.round(SPRITE_CONFIG.TARGET_HEIGHT);
+      const drawW = Math.round(drawH * (natW / natH));
 
-      const isSweep = State && fighter.state === State.ATTACK && fighter.attackKind === "sweep";
       const isUppercut = State && fighter.state === State.ATTACK && fighter.attackKind === "uppercut";
       const isDash = State && fighter.state === State.DASH;
       const isAirAtk = State && fighter.state === State.ATTACK && fighter.isAirAttack;
-
-      const scaleYFactor = isSweep ? 0.72 : isLow ? SPRITE_CONFIG.CROUCH_SCALE_Y : 1.0;
-      const scaleXFactor = isSweep ? 1.12 : 1.0;
-      const targetH = SPRITE_CONFIG.TARGET_HEIGHT * scaleYFactor;
-      const drawH = Math.round(targetH);
-      const drawW = Math.round(drawH * (natW / natH) * scaleXFactor);
 
       const feetX = Math.round(fighter.x);
       const feetY = Math.round(

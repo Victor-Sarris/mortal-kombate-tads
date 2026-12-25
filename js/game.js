@@ -61,7 +61,10 @@
         "TROCAR PERSONAGENS"
       ]);
 
+      this._guestPauseOptions = Object.freeze(["CONTINUAR", "SAIR DA SALA"]);
+
       this._running = false;
+      this.isNetMatch = false;
       this.paused = false;
       this._syncPauseOverlay();
       this._rafId = null;
@@ -148,6 +151,7 @@
       if (this._running) {
         this.stop();
       }
+      this.isNetMatch = Boolean(MK.NetworkManager && MK.NetworkManager.isOnline());
       this.p1Wins = 0;
       this.p2Wins = 0;
       this.roundNum = 0;
@@ -185,6 +189,10 @@
       this._rafId = window.requestAnimationFrame(this._boundTick);
     }
 
+    isRunning() {
+      return this._running;
+    }
+
     stop() {
       this._running = false;
       if (this._rafId !== null) {
@@ -203,7 +211,7 @@
 
       // Permite abrir/fechar o menu de pausa com ESC durante INTRO ou FIGHT
       if (
-        (this.phase === Phase.INTRO || this.phase === Phase.FIGHT) &&
+        (this.phase === Phase.INTRO || this.phase === Phase.FIGHT || this._isGuest()) &&
         this.input.isActionJustPressedProcess("back")
       ) {
         this._togglePause();
@@ -297,6 +305,7 @@
             this.hud.setCenter("FIGHT!");
             if (!this._fightCuePlayed) {
               this._fightCuePlayed = true;
+              this._sendNetFx("fight");
               if (this.audio && typeof this.audio.playFight === "function") {
                 this.audio.playFight();
               }
@@ -345,9 +354,7 @@
             this.onBackToSelect &&
             this.input.isActionJustPressedProcess("back")
           ) {
-            this.stop();
-            this.input.clearAll();
-            this.onBackToSelect();
+            this._leaveToSelect();
           }
           break;
 
@@ -360,6 +367,7 @@
       this.roundNum += 1;
       this._fightCuePlayed = false;
       this._hitstopTimer = 0.0;
+      this.projectiles = [];
       this.roundTimer = WORLD.ROUND_TIME;
       this.paused = false;
       this._syncPauseOverlay();
@@ -382,6 +390,7 @@
       if (this.audio && typeof this.audio.playRoundStart === "function") {
         this.audio.playRoundStart();
       }
+      this._sendNetFx("round");
     }
 
     _resetFighter(f, x) {
@@ -405,6 +414,7 @@
       if (this.audio && typeof this.audio.playSwing === "function") {
         this.audio.playSwing(kind);
       }
+      this._sendNetFx("swing", 0, 0, { kind: kind });
     }
 
     _onProjectileSpawned(fighter, detail) {
@@ -433,13 +443,11 @@
         maxLife: maxLife
       });
 
+      const spawned = this.projectiles[this.projectiles.length - 1];
       if (this.renderer && typeof this.renderer.spawnHitSpark === "function") {
-        this.renderer.spawnHitSpark(
-          detail && typeof detail.x === "number" ? detail.x : fighter.x + dir * 34.0,
-          detail && typeof detail.y === "number" ? detail.y : fighter.y - 12.0,
-          "special"
-        );
+        this.renderer.spawnHitSpark(spawned.x, spawned.y, "special");
       }
+      this._sendNetFx("spark", spawned.x, spawned.y);
     }
 
     _updateProjectiles(dt) {
@@ -484,10 +492,7 @@
             if (this.audio && typeof this.audio.playBlock === "function") {
               this.audio.playBlock();
             }
-            const net = MK.NetworkManager;
-            if (net && net.isHost() && typeof net.recordFx === "function") {
-              net.recordFx("hit", cx, cy, "special");
-            }
+            this._sendNetFx("spark", cx, cy, { shake: 4.0, block: 1 });
             this.projectiles.splice(i, 1);
             this.projectiles.splice(j, 1);
             i -= 1;
@@ -519,6 +524,11 @@
             (Math.max(projRect.y, oppRect.y) +
               Math.min(projRect.y + projRect.h, oppRect.y + oppRect.h)) *
             0.5;
+          // Round já decidido: a energia só se desfaz, sem tirar vida
+          if (this.phase !== Phase.FIGHT) {
+            this.projectiles.splice(i, 1);
+            continue;
+          }
           target.takeHit(proj.damage, proj.dir, {
             kind: "special",
             spec: proj.spec,
@@ -550,6 +560,12 @@
           this.renderer.showCombo(attackerSide, info.comboCount);
         }
       }
+      this._sendNetFx("hit", info.x, info.y, {
+        kind: info.kind,
+        shake: info.shake || 3.0,
+        combo: info.comboCount | 0,
+        side: info.attacker === this.p2 ? 2 : 1
+      });
     }
 
     _onBlocked(_fighter, detail) {
@@ -567,6 +583,35 @@
           this.renderer.spawnHitSpark(info.x, info.y, "block");
         }
       }
+      this._sendNetFx("block", info.x, info.y, { shake: info.shake || 2.0 });
+    }
+
+    _isGuest() {
+      return Boolean(MK.NetworkManager && MK.NetworkManager.isGuest());
+    }
+
+    /** No online, repassa ao P2 os sons e efeitos que só o host calcula. */
+    _sendNetFx(kind, x, y, extra) {
+      const net = MK.NetworkManager;
+      if (net && net.isHost()) {
+        net.sendFx(kind, x, y, extra);
+      }
+    }
+
+    _leaveToSelect() {
+      const net = MK.NetworkManager;
+      this.stop();
+      this.input.clearAll();
+      if (net && net.isHost()) {
+        net.sendBackToSelect();
+      }
+      if (this.onBackToSelect) {
+        this.onBackToSelect();
+      }
+    }
+
+    _getPauseOptions() {
+      return this._isGuest() ? this._guestPauseOptions : this._pauseOptions;
     }
 
     _togglePause() {
@@ -576,6 +621,10 @@
       this.input.clearAll();
       if (this.ai) {
         this.ai.clearAll();
+      }
+      if (this._isGuest()) {
+        // Solta as teclas do P2 no host; senão o boneco segue andando com o menu aberto
+        MK.NetworkManager.sendLocalGuestInput(this.input);
       }
       if (this.audio) {
         if (this.paused && typeof this.audio.playCancel === "function") {
@@ -598,14 +647,15 @@
         this.renderer.setPauseMenu(null);
         return;
       }
-      const modeLabel =
-        MK.GameManager && typeof MK.GameManager.getModeLabel === "function"
+      const modeLabel = MK.NetworkManager && MK.NetworkManager.isOnline()
+        ? "MODO: ONLINE 1V1"
+        : MK.GameManager && typeof MK.GameManager.getModeLabel === "function"
           ? MK.GameManager.getModeLabel()
           : "MODO: 2P LOCAL";
       this.renderer.setPauseMenu({
         visible: true,
         selectedIndex: this._pauseIndex,
-        options: this._pauseOptions,
+        options: this._getPauseOptions(),
         modeLabel: modeLabel,
         stageName: this.currentStage ? this.currentStage.name : ""
       });
@@ -623,7 +673,7 @@
         this.input.isActionJustPressedProcess("p1_punch") ||
         this.input.isActionJustPressedProcess("p2_punch");
 
-      const len = this._pauseOptions.length;
+      const len = this._getPauseOptions().length;
       if (moveUp) {
         this._pauseIndex = (this._pauseIndex - 1 + len) % len;
         if (this.audio && typeof this.audio.playMove === "function") {
@@ -649,17 +699,16 @@
         this.paused = false;
         this.input.clearAll();
         this._syncPauseOverlay();
+      } else if (this._isGuest()) {
+        MK.NetworkManager.disconnect(false);
+        this._leaveToSelect();
       } else if (index === 1) {
         this.paused = false;
         this.input.clearAll();
         this._syncPauseOverlay();
         this._restartMatch();
       } else if (index === 2) {
-        this.stop();
-        this.input.clearAll();
-        if (this.onBackToSelect) {
-          this.onBackToSelect();
-        }
+        this._leaveToSelect();
       }
     }
 
@@ -673,6 +722,7 @@
       if (this.audio && typeof this.audio.playKO === "function") {
         this.audio.playKO();
       }
+      this._sendNetFx("ko");
       this.hud.setCenter("TIME OVER");
 
       if (p1Pct > p2Pct) {
@@ -714,6 +764,7 @@
           this.renderer.spawnHitSpark(fighter.x, fighter.y - 10, "special");
         }
       }
+      this._sendNetFx("ko", fighter.x, fighter.y - 10, { shake: MK.Combat.CONSTANTS.KO_SHAKE });
       this.hud.setCenter("K.O.");
       this.hud.setSubtitle(winner.data.displayName + " vence o round");
       this._setControl(false);
@@ -747,7 +798,8 @@
         sw: f.swingVisible ? 1 : 0,
         air: f.isAirAttack ? 1 : 0,
         cb: f.isCrouchBlocking ? 1 : 0,
-        fl: f.isOnFloor ? 1 : 0
+        fl: f.isOnFloor ? 1 : 0,
+        dd: f.dashDir | 0
       };
     }
 
@@ -761,11 +813,19 @@
       f.health = d.h;
       f.specialEnergy = d.sp;
       f.comboCount = d.cc;
+      if (f.attackKind !== d.ak) {
+        // Sem os tempos do golpe a animação do P2 online ficava parada no 1º quadro
+        const spec = d.ak ? MK.Combat.buildAttackSpec(d.ak, f.data) : null;
+        f.attackStartup = spec ? spec.startup : 0.0;
+        f.attackActive = spec ? spec.active : 0.0;
+        f.attackRecovery = spec ? spec.recovery : 0.0;
+      }
       f.attackKind = d.ak;
       f.swingVisible = Boolean(d.sw);
       f.isAirAttack = Boolean(d.air);
       f.isCrouchBlocking = Boolean(d.cb);
       f.isOnFloor = Boolean(d.fl);
+      f.dashDir = d.dd | 0;
     }
 
     _serializeNetSnapshot() {
@@ -828,31 +888,53 @@
       }
       if (this.hud) {
         if (typeof snap.ct === "string") this.hud.setCenter(snap.ct);
-        if (typeof snap.sb === "string") this.hud.setSubtitle(snap.sb);
+        if (this.phase === Phase.MATCH_OVER) {
+          this.hud.setSubtitle("AGUARDANDO O PLAYER 1  ·  ESC: menu");
+        } else if (typeof snap.sb === "string") {
+          this.hud.setSubtitle(snap.sb);
+        }
       }
     }
 
     _consumeNetFx(events) {
+      const r = this.renderer;
+      const a = this.audio;
       for (let i = 0; i < events.length; i++) {
         const ev = events[i];
-        if (ev.kind === "hit") {
-          if (this.renderer && typeof this.renderer.spawnHitSpark === "function") {
-            this.renderer.spawnHitSpark(ev.x, ev.y, ev.extra || "punch");
-          }
-          if (this.audio && typeof this.audio.playHit === "function") {
-            this.audio.playHit(ev.extra || "punch");
-          }
-        } else if (ev.kind === "block") {
-          if (this.renderer && typeof this.renderer.spawnHitSpark === "function") {
-            this.renderer.spawnHitSpark(ev.x, ev.y, "block");
-          }
-          if (this.audio && typeof this.audio.playBlock === "function") {
-            this.audio.playBlock();
-          }
-        } else if (ev.kind === "ko") {
-          if (this.audio && typeof this.audio.playKO === "function") {
-            this.audio.playKO();
-          }
+        const extra = ev.extra || {};
+        if (extra.shake) {
+          r.triggerShake(extra.shake);
+        }
+        switch (ev.kind) {
+          case "hit":
+            r.spawnHitSpark(ev.x, ev.y, extra.kind === "special" ? "special" : "hit");
+            r.showCombo(extra.side, extra.combo | 0);
+            if (a) a.playHit(extra.kind);
+            break;
+          case "block":
+            r.spawnHitSpark(ev.x, ev.y, "block");
+            if (a) a.playBlock();
+            break;
+          case "spark":
+            r.spawnHitSpark(ev.x, ev.y, "special");
+            if (a && extra.block) a.playBlock();
+            break;
+          case "swing":
+            if (a) a.playSwing(extra.kind);
+            break;
+          case "ko":
+            if (extra.shake) r.spawnHitSpark(ev.x, ev.y, "special");
+            if (a) a.playKO();
+            break;
+          case "round":
+            r.clearVfx();
+            if (a) a.playRoundStart();
+            break;
+          case "fight":
+            if (a) a.playFight();
+            break;
+          default:
+            break;
         }
       }
     }

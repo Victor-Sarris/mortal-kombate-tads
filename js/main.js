@@ -71,16 +71,21 @@
         audio: audio,
         onConfirm: function () {
           input.clearAll();
+          if (MK.NetworkManager && MK.NetworkManager.isGuest()) {
+            characterSelect.show();
+            return;
+          }
+          game.start();
           if (MK.NetworkManager && MK.NetworkManager.isHost()) {
+            // Depois do start(): a arena aleatória já foi sorteada e vai igual para o P2
             MK.NetworkManager.sendStartMatch({
               p1Index: MK.GameManager.p1Index,
               p2Index: MK.GameManager.p2Index,
               p1Skin: MK.GameManager.p1Skin,
               p2Skin: MK.GameManager.p2Skin,
-              stageIndex: MK.GameManager.stageIndex
+              stageIndex: MK.GameManager.getStages().indexOf(game.currentStage)
             });
           }
-          game.start();
         },
         onBack: function () {
           input.clearAll();
@@ -123,7 +128,9 @@
 
     if (MK.NetworkManager) {
       MK.NetworkManager.mountUi();
+      let startToken = 0;
       MK.NetworkManager.onStartMatch = function (payload) {
+        const token = ++startToken;
         MK.GameManager.selectCharacter(1, payload.p1Index, payload.p1Skin);
         MK.GameManager.selectCharacter(2, payload.p2Index, payload.p2Skin);
         // Descarta sprites de uma luta anterior: o renderer carrega os da skin recebida.
@@ -132,6 +139,9 @@
         MK.GameManager.selectStage(payload.stageIndex);
 
         const startGuestBattle = function () {
+          if (token !== startToken || !MK.NetworkManager.isGuest()) {
+            return;
+          }
           input.clearAll();
           if (welcome) {
             welcome.destroy();
@@ -143,12 +153,12 @@
           game.start();
         };
 
-        if (MK.CharacterLoader && typeof MK.CharacterLoader.loadCharacter === "function") {
+        if (MK.CharacterLoader) {
           const p1Meta = MK.GameManager.getSelectedCharacter(1);
           const p2Meta = MK.GameManager.getSelectedCharacter(2);
           Promise.all([
-            p1Meta ? MK.CharacterLoader.loadCharacter(p1Meta) : Promise.resolve(null),
-            p2Meta ? MK.CharacterLoader.loadCharacter(p2Meta) : Promise.resolve(null)
+            p1Meta ? MK.CharacterLoader.loadCharacterAssets(p1Meta) : Promise.resolve(null),
+            p2Meta ? MK.CharacterLoader.loadCharacterAssets(p2Meta) : Promise.resolve(null)
           ]).then(function (packs) {
             MK.GameManager.setLoadedAssets(1, packs[0]);
             MK.GameManager.setLoadedAssets(2, packs[1]);
@@ -159,11 +169,26 @@
         }
       };
 
-      MK.NetworkManager.onBackToSelect = function () {
+      const returnToSelect = function () {
+        startToken += 1;
         game.stop();
         input.clearAll();
         if (characterSelect) {
           characterSelect.show();
+        }
+      };
+      MK.NetworkManager.onBackToSelect = returnToSelect;
+
+      // Adversário (ou servidor) caiu no meio da luta: volta à seleção mostrando o motivo
+      MK.NetworkManager.onPeerLeft = function () {
+        startToken += 1;
+        if (game.isNetMatch && game.isRunning()) {
+          returnToSelect();
+          MK.NetworkManager.showModal();
+        } else if (characterSelect && characterSelect.isTransitioning()) {
+          characterSelect.hide();
+          characterSelect.show();
+          MK.NetworkManager.showModal();
         }
       };
     }

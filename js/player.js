@@ -28,6 +28,8 @@
     ATTACK_DECEL: 1500.0,
     HURT_DECEL: 900.0,
     KO_DECEL: 2000.0,
+    BLOCK_DECEL: 600.0,
+    ARENA_MARGIN: 40.0,
     INPUT_BUFFER_WINDOW: 0.12,
     HURT_COLOR_LERP: 0.6,
     BLOCK_DARKEN: 0.35,
@@ -161,7 +163,7 @@
           this._processAttack(delta);
           break;
         case State.BLOCK:
-          this._processBlock();
+          this._processBlock(delta);
           break;
         case State.HURT:
           this._processHurt(delta);
@@ -204,7 +206,8 @@
     }
 
     _readAttackInput() {
-      const down = this._pressed("down");
+      // _just cobre o toque rápido em que "baixo" já foi solto antes deste passo (ex.: no hitstop)
+      const down = this._pressed("down") || this._just("down");
       if (!this.isOnFloor) {
         if (this._just("kick")) {
           return "air_kick";
@@ -264,8 +267,10 @@
 
     _getArenaBounds(floor, halfW) {
       const viewW = MK.WORLD && MK.WORLD.VIEW_W ? MK.WORLD.VIEW_W : 640.0;
-      const minX = Math.max(floor.left + halfW, halfW);
-      const maxX = Math.min(floor.right - halfW, viewW - halfW);
+      // O sprite é mais largo que o corpo: a margem evita que ele seja cortado na borda da tela
+      const margin = Math.max(halfW, CONSTANTS.ARENA_MARGIN);
+      const minX = Math.max(floor.left + halfW, margin);
+      const maxX = Math.min(floor.right - halfW, viewW - margin);
       return { minX: minX, maxX: maxX };
     }
 
@@ -343,7 +348,7 @@
         return;
       }
       if (this._pressed("block")) {
-        this.enterState(State.BLOCK);
+        this._enterBlock();
         return;
       }
       if (this._just("up")) {
@@ -412,7 +417,7 @@
           return;
         }
         if (this._pressed("block")) {
-          this.enterState(State.BLOCK);
+          this._enterBlock();
           return;
         }
       }
@@ -433,7 +438,7 @@
         return;
       }
       if (this._pressed("block")) {
-        this.enterState(State.BLOCK);
+        this._enterBlock();
         return;
       }
       if (!this._pressed("down")) {
@@ -535,8 +540,15 @@
       }
     }
 
-    _processBlock() {
+    _enterBlock() {
       this.velocity.x = 0.0;
+      this.enterState(State.BLOCK);
+      this.isCrouchBlocking = this._pressed("down");
+    }
+
+    _processBlock(delta) {
+      // Desacelera aos poucos para o empurrão do golpe defendido aparecer
+      this.velocity.x = moveToward(this.velocity.x, 0.0, CONSTANTS.BLOCK_DECEL * delta);
       this._updateFacing();
       this.isCrouchBlocking = this._pressed("down");
       if (!this._pressed("block") || !this.isOnFloor) {
@@ -630,7 +642,7 @@
 
     _throwCheck() {
       const opp = this.opponent;
-      if (!opp || opp.state === State.KO || !opp.isOnFloor) {
+      if (!this.canControl || !opp || opp.state === State.KO || !opp.isOnFloor) {
         return false;
       }
       const c = MK.Combat ? MK.Combat.CONSTANTS : {};
@@ -685,7 +697,8 @@
     }
 
     _hitCheck() {
-      if (this.opponent === null || this.opponent.state === State.KO) {
+      // Sem controle = round já decidido: golpes em andamento não acertam mais
+      if (!this.canControl || this.opponent === null || this.opponent.state === State.KO) {
         return false;
       }
       const swingRect = this.getSwingWorldRect();

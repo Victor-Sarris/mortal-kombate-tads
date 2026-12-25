@@ -31,7 +31,7 @@
     p2_block: Object.freeze(["Numpad3", "KeyL"]),
     p2_special: Object.freeze(["Numpad0", "KeyU"]),
 
-    restart: "Enter",
+    restart: Object.freeze(["Enter", "NumpadEnter"]),
     back: "Escape"
   });
 

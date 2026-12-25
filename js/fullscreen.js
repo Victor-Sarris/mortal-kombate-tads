@@ -29,6 +29,9 @@
       window.addEventListener("keydown", (ev) => {
         if (ev.altKey && ev.code === "Enter") {
           ev.preventDefault();
+          if (ev.repeat) {
+            return;
+          }
           this.toggle();
         }
       });

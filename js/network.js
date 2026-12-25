@@ -174,12 +174,19 @@
         this.ws = ws;
         this._connectedUrl = url;
 
+        // Eventos atrasados de uma conexão já trocada não podem mexer na atual
         ws.addEventListener("open", () => {
+          if (this.ws !== ws) {
+            return;
+          }
           this._startPingLoop();
           onOpen();
         });
 
         ws.addEventListener("message", (ev) => {
+          if (this.ws !== ws) {
+            return;
+          }
           let msg;
           try {
             msg = JSON.parse(ev.data);
@@ -190,10 +197,16 @@
         });
 
         ws.addEventListener("error", () => {
+          if (this.ws !== ws) {
+            return;
+          }
           this._setStatus("ERRO AO CONECTAR EM " + url + ". RODE: cd server && npm start", "is-error");
         });
 
         ws.addEventListener("close", () => {
+          if (this.ws !== ws) {
+            return;
+          }
           const wasOnline = this.role !== 0;
           this._stopPingLoop();
           this.role = 0;
@@ -204,6 +217,9 @@
           this._refreshUi();
           if (wasOnline) {
             this._setStatus("DESCONECTADO DO SERVIDOR.", "is-error");
+            if (typeof this.onPeerLeft === "function") {
+              this.onPeerLeft({});
+            }
           }
         });
       } catch (err) {
@@ -311,6 +327,11 @@
         case "peer_left":
           this.peerConnected = false;
           this.remoteInput.clear();
+          if (this.role === 2) {
+            // Sem o host a sala deixa de existir no servidor
+            this.role = 0;
+            this.roomCode = null;
+          }
           this._refreshUi();
           this._setStatus(msg.reason || "ADVERSÁRIO SAIU DA SALA.", "is-error");
           if (typeof this.onPeerLeft === "function") {
@@ -343,6 +364,8 @@
         case "start_match":
           if (this.role === 2 && typeof this.onStartMatch === "function") {
             this.hideModal();
+            this._latestState = null;
+            this._pendingFx = [];
             this.onStartMatch(msg);
           }
           break;
