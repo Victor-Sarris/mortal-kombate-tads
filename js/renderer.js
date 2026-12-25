@@ -1,7 +1,7 @@
 (function (MK) {
   "use strict";
 
-  const DEFAULT_STAGE_BG = "assets/cenarios/estacionamento.png";
+  const DEFAULT_STAGE_BG = "assets/cenarios/estacionamento.webp";
 
   const PALETTE = Object.freeze({
     BACKGROUND: "#1a1a2e",

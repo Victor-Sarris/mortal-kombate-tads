@@ -37,22 +37,22 @@
     Object.freeze({
       id: "estacionamento",
       name: "ESTACIONAMENTO",
-      image: "assets/cenarios/estacionamento.png"
+      image: "assets/cenarios/estacionamento.webp"
     }),
     Object.freeze({
       id: "estacionamento02",
       name: "ESTACIONAMENTO 02",
-      image: "assets/cenarios/estacionamento02.png"
+      image: "assets/cenarios/estacionamento02.webp"
     }),
     Object.freeze({
       id: "biblioteca",
       name: "BIBLIOTECA",
-      image: "assets/cenarios/biblioteca.png"
+      image: "assets/cenarios/biblioteca.webp"
     }),
     Object.freeze({
       id: "igreja",
       name: "IGREJA",
-      image: "assets/cenarios/igreja.png"
+      image: "assets/cenarios/igreja.webp"
     }),
     Object.freeze({
       id: "random",
