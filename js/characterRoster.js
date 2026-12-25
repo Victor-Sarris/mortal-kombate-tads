@@ -39,8 +39,8 @@
       id: "sarris",
       code: "01",
       name: "Sarrís",
-      portrait: "assets/personagens/sarris/portrait.png",
-      preview: "assets/personagens/sarris/preview.png",
+      portrait: "assets/personagens/sarris/portrait.webp",
+      preview: "assets/personagens/sarris/preview.webp",
       description:
         "Lutador equilibrado com golpes rápidos e forte pressão de curta distância.",
       color: "#e74c3c",
@@ -74,8 +74,8 @@
       id: "sabrina",
       code: "02",
       name: "Sabrina",
-      portrait: "assets/personagens/sabrina/portrait.png",
-      preview: "assets/personagens/sabrina/preview.png",
+      portrait: "assets/personagens/sabrina/portrait.webp",
+      preview: "assets/personagens/sabrina/preview.webp",
       description:
         "De óculos e moletom rosa, dispara flechas sombrias.",
       color: "#e0327a",
@@ -108,8 +108,8 @@
         {
           id: "sombria",
           name: "Sombria",
-          portrait: "assets/personagens/sabrina/skins/sombria/portrait.png",
-          preview: "assets/personagens/sabrina/skins/sombria/preview.png",
+          portrait: "assets/personagens/sabrina/skins/sombria/portrait.webp",
+          preview: "assets/personagens/sabrina/skins/sombria/preview.webp",
           description:
             "Ágil e precisa, combina mobilidade aérea com ataques sombrios velozes.",
           color: "#9b59b6",
@@ -137,8 +137,8 @@
       id: "isac",
       code: "03",
       name: "Isac",
-      portrait: "assets/personagens/isac/portrait.png",
-      preview: "assets/personagens/isac/preview.png",
+      portrait: "assets/personagens/isac/portrait.webp",
+      preview: "assets/personagens/isac/preview.webp",
       description:
         "Estrategista ágil de estilo imprevisível, combina golpes rápidos com rajadas de energia azul-ciano.",
       color: "#00a8cc",
@@ -172,8 +172,8 @@
       id: "jamily",
       code: "04",
       name: "Jamily",
-      portrait: "assets/personagens/jamily/portrait.png",
-      preview: "assets/personagens/jamily/preview.png",
+      portrait: "assets/personagens/jamily/portrait.webp",
+      preview: "assets/personagens/jamily/preview.webp",
       description:
         "Veloz e certeira, mistura chutes altos com rajadas de energia verde.",
       color: "#6b8e23",
@@ -206,8 +206,8 @@
         {
           id: "beatriz",
           name: "Escarlate",
-          portrait: "assets/personagens/jamily/skins/beatriz/portrait.png",
-          preview: "assets/personagens/jamily/skins/beatriz/preview.png",
+          portrait: "assets/personagens/jamily/skins/beatriz/portrait.webp",
+          preview: "assets/personagens/jamily/skins/beatriz/preview.webp",
           description: "Mascarada e veloz, luta com energia escarlate.",
           color: "#a3182b",
           accentColor: "#ff5a63",
@@ -234,8 +234,8 @@
       id: "izaque",
       code: "05",
       name: "Izaque",
-      portrait: "assets/personagens/izaque/portrait.png",
-      preview: "assets/personagens/izaque/preview.png",
+      portrait: "assets/personagens/izaque/portrait.webp",
+      preview: "assets/personagens/izaque/preview.webp",
       description:
         "Calmo e técnico, segura a guarda e responde com energia azul.",
       color: "#2e86de",
@@ -269,8 +269,8 @@
       id: "yasmim",
       code: "06",
       name: "Yasmim",
-      portrait: "assets/personagens/yasmim/portrait.png",
-      preview: "assets/personagens/yasmim/preview.png",
+      portrait: "assets/personagens/yasmim/portrait.webp",
+      preview: "assets/personagens/yasmim/preview.webp",
       description:
         "De jeans e tênis, dispara rajadas de energia vermelha.",
       color: "#c8642d",
@@ -303,8 +303,8 @@
         {
           id: "karate",
           name: "Karatê",
-          portrait: "assets/personagens/yasmim/skins/karate/portrait.png",
-          preview: "assets/personagens/yasmim/skins/karate/preview.png",
+          portrait: "assets/personagens/yasmim/skins/karate/portrait.webp",
+          preview: "assets/personagens/yasmim/skins/karate/preview.webp",
           description:
             "Faixa preta de óculos, une chutes precisos a rajadas de energia vermelha.",
           color: "#c0392b",
@@ -332,8 +332,8 @@
       id: "pedrolucas",
       code: "07",
       name: "Pedro Lucas",
-      portrait: "assets/personagens/pedro_lucas/portrait.png",
-      preview: "assets/personagens/pedro_lucas/preview.png",
+      portrait: "assets/personagens/pedro_lucas/portrait.webp",
+      preview: "assets/personagens/pedro_lucas/preview.webp",
       description:
         "De suéter e crachá, manda a Macaxera em chamas.",
       color: "#5f7c8a",
@@ -366,8 +366,8 @@
         {
           id: "kimono",
           name: "Kimono",
-          portrait: "assets/personagens/pedro_lucas/skins/kimono/portrait.png",
-          preview: "assets/personagens/pedro_lucas/skins/kimono/preview.png",
+          portrait: "assets/personagens/pedro_lucas/skins/kimono/portrait.webp",
+          preview: "assets/personagens/pedro_lucas/skins/kimono/preview.webp",
           description:
             "Lutador de kimono laranja e óculos escuros, combina pressão ofensiva com a rajada flamejante Macaxera.",
           color: "#e67e22",
@@ -391,8 +391,8 @@
         {
           id: "macaxera",
           name: "Macaxera",
-          portrait: "assets/personagens/pedro_lucas/skins/macaxera/portrait.png",
-          preview: "assets/personagens/pedro_lucas/skins/macaxera/preview.png",
+          portrait: "assets/personagens/pedro_lucas/skins/macaxera/portrait.webp",
+          preview: "assets/personagens/pedro_lucas/skins/macaxera/preview.webp",
           description:
             "Peixe, frango ou lenda? Fuma e cospe fogo.",
           color: "#d9705a",
@@ -420,8 +420,8 @@
       id: "james",
       code: "08",
       name: "James",
-      portrait: "assets/personagens/james/portrait.png",
-      preview: "assets/personagens/james/preview.png",
+      portrait: "assets/personagens/james/portrait.webp",
+      preview: "assets/personagens/james/preview.webp",
       description:
         "De bermuda e chinelo, arremessa uma salada em chamas.",
       color: "#e8622a",
@@ -454,8 +454,8 @@
         {
           id: "dourado",
           name: "Dourado",
-          portrait: "assets/personagens/james/skins/dourado/portrait.png",
-          preview: "assets/personagens/james/skins/dourado/preview.png",
+          portrait: "assets/personagens/james/skins/dourado/portrait.webp",
+          preview: "assets/personagens/james/skins/dourado/preview.webp",
           description:
             "Calmo de polo branca, guarda a energia dourada para o golpe certo.",
           color: "#e0a020",
@@ -491,8 +491,8 @@
     //   id: "personagem_03",
     //   code: "03",
     //   name: "NOME DO PERSONAGEM",
-    //   portrait: "assets/personagens/personagem_03/portrait.png",
-    //   preview: "assets/personagens/personagem_03/preview.png",
+    //   portrait: "assets/personagens/personagem_03/portrait.webp",
+    //   preview: "assets/personagens/personagem_03/preview.webp",
     //   description: "Breve descrição do estilo ou características do lutador.",
     //   color: "#3498db",
     //   accentColor: "#74b9ff",
@@ -523,8 +523,8 @@
     //     {
     //       id: "nome_da_skin",
     //       name: "NOME DA SKIN",
-    //       portrait: "assets/personagens/personagem_03/skins/nome_da_skin/portrait.png",
-    //       preview: "assets/personagens/personagem_03/skins/nome_da_skin/preview.png",
+    //       portrait: "assets/personagens/personagem_03/skins/nome_da_skin/portrait.webp",
+    //       preview: "assets/personagens/personagem_03/skins/nome_da_skin/preview.webp",
     //       animations: {
     //         idle: buildFrames("personagem_03/skins/nome_da_skin", "idle", 4)
     //       }
