@@ -5,6 +5,16 @@
     constructor() {
       this._ctx = null;
       this.enabled = true;
+      this.music = MK.MusicPlayer ? new MK.MusicPlayer() : null;
+      /** Avisa as telas para atualizarem o texto do botão de som. */
+      this.onSoundChange = null;
+    }
+
+    /** Toca a trilha da fase ("intro" ou "battle"); forceNew sorteia outra música. */
+    playMusic(phase, forceNew) {
+      if (this.music) {
+        this.music.play(phase, forceNew);
+      }
     }
 
     _ensureContext() {
@@ -57,12 +67,30 @@
       src.stop(now + duration + 0.01);
     }
 
+    /** Alterna o som: tudo ligado -> só efeitos (sem música) -> tudo desligado. */
     toggle() {
-      this.enabled = !this.enabled;
+      const musicOn = Boolean(this.music && this.music.enabled);
+      const turnAllOn = !this.enabled;
+      if (this.music) {
+        this.music.setEnabled(turnAllOn);
+      }
+      if (!musicOn) {
+        this.enabled = turnAllOn;
+      }
       if (this.enabled) {
         this.playHover();
       }
+      if (typeof this.onSoundChange === "function") {
+        this.onSoundChange();
+      }
       return this.enabled;
+    }
+
+    getSoundLabel() {
+      if (!this.enabled) {
+        return "SOM: OFF";
+      }
+      return this.music && !this.music.enabled ? "SOM: SÓ SFX" : "SOM: ON";
     }
 
     playHover() {

@@ -1,14 +1,15 @@
-Mortal-Kode / TADS Edition - James
+Mortal-Kode / TADS Edition - James (skin principal)
 
 Conteúdo:
-- portrait.png: retrato para a grade de seleção, desenhado em pixel art a partir de uma foto.
+- portrait.png: retrato para a grade de seleção e o HUD da luta.
 - preview.png: arte ampliada com fundo transparente.
 - Uma pasta por animação, com frames PNG numerados e fundo transparente.
-- projectile/: bola de energia em 2 frames (o motor ainda não usa projétil).
-- spritesheet_original.png: prancha com todas as animações para conferência.
+- projectile/: a salada em chamas do especial, em 2 frames.
+- spritesheet_original.png: prancha original para conferência.
+- skins/dourado/: o visual de polo branca e jeans (skin secundária).
 
-Origem:
-- Rosto e cabelo desenhados para o James. As poses do corpo vêm das do Isac, com outra roupa e outra cor de energia.
+Observação:
+- A prancha não tem a linha DEFEAT. Os frames defeat/01 a 04 reaproveitam os de hurt, e o defeat/05 (caído) foi montado à parte com a roupa desta skin.
 
 Padrão dos frames:
 - Altura fixa de 384 px em todas as animações (3x o TARGET_HEIGHT de 128 do renderer.js, para telas até 1920x1080).

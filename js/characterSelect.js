@@ -213,6 +213,9 @@
       this._initDefaultCursors();
 
       this.container.classList.remove("is-hidden", "is-starting", "is-vs-ready");
+      if (this.audio && typeof this.audio.playMusic === "function") {
+        this.audio.playMusic("intro");
+      }
       if (this.vsOverlay) {
         this.vsOverlay.classList.remove("is-visible");
       }
@@ -666,7 +669,7 @@
         return;
       }
       const on = this.audio.enabled;
-      this.sfxButton.textContent = on ? "SFX: ON" : "SFX: OFF";
+      this.sfxButton.textContent = this.audio.getSoundLabel();
       this.sfxButton.setAttribute("aria-pressed", on ? "true" : "false");
     }
 
