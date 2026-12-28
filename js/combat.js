@@ -172,7 +172,9 @@
     BACKDASH_SPEED: 410.0,
     BACKDASH_DURATION: 0.18,
     BACKDASH_INVULN: 0.10,
-    DASH_COOLDOWN: 0.35
+    DASH_COOLDOWN: 0.35,
+    BLOCKSTUN_LIGHT: 0.14,
+    BLOCKSTUN_HEAVY: 0.20
   });
 
   function buildAttackSpec(kind, data) {
@@ -269,8 +271,45 @@
     return attackerFacing;
   }
 
-  function computeDamage(amount, isBlocked) {
+  /** Apenas golpes especiais e supers causam dano reduzido (chip damage) na defesa. */
+  function isChipEligible(spec) {
+    if (!spec || typeof spec !== "object") {
+      return false;
+    }
+    const kind = spec.kind || "";
+    const family = spec.family || "";
+    return (
+      kind === "special" ||
+      kind === "sig_f" ||
+      kind === "sig_d" ||
+      kind === "super" ||
+      family === "special" ||
+      family === "sig" ||
+      family === "super"
+    );
+  }
+
+  function computeBlockstun(spec) {
+    if (!spec || typeof spec !== "object") {
+      return CONSTANTS.BLOCKSTUN_LIGHT;
+    }
+    if (
+      isChipEligible(spec) ||
+      spec.knockdown ||
+      spec.kind === "kick" ||
+      spec.kind === "sweep" ||
+      spec.kind === "uppercut"
+    ) {
+      return CONSTANTS.BLOCKSTUN_HEAVY;
+    }
+    return CONSTANTS.BLOCKSTUN_LIGHT;
+  }
+
+  function computeDamage(amount, isBlocked, spec) {
     if (isBlocked) {
+      if (spec !== undefined && !isChipEligible(spec)) {
+        return 0;
+      }
       return Math.round(amount * CONSTANTS.BLOCK_DAMAGE_MULTIPLIER);
     }
     return amount;
@@ -288,6 +327,8 @@
     isActiveWindow: isActiveWindow,
     isAttackFinished: isAttackFinished,
     computeHitDirection: computeHitDirection,
+    isChipEligible: isChipEligible,
+    computeBlockstun: computeBlockstun,
     computeDamage: computeDamage
   });
 })((window.MortalKode = window.MortalKode || {}));

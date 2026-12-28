@@ -121,3 +121,130 @@ test("Combat.makeHit so aplica knockdown/wallBounce no ultimo acerto de golpes m
   assert.equal(lastHit.kbX, 400);
   assert.ok(lastHit.hitstop > midHit.hitstop);
 });
+
+test("Combat.computeDamage restringe chip damage apenas a especiais e supers", () => {
+  const punchSpec = Combat.buildAttackSpec("punch", SAMPLE_FIGHTER);
+  const kickSpec = Combat.buildAttackSpec("kick", SAMPLE_FIGHTER);
+  const specialSpec = Combat.buildAttackSpec("special", SAMPLE_FIGHTER);
+  const superSpec = Combat.buildAttackSpec("super", SAMPLE_FIGHTER);
+
+  assert.equal(Combat.isChipEligible(punchSpec), false);
+  assert.equal(Combat.isChipEligible(kickSpec), false);
+  assert.equal(Combat.isChipEligible(specialSpec), true);
+  assert.equal(Combat.isChipEligible(superSpec), true);
+
+  assert.equal(Combat.computeDamage(12, true, punchSpec), 0);
+  assert.equal(Combat.computeDamage(12, true, kickSpec), 0);
+  assert.ok(Combat.computeDamage(20, true, specialSpec) > 0);
+  assert.ok(Combat.computeDamage(30, true, superSpec) > 0);
+
+  assert.ok(Combat.computeBlockstun(specialSpec) > Combat.computeBlockstun(punchSpec));
+});
+
+test("Fighter mantem blockstun ao defender, nao toma chip de golpe normal e reseta stateTime entre IDLE/WALK", () => {
+  const { MK: fullMK } = loadGameModules([
+    "js/collision.js",
+    "js/moves.js",
+    "js/combat.js",
+    "js/player.js"
+  ]);
+
+  let pressed = new Set();
+  const mockInput = {
+    isActionPressed: (a) => pressed.has(a),
+    isActionJustPressedPhysics: () => false,
+    isActionJustPressedProcess: () => false
+  };
+
+  const defender = new fullMK.Fighter(mockInput);
+  defender.setup({ id: "sarris", maxHealth: 100, walkSpeed: 230, jumpForce: 520, punchDamage: 8, kickDamage: 12, specialDamage: 20 }, "p1_", 1);
+  defender.x = 200;
+  defender.y = 252;
+  defender.isOnFloor = true;
+  defender.health = 2;
+
+  // Defende soco normal com 2 HP: bloqueia, ganha blockstun e NAO sofre chip damage nem KO
+  defender.enterState(fullMK.FighterState.BLOCK);
+  defender.stateTime = 0.25; // fora da janela de parry
+  const punchSpec = fullMK.Combat.buildAttackSpec("punch", defender.data);
+  const res = defender.takeHit(8, -1, { kind: "punch", spec: punchSpec, hit: fullMK.Combat.makeHit(punchSpec, true) });
+  assert.equal(res, "blocked");
+  assert.equal(defender.health, 2, "Golpe normal defendido nao deve causar chip damage");
+  assert.ok(defender.blockstunTimer > 0, "Deve aplicar blockstunTimer");
+
+  // Mesmo soltando o botao de defesa, permanece em BLOCK durante o blockstun
+  pressed.clear();
+  defender._processBlock(0.05);
+  assert.equal(defender.state, fullMK.FighterState.BLOCK);
+  defender._processBlock(0.20);
+  assert.equal(defender.state, fullMK.FighterState.IDLE);
+
+  // Reset de stateTime ao alternar IDLE <-> WALK
+  defender.stateTime = 5.0;
+  pressed.add("p1_right");
+  defender._processGround();
+  assert.equal(defender.state, fullMK.FighterState.WALK);
+  assert.equal(defender.stateTime, 0.0);
+  defender.stateTime = 3.0;
+  pressed.clear();
+  defender._processGround();
+  assert.equal(defender.state, fullMK.FighterState.IDLE);
+  assert.equal(defender.stateTime, 0.0);
+});
+
+test("Projectiles.update reflete projeteis verticais/estacionarios (vx === 0) de volta ao lancador", () => {
+  const { MK: fullMK } = loadGameModules([
+    "js/collision.js",
+    "js/moves.js",
+    "js/combat.js",
+    "js/projectiles.js"
+  ]);
+
+  const caster = { x: 180, y: 252, facing: 1, state: 0, getBodyRect: () => ({ x: 157, y: 204, w: 46, h: 96 }) };
+  const sabrina = {
+    x: 420,
+    y: 252,
+    facing: -1,
+    state: 4,
+    isInvulnerable: () => false,
+    getBodyRect: () => ({ x: 397, y: 204, w: 46, h: 96 }),
+    takeHit: () => "reflected"
+  };
+  fullMK.FighterState = { KO: 7 };
+  fullMK.WORLD = { VIEW_W: 640, VIEW_H: 360 };
+
+  const fakeGame = {
+    p1: caster,
+    p2: sabrina,
+    world: { VIEW_W: 640, VIEW_H: 360 },
+    floor: { left: -320, right: 960, top: 300 },
+    _nextProjectileId: 1,
+    canDamage: () => true
+  };
+
+  // 1. Pilar estacionario (ground, vx === 0) -> reposiciona sob o lancador original
+  const pillar = {
+    id: 1, type: "pillar", owner: caster, ownerSide: 1,
+    x: 420, y: 248, vx: 0, vy: 0, dir: 1, w: 34, h: 104,
+    damage: 18, spec: { kind: "sig_d" }, age: 0.4, maxLife: 0.82, delay: 0.34, hitsLeft: 1, nextHitAt: 0
+  };
+  // 2. Meteoro vertical (vx === 0, nao-ground) -> rebate horizontalmente em direcao ao lancador
+  const meteor = {
+    id: 2, type: "meteor", owner: caster, ownerSide: 1,
+    x: 420, y: 230, vx: 0, vy: 220, dir: 1, w: 60, h: 104,
+    damage: 20, spec: { kind: "super" }, age: 0.5, maxLife: 3.0, delay: 0, hitsLeft: 1, nextHitAt: 0
+  };
+
+  const list = [pillar, meteor];
+  fakeGame.projectiles = list;
+  fullMK.Projectiles.update(fakeGame, 0.016);
+
+  assert.equal(pillar.owner, sabrina);
+  assert.equal(pillar.ownerSide, 2);
+  assert.equal(pillar.x, caster.x, "Pilar refletido deve reposicionar no X do lancador original");
+
+  assert.equal(meteor.owner, sabrina);
+  assert.equal(meteor.ownerSide, 2);
+  assert.ok(meteor.vx < 0, "Meteoro refletido deve ganhar velocidade horizontal rumo ao lancador (esquerda)");
+  assert.equal(meteor.vy, 0);
+});
