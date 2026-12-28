@@ -337,7 +337,10 @@
         btn.setAttribute("role", "gridcell");
 
         if (slot.isReserved) {
-          btn.setAttribute("aria-label", "Slot " + slot.code + " reservado");
+          btn.disabled = true;
+          btn.setAttribute("aria-disabled", "true");
+          btn.tabIndex = -1;
+          btn.setAttribute("aria-label", "Slot " + slot.code + " em breve");
           btn.innerHTML =
             '<div class="cs-slot-art">' +
             createReservedIconSvg() +
@@ -718,7 +721,11 @@
     }
 
     _handleSlotClick(slotIndex) {
-      if (!this._active || this._transitioning) {
+      if (!this._active || this._transitioning || !this._gridData) {
+        return;
+      }
+      const clickedSlot = this._gridData.slots[slotIndex];
+      if (!clickedSlot || clickedSlot.isReserved) {
         return;
       }
       const localP = this._getOnlineLocalPlayer();
@@ -741,12 +748,19 @@
     }
 
     _handleSlotRightClick(slotIndex) {
+      if (!this._active || this._transitioning || !this._gridData) {
+        return;
+      }
+      const clickedSlot = this._gridData.slots[slotIndex];
+      if (!clickedSlot || clickedSlot.isReserved) {
+        return;
+      }
       const localP = this._getOnlineLocalPlayer();
       if (localP) {
         this._handleSlotClick(slotIndex);
         return;
       }
-      if (!this._active || this._transitioning || this._p2Locked) {
+      if (this._p2Locked) {
         return;
       }
       if (this._p2Slot === slotIndex) {
@@ -1317,20 +1331,20 @@
           artWrap.classList.remove("has-real-img");
         }
         if (hintEl) {
-          hintEl.textContent = "SLOT VAZIO · // NULL";
+          hintEl.textContent = "EM BREVE";
           hintEl.classList.remove("is-hidden");
         }
         if (nameEl) {
           nameEl.textContent = "SLOT " + slot.code;
         }
         if (idEl) {
-          idEl.textContent = slot.placeholderId;
+          idEl.textContent = "reservado";
         }
         if (specialEl) {
           specialEl.textContent = "ESP: ---";
         }
         if (descEl) {
-          descEl.textContent = "Adicione em characterRoster.js (" + slot.placeholderId + "/).";
+          descEl.textContent = "Lutador em breve.";
         }
         this._setStatBar(hpBar, hpVal, 0, "--");
         this._setStatBar(velBar, velVal, 0, "--");
@@ -1418,11 +1432,31 @@
         this.p1StatusEl.classList.toggle("is-ready", this._p1Locked);
       }
 
+      const isCpuMode =
+        MK.GameManager &&
+        typeof MK.GameManager.isCpuMode === "function" &&
+        MK.GameManager.isCpuMode();
+
       if (this.p2StatusEl && !this.p2StatusEl.classList.contains("is-error")) {
-        this.p2StatusEl.textContent = this._p2Locked
-          ? "PLAYER 2: READY! — " + readyName(2)
-          : "PLAYER 2: SELECT YOUR FIGHTER";
+        if (isCpuMode) {
+          this.p2StatusEl.textContent = this._p2Locked
+            ? "CPU: READY! — " + readyName(2)
+            : "CPU: ADVERSÁRIO AUTOMÁTICO";
+        } else {
+          this.p2StatusEl.textContent = this._p2Locked
+            ? "PLAYER 2: READY! — " + readyName(2)
+            : "PLAYER 2: SELECT YOUR FIGHTER";
+        }
         this.p2StatusEl.classList.toggle("is-ready", this._p2Locked);
+      }
+
+      const controlsHint = this.container
+        ? this.container.querySelector(".cs-controls-hint")
+        : null;
+      if (controlsHint) {
+        controlsHint.textContent = isCpuMode
+          ? "P1: [WASD] · [F] OK · [G] SKIN · [H] DESF.  |  CPU: AUTOMÁTICO  |  [X] GOLPES · [TAB] MODO"
+          : "P1: [WASD] · [F] OK · [G] SKIN · [H] DESF.  |  P2: [SETAS] · [NUM1/J] OK · [NUM2/K] SKIN · [NUM3/L] DESF.  |  [X] GOLPES · [TAB] MODO";
       }
     }
 
