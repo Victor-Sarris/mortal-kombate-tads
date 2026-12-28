@@ -8,6 +8,9 @@
     if (MK.TouchControls && typeof MK.TouchControls.init === "function") {
       MK.TouchControls.init(input);
     }
+    if (MK.GamepadManager && typeof MK.GamepadManager.init === "function") {
+      MK.GamepadManager.init(input);
+    }
 
     const canvas = document.getElementById("game-canvas");
     const stage = document.getElementById("stage");
