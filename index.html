@@ -8,7 +8,48 @@
     />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Mortal-Kode" />
+    <meta name="theme-color" content="#0b090e" />
+    <meta
+      name="description"
+      content="Jogo de luta arcade 2D temático de TADS (IFPI) com 2P local, CPU, Arcade, Sobrevivência, Treino, suporte a controle (Gamepad API) e Multiplayer Online 1v1."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="pt_BR" />
+    <meta property="og:site_name" content="Mortal-Kode — TADS Edition" />
+    <meta property="og:title" content="Mortal-Kode — TADS Edition | IFPI" />
+    <meta
+      property="og:description"
+      content="Do código ao combate! Lute no estacionamento, biblioteca e igreja do IFPI em 2P local, Arcade, Treino ou Online 1v1 — direto no navegador."
+    />
+    <meta
+      property="og:url"
+      content="https://victor-sarris.github.io/mortal-kombate-tads/"
+    />
+    <meta
+      property="og:image"
+      content="https://victor-sarris.github.io/mortal-kombate-tads/assets/icons/og-preview.jpg"
+    />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="Mortal-Kode TADS Edition — Estacionamento do IFPI"
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Mortal-Kode — TADS Edition | IFPI" />
+    <meta
+      name="twitter:description"
+      content="Jogo de luta arcade 2D de TADS (IFPI) com 2P local, CPU, Arcade, controle e Online 1v1."
+    />
+    <meta
+      name="twitter:image"
+      content="https://victor-sarris.github.io/mortal-kombate-tads/assets/icons/og-preview.jpg"
+    />
     <title>Mortal-Kode - TADS EDITION | IFPI</title>
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -2209,5 +2250,15 @@
     <script src="js/welcome.js"></script>
     <script src="js/characterSelect.js"></script>
     <script src="js/main.js"></script>
+    <script>
+      if (
+        "serviceWorker" in navigator &&
+        (location.protocol === "https:" || location.protocol === "http:")
+      ) {
+        window.addEventListener("load", function () {
+          navigator.serviceWorker.register("./sw.js").catch(function () {});
+        });
+      }
+    </script>
   </body>
 </html>
