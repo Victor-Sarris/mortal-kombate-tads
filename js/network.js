@@ -126,6 +126,8 @@
       this.onStartMatch = null;
       this.onBackToSelect = null;
       this.onPeerLeft = null;
+      this.onSelectSync = null;
+      this.onRoomReady = null;
 
       this._ui = null;
       this._hudBadge = null;
@@ -324,9 +326,12 @@
           this._pendingFx = [];
           this._refreshUi();
           if (this.role === 1) {
-            this._setStatus("P2 CONECTADO! FECHE E CONFIRME A LUTA NA SELEÇÃO.", "is-ready");
+            this._setStatus("P2 CONECTADO! FECHE E ESCOLHA SEU LUTADOR.", "is-ready");
           } else {
-            this._setStatus("CONECTADO COMO P2! AGUARDANDO HOST INICIAR A LUTA...", "is-ready");
+            this._setStatus("CONECTADO COMO P2! FECHE E ESCOLHA SEU LUTADOR E SKIN.", "is-ready");
+          }
+          if (typeof this.onRoomReady === "function") {
+            this.onRoomReady(msg);
           }
           break;
 
@@ -367,6 +372,12 @@
           }
           break;
 
+        case "select_sync":
+          if (typeof this.onSelectSync === "function") {
+            this.onSelectSync(msg);
+          }
+          break;
+
         case "start_match":
           if (this.role === 2 && typeof this.onStartMatch === "function") {
             this.hideModal();
@@ -382,6 +393,19 @@
           }
           break;
       }
+    }
+
+    sendSelectSync(payload) {
+      if (!this.isOnline() || !payload) {
+        return;
+      }
+      this._send({
+        type: "select_sync",
+        role: this.role,
+        slotIndex: payload.slotIndex | 0,
+        skinIndex: payload.skinIndex | 0,
+        locked: Boolean(payload.locked)
+      });
     }
 
     sendStartMatch(payload) {

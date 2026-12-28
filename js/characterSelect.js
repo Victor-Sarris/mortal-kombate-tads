@@ -440,6 +440,10 @@
 
     /** Troca a skin do personagem sob o cursor (step: 1 próxima, -1 anterior). */
     _cycleSkin(playerNum, step) {
+      const localP = this._getOnlineLocalPlayer();
+      if (localP && playerNum !== localP) {
+        return;
+      }
       const isLocked = playerNum === 1 ? this._p1Locked : this._p2Locked;
       if (!this._active || this._transitioning || isLocked || !this._gridData) {
         return;
@@ -468,6 +472,7 @@
       }
       this._renderSelection();
       this._pulseSkinSwap(playerNum);
+      this._broadcastOnlineSelection(playerNum);
     }
 
     _pulseSkinSwap(playerNum) {
@@ -716,7 +721,14 @@
       if (!this._active || this._transitioning) {
         return;
       }
-      const targetPlayer = !this._p1Locked ? 1 : !this._p2Locked ? 2 : 0;
+      const localP = this._getOnlineLocalPlayer();
+      let targetPlayer;
+      if (localP) {
+        const locked = localP === 1 ? this._p1Locked : this._p2Locked;
+        targetPlayer = locked ? 0 : localP;
+      } else {
+        targetPlayer = !this._p1Locked ? 1 : !this._p2Locked ? 2 : 0;
+      }
       if (targetPlayer === 0) {
         return;
       }
@@ -729,6 +741,11 @@
     }
 
     _handleSlotRightClick(slotIndex) {
+      const localP = this._getOnlineLocalPlayer();
+      if (localP) {
+        this._handleSlotClick(slotIndex);
+        return;
+      }
       if (!this._active || this._transitioning || this._p2Locked) {
         return;
       }
@@ -797,59 +814,65 @@
         return;
       }
 
+      const localP = this._getOnlineLocalPlayer();
+      const p1Target = localP || 1;
+      const p2Target = localP ? (localP === 2 ? 2 : 0) : 2;
+
       let handled = true;
       switch (code) {
         case "KeyA":
-          this._movePlayer(1, -1, 0);
+          this._movePlayer(p1Target, -1, 0);
           break;
         case "KeyD":
-          this._movePlayer(1, 1, 0);
+          this._movePlayer(p1Target, 1, 0);
           break;
         case "KeyW":
-          this._movePlayer(1, 0, -1);
+          this._movePlayer(p1Target, 0, -1);
           break;
         case "KeyS":
-          this._movePlayer(1, 0, 1);
+          this._movePlayer(p1Target, 0, 1);
           break;
         case "KeyF":
         case "Space":
-          this._confirmPlayer(1);
+          this._confirmPlayer(p1Target);
           break;
         case "KeyG":
-          this._cycleSkin(1, 1);
+          this._cycleSkin(p1Target, 1);
           break;
         case "KeyH":
-          this._cancelPlayer(1);
+          this._cancelPlayer(p1Target);
           break;
 
         case "ArrowLeft":
-          this._movePlayer(2, -1, 0);
+          if (p2Target) this._movePlayer(p2Target, -1, 0);
           break;
         case "ArrowRight":
-          this._movePlayer(2, 1, 0);
+          if (p2Target) this._movePlayer(p2Target, 1, 0);
           break;
         case "ArrowUp":
-          this._movePlayer(2, 0, -1);
+          if (p2Target) this._movePlayer(p2Target, 0, -1);
           break;
         case "ArrowDown":
-          this._movePlayer(2, 0, 1);
+          if (p2Target) this._movePlayer(p2Target, 0, 1);
           break;
         case "Numpad1":
         case "KeyJ":
-          this._confirmPlayer(2);
+          if (p2Target) this._confirmPlayer(p2Target);
           break;
         case "Numpad2":
         case "KeyK":
-          this._cycleSkin(2, 1);
+          if (p2Target) this._cycleSkin(p2Target, 1);
           break;
         case "Numpad3":
         case "KeyL":
-          this._cancelPlayer(2);
+          if (p2Target) this._cancelPlayer(p2Target);
           break;
 
         case "Enter":
         case "NumpadEnter":
-          if (!this._p1Locked) {
+          if (localP) {
+            this._confirmPlayer(localP);
+          } else if (!this._p1Locked) {
             this._confirmPlayer(1);
           } else if (!this._p2Locked) {
             this._confirmPlayer(2);
@@ -857,7 +880,14 @@
           break;
 
         case "Escape":
-          if (this._p2Locked) {
+          if (localP) {
+            const locked = localP === 1 ? this._p1Locked : this._p2Locked;
+            if (locked) {
+              this._cancelPlayer(localP);
+            } else {
+              this._triggerBack();
+            }
+          } else if (this._p2Locked) {
             this._cancelPlayer(2);
           } else if (this._p1Locked) {
             this._cancelPlayer(1);
@@ -895,8 +925,112 @@
       this._setPlayerSlot(playerNum, next);
     }
 
+    _getOnlineLocalPlayer() {
+      const net = MK.NetworkManager;
+      if (!net || !net.isOnline()) {
+        return 0;
+      }
+      if (net.isHost()) {
+        return 1;
+      }
+      if (net.isGuest()) {
+        return 2;
+      }
+      return 0;
+    }
+
+    _broadcastOnlineSelection(playerNum) {
+      const localP = this._getOnlineLocalPlayer();
+      if (!localP || playerNum !== localP) {
+        return;
+      }
+      const net = MK.NetworkManager;
+      if (!net || typeof net.sendSelectSync !== "function") {
+        return;
+      }
+      const slotIndex = playerNum === 1 ? this._p1Slot : this._p2Slot;
+      const entry = this._getPlayerEntry(playerNum);
+      const skinIndex = entry ? entry.skinIndex | 0 : 0;
+      const locked = playerNum === 1 ? this._p1Locked : this._p2Locked;
+      net.sendSelectSync({
+        slotIndex: slotIndex,
+        skinIndex: skinIndex,
+        locked: locked
+      });
+    }
+
+    syncLocalSelectionToPeer() {
+      const localP = this._getOnlineLocalPlayer();
+      if (!localP || !this._gridData) {
+        return;
+      }
+      this._broadcastOnlineSelection(localP);
+    }
+
+    applyRemoteSelection(msg) {
+      if (!msg || !this._gridData) {
+        return;
+      }
+      const localP = this._getOnlineLocalPlayer();
+      if (!localP) {
+        return;
+      }
+      const remoteP = msg.role === 1 ? 1 : 2;
+      if (remoteP === localP) {
+        return;
+      }
+      const maxSlot = this._gridData.slots.length - 1;
+      const slotIndex = Math.max(0, Math.min(maxSlot, msg.slotIndex | 0));
+      const slot = this._gridData.slots[slotIndex];
+      if (!slot) {
+        return;
+      }
+
+      if (remoteP === 1) {
+        this._p1Slot = slotIndex;
+      } else {
+        this._p2Slot = slotIndex;
+      }
+
+      if (!slot.isReserved && slot.character) {
+        this._skinChoice[remoteP].set(slot.character.id, msg.skinIndex | 0);
+      }
+
+      const nextLocked = Boolean(msg.locked) && !slot.isReserved && Boolean(slot.character && slot.character.playable);
+      const prevLocked = remoteP === 1 ? this._p1Locked : this._p2Locked;
+      if (remoteP === 1) {
+        this._p1Locked = nextLocked;
+      } else {
+        this._p2Locked = nextLocked;
+      }
+
+      if (nextLocked) {
+        const entry = this._getPlayerEntry(remoteP);
+        if (entry) {
+          MK.GameManager.selectCharacter(remoteP, entry.rosterIndex, entry.skinIndex);
+        }
+        if (!prevLocked) {
+          if (this.audio && typeof this.audio.playSelect === "function") {
+            this.audio.playSelect(remoteP);
+          }
+          this._pulseConfirm(slotIndex);
+        }
+      }
+
+      this._renderSelection();
+
+      // Apenas o Host dispara o início da partida quando ambos confirmaram
+      if (localP === 1 && this._p1Locked && this._p2Locked && !this._transitioning) {
+        this._finalizeSelection();
+      }
+    }
+
     _setPlayerSlot(playerNum, slotIndex) {
       if (!this._gridData || slotIndex < 0 || slotIndex >= this._gridData.slots.length) {
+        return;
+      }
+      const localP = this._getOnlineLocalPlayer();
+      if (localP && playerNum !== localP) {
         return;
       }
       if (playerNum === 1) {
@@ -915,21 +1049,20 @@
         this.audio.playMove(playerNum);
       }
       this._renderSelection();
+      this._broadcastOnlineSelection(playerNum);
     }
 
     _confirmPlayer(playerNum) {
+      const localP = this._getOnlineLocalPlayer();
+      if (localP && playerNum !== localP) {
+        return;
+      }
       const isLocked = playerNum === 1 ? this._p1Locked : this._p2Locked;
       if (isLocked || !this._gridData) {
         return;
       }
       const slotIndex = playerNum === 1 ? this._p1Slot : this._p2Slot;
       const slot = this._gridData.slots[slotIndex];
-
-      // No online quem monta a luta é o host; aqui o P2 só espera
-      if (MK.NetworkManager && MK.NetworkManager.isGuest()) {
-        this._pulseError(playerNum, slotIndex, "AGUARDE O HOST");
-        return;
-      }
 
       if (!slot || slot.isReserved || !slot.character.playable) {
         this._pulseError(playerNum, slotIndex, "SLOT RESERVADO");
@@ -962,6 +1095,12 @@
 
       this._pulseConfirm(slotIndex);
       this._renderSelection();
+      this._broadcastOnlineSelection(playerNum);
+
+      // No modo online o Guest trava sua escolha e aguarda o Host iniciar a luta
+      if (localP === 2) {
+        return;
+      }
 
       if (
         playerNum === 1 &&
@@ -980,6 +1119,10 @@
     }
 
     _cancelPlayer(playerNum) {
+      const localP = this._getOnlineLocalPlayer();
+      if (localP && playerNum !== localP) {
+        return;
+      }
       if (playerNum === 1 && this._p1Locked) {
         this._p1Locked = false;
       } else if (playerNum === 2 && this._p2Locked) {
@@ -991,6 +1134,7 @@
         this.audio.playCancel();
       }
       this._renderSelection();
+      this._broadcastOnlineSelection(playerNum);
     }
 
     _pulseConfirm(slotIndex) {
