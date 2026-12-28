@@ -135,6 +135,16 @@
 
     if (MK.NetworkManager) {
       MK.NetworkManager.mountUi();
+      MK.NetworkManager.onRoomReady = function () {
+        if (characterSelect && typeof characterSelect.syncLocalSelectionToPeer === "function") {
+          characterSelect.syncLocalSelectionToPeer();
+        }
+      };
+      MK.NetworkManager.onSelectSync = function (msg) {
+        if (characterSelect && typeof characterSelect.applyRemoteSelection === "function") {
+          characterSelect.applyRemoteSelection(msg);
+        }
+      };
       let startToken = 0;
       MK.NetworkManager.onStartMatch = function (payload) {
         const token = ++startToken;

@@ -6,176 +6,296 @@ const { WebSocketServer, WebSocket } = require("ws");
 const PORT = Number(process.env.PORT) || 3001;
 const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
-/** @type {Map<string, { code: string, host: WebSocket | null, guest: WebSocket | null, createdAt: number }>} */
-const rooms = new Map();
+const DEFAULT_HEARTBEAT_INTERVAL_MS = Number(process.env.HEARTBEAT_INTERVAL_MS) || 30_000;
+const DEFAULT_CLEANUP_INTERVAL_MS = Number(process.env.CLEANUP_INTERVAL_MS) || 60_000;
+const DEFAULT_ROOM_IDLE_TIMEOUT_MS = Number(process.env.ROOM_IDLE_TIMEOUT_MS) || 30 * 60 * 1000;
+const DEFAULT_ROOM_WAITING_TIMEOUT_MS = Number(process.env.ROOM_WAITING_TIMEOUT_MS) || 15 * 60 * 1000;
 
-function generateRoomCode() {
-  for (let attempt = 0; attempt < 100; attempt++) {
-    let code = "";
-    for (let i = 0; i < 4; i++) {
-      code += CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)];
+function createServer(options = {}) {
+  const heartbeatIntervalMs = options.heartbeatIntervalMs ?? DEFAULT_HEARTBEAT_INTERVAL_MS;
+  const cleanupIntervalMs = options.cleanupIntervalMs ?? DEFAULT_CLEANUP_INTERVAL_MS;
+  const roomIdleTimeoutMs = options.roomIdleTimeoutMs ?? DEFAULT_ROOM_IDLE_TIMEOUT_MS;
+  const roomWaitingTimeoutMs = options.roomWaitingTimeoutMs ?? DEFAULT_ROOM_WAITING_TIMEOUT_MS;
+
+  /** @type {Map<string, { code: string, host: WebSocket | null, guest: WebSocket | null, createdAt: number, lastActivity: number }>} */
+  const rooms = new Map();
+
+  function generateRoomCode() {
+    for (let attempt = 0; attempt < 100; attempt++) {
+      let code = "";
+      for (let i = 0; i < 4; i++) {
+        code += CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)];
+      }
+      if (!rooms.has(code)) {
+        return code;
+      }
     }
-    if (!rooms.has(code)) {
-      return code;
-    }
-  }
-  return String(Date.now()).slice(-4);
-}
-
-function sendJson(ws, payload) {
-  if (ws && ws.readyState === WebSocket.OPEN) {
-    ws.send(JSON.stringify(payload));
-  }
-}
-
-function cleanupSocket(ws) {
-  const code = ws._roomCode;
-  if (!code) {
-    return;
-  }
-  const room = rooms.get(code);
-  ws._roomCode = null;
-  ws._role = null;
-  if (!room) {
-    return;
+    return String(Date.now()).slice(-4);
   }
 
-  if (room.host === ws) {
-    room.host = null;
-    if (room.guest) {
-      sendJson(room.guest, { type: "peer_left", reason: "Host desconectou" });
-      room.guest._roomCode = null;
-      room.guest._role = null;
-    }
-    rooms.delete(code);
-  } else if (room.guest === ws) {
-    room.guest = null;
-    if (room.host) {
-      sendJson(room.host, { type: "peer_left", reason: "Jogador 2 desconectou" });
+  function sendJson(ws, payload) {
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      ws.send(JSON.stringify(payload));
     }
   }
 
-  if (!room.host && !room.guest) {
-    rooms.delete(code);
+  function touchRoom(room) {
+    if (room) {
+      room.lastActivity = Date.now();
+    }
   }
-}
 
-const server = http.createServer((req, res) => {
-  if (req.url === "/health") {
-    res.writeHead(200, {
-      "Content-Type": "application/json",
-      "Access-Control-Allow-Origin": "*"
-    });
-    res.end(JSON.stringify({ ok: true, rooms: rooms.size }));
-    return;
-  }
-  res.writeHead(200, { "Content-Type": "text/plain; charset=utf-8" });
-  res.end("Mortal-Kode WebSocket Server ativo. Conecte via ws://");
-});
-
-const wss = new WebSocketServer({ server });
-
-wss.on("connection", (ws) => {
-  ws._roomCode = null;
-  ws._role = null;
-
-  ws.on("message", (raw) => {
-    let msg;
-    try {
-      msg = JSON.parse(raw.toString());
-    } catch {
+  function cleanupSocket(ws) {
+    const code = ws._roomCode;
+    if (!code) {
       return;
     }
-    if (!msg || typeof msg.type !== "string") {
+    const room = rooms.get(code);
+    ws._roomCode = null;
+    ws._role = null;
+    if (!room) {
       return;
     }
 
-    switch (msg.type) {
-      case "ping": {
-        sendJson(ws, { type: "pong", t: msg.t });
-        break;
+    if (room.host === ws) {
+      room.host = null;
+      if (room.guest) {
+        sendJson(room.guest, { type: "peer_left", reason: "Host desconectou" });
+        room.guest._roomCode = null;
+        room.guest._role = null;
       }
-
-      case "create_room": {
-        cleanupSocket(ws);
-        const code = generateRoomCode();
-        rooms.set(code, {
-          code,
-          host: ws,
-          guest: null,
-          createdAt: Date.now()
-        });
-        ws._roomCode = code;
-        ws._role = 1;
-        sendJson(ws, { type: "room_created", code, role: 1 });
-        break;
-      }
-
-      case "join_room": {
-        cleanupSocket(ws);
-        const code = String(msg.code || "")
-          .trim()
-          .toUpperCase();
-        const room = rooms.get(code);
-        if (!room || !room.host) {
-          sendJson(ws, { type: "error", message: "Sala não encontrada." });
-          return;
-        }
-        if (room.guest) {
-          sendJson(ws, { type: "error", message: "Sala cheia (2/2)." });
-          return;
-        }
-        room.guest = ws;
-        ws._roomCode = code;
-        ws._role = 2;
-        sendJson(room.host, { type: "room_ready", code, role: 1 });
-        sendJson(room.guest, { type: "room_ready", code, role: 2 });
-        break;
-      }
-
-      case "leave_room": {
-        cleanupSocket(ws);
-        break;
-      }
-
-      case "input": {
-        const room = rooms.get(ws._roomCode);
-        if (!room || ws._role !== 2 || !room.host) {
-          return;
-        }
-        sendJson(room.host, { type: "input", mask: msg.mask | 0 });
-        break;
-      }
-
-      case "state": {
-        const room = rooms.get(ws._roomCode);
-        if (!room || ws._role !== 1 || !room.guest) {
-          return;
-        }
-        sendJson(room.guest, msg);
-        break;
-      }
-
-      case "fx":
-      case "start_match":
-      case "back_to_select": {
-        const room = rooms.get(ws._roomCode);
-        if (!room) {
-          return;
-        }
-        const target = ws._role === 1 ? room.guest : room.host;
-        if (target) {
-          sendJson(target, msg);
-        }
-        break;
+      rooms.delete(code);
+    } else if (room.guest === ws) {
+      room.guest = null;
+      touchRoom(room);
+      if (room.host) {
+        sendJson(room.host, { type: "peer_left", reason: "Jogador 2 desconectou" });
       }
     }
+
+    if (!room.host && !room.guest) {
+      rooms.delete(code);
+    }
+  }
+
+  function sweepIdleRooms(now = Date.now()) {
+    let removed = 0;
+    for (const [code, room] of rooms.entries()) {
+      const limit = room.guest ? roomIdleTimeoutMs : roomWaitingTimeoutMs;
+      if (now - room.lastActivity < limit) {
+        continue;
+      }
+      const reason = room.guest
+        ? "Sala encerrada por inatividade."
+        : "Sala expirada aguardando Jogador 2.";
+      if (room.host) {
+        sendJson(room.host, { type: "peer_left", reason });
+        room.host._roomCode = null;
+        room.host._role = null;
+      }
+      if (room.guest) {
+        sendJson(room.guest, { type: "peer_left", reason });
+        room.guest._roomCode = null;
+        room.guest._role = null;
+      }
+      rooms.delete(code);
+      removed += 1;
+    }
+    return removed;
+  }
+
+  const server = http.createServer((req, res) => {
+    if (req.url === "/health") {
+      res.writeHead(200, {
+        "Content-Type": "application/json",
+        "Access-Control-Allow-Origin": "*"
+      });
+      res.end(JSON.stringify({ ok: true, rooms: rooms.size, clients: wss.clients.size }));
+      return;
+    }
+    res.writeHead(200, { "Content-Type": "text/plain; charset=utf-8" });
+    res.end("Mortal-Kode WebSocket Server ativo. Conecte via ws://");
   });
 
-  ws.on("close", () => cleanupSocket(ws));
-  ws.on("error", () => cleanupSocket(ws));
-});
+  const wss = new WebSocketServer({ server });
 
-server.listen(PORT, () => {
-  console.log(`[Mortal-Kode Server] WebSocket ativo na porta ${PORT}`);
-});
+  wss.on("connection", (ws) => {
+    ws._roomCode = null;
+    ws._role = null;
+    ws._isAlive = true;
+
+    ws.on("pong", () => {
+      ws._isAlive = true;
+    });
+
+    ws.on("message", (raw) => {
+      ws._isAlive = true;
+      let msg;
+      try {
+        msg = JSON.parse(raw.toString());
+      } catch {
+        return;
+      }
+      if (!msg || typeof msg.type !== "string") {
+        return;
+      }
+
+      if (ws._roomCode) {
+        touchRoom(rooms.get(ws._roomCode));
+      }
+
+      switch (msg.type) {
+        case "ping": {
+          sendJson(ws, { type: "pong", t: msg.t });
+          break;
+        }
+
+        case "create_room": {
+          cleanupSocket(ws);
+          const code = generateRoomCode();
+          const now = Date.now();
+          rooms.set(code, {
+            code,
+            host: ws,
+            guest: null,
+            createdAt: now,
+            lastActivity: now
+          });
+          ws._roomCode = code;
+          ws._role = 1;
+          sendJson(ws, { type: "room_created", code, role: 1 });
+          break;
+        }
+
+        case "join_room": {
+          cleanupSocket(ws);
+          const code = String(msg.code || "")
+            .trim()
+            .toUpperCase();
+          const room = rooms.get(code);
+          if (!room || !room.host) {
+            sendJson(ws, { type: "error", message: "Sala não encontrada." });
+            return;
+          }
+          if (room.guest) {
+            sendJson(ws, { type: "error", message: "Sala cheia (2/2)." });
+            return;
+          }
+          room.guest = ws;
+          touchRoom(room);
+          ws._roomCode = code;
+          ws._role = 2;
+          sendJson(room.host, { type: "room_ready", code, role: 1 });
+          sendJson(room.guest, { type: "room_ready", code, role: 2 });
+          break;
+        }
+
+        case "leave_room": {
+          cleanupSocket(ws);
+          break;
+        }
+
+        case "input": {
+          const room = rooms.get(ws._roomCode);
+          if (!room || ws._role !== 2 || !room.host) {
+            return;
+          }
+          sendJson(room.host, { type: "input", mask: msg.mask | 0 });
+          break;
+        }
+
+        case "state": {
+          const room = rooms.get(ws._roomCode);
+          if (!room || ws._role !== 1 || !room.guest) {
+            return;
+          }
+          sendJson(room.guest, msg);
+          break;
+        }
+
+        case "select_sync": {
+          const room = rooms.get(ws._roomCode);
+          if (!room) {
+            return;
+          }
+          const target = ws._role === 1 ? room.guest : room.host;
+          if (target) {
+            sendJson(target, {
+              type: "select_sync",
+              role: ws._role,
+              slotIndex: msg.slotIndex | 0,
+              skinIndex: msg.skinIndex | 0,
+              locked: Boolean(msg.locked)
+            });
+          }
+          break;
+        }
+
+        case "fx":
+        case "start_match":
+        case "back_to_select": {
+          const room = rooms.get(ws._roomCode);
+          if (!room) {
+            return;
+          }
+          const target = ws._role === 1 ? room.guest : room.host;
+          if (target) {
+            sendJson(target, msg);
+          }
+          break;
+        }
+      }
+    });
+
+    ws.on("close", () => cleanupSocket(ws));
+    ws.on("error", () => cleanupSocket(ws));
+  });
+
+  const heartbeatTimer =
+    heartbeatIntervalMs > 0
+      ? setInterval(() => {
+          for (const ws of wss.clients) {
+            if (!ws._isAlive) {
+              ws.terminate();
+              continue;
+            }
+            ws._isAlive = false;
+            try {
+              ws.ping();
+            } catch {
+              ws.terminate();
+            }
+          }
+        }, heartbeatIntervalMs)
+      : null;
+
+  const cleanupTimer =
+    cleanupIntervalMs > 0
+      ? setInterval(() => {
+          sweepIdleRooms();
+        }, cleanupIntervalMs)
+      : null;
+
+  if (heartbeatTimer && typeof heartbeatTimer.unref === "function") {
+    heartbeatTimer.unref();
+  }
+  if (cleanupTimer && typeof cleanupTimer.unref === "function") {
+    cleanupTimer.unref();
+  }
+
+  server.on("close", () => {
+    if (heartbeatTimer) clearInterval(heartbeatTimer);
+    if (cleanupTimer) clearInterval(cleanupTimer);
+  });
+
+  return { server, wss, rooms, sweepIdleRooms };
+}
+
+if (require.main === module) {
+  const { server } = createServer();
+  server.listen(PORT, () => {
+    console.log(`[Mortal-Kode Server] WebSocket ativo na porta ${PORT}`);
+  });
+}
+
+module.exports = { createServer };
