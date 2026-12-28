@@ -213,7 +213,11 @@
       if (event.ctrlKey || event.metaKey || event.altKey) {
         return;
       }
-      if (event.target === this.sfxButton) {
+      if (event.target === this.sfxButton || MK.Extras.isOpen()) {
+        return;
+      }
+      if (event.code === "KeyX" && !event.repeat) {
+        MK.Extras.open("how");
         return;
       }
       const isStartKey =

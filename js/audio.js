@@ -1,9 +1,16 @@
 (function (MK) {
   "use strict";
 
+  // Curva da saída dos efeitos: reta até KNEE, nunca passa de MAX
+  const OUTPUT_RANGE = 3;
+  const OUTPUT_KNEE = 0.6;
+  const OUTPUT_MAX = 0.8;
+
   class AudioManager {
     constructor() {
       this._ctx = null;
+      this._bus = null;
+      this._hits = null;
       this.enabled = true;
       this.music = MK.MusicPlayer ? new MK.MusicPlayer() : null;
       /** Avisa as telas para atualizarem o texto do botão de som. */
@@ -31,11 +38,47 @@
         } catch (_err) {
           return null;
         }
+        this._buildOutput(this._ctx);
       }
-      if (this._ctx.state === "suspended") {
+      if (this._ctx.state !== "running") {
         this._ctx.resume().catch(function () {});
       }
       return this._ctx;
+    }
+
+    /**
+     * Saída única dos efeitos. Sons normais passam iguais; quando vários se
+     * juntam, a curva arredonda os picos em vez de estourar a caixa de som.
+     */
+    _buildOutput(ctx) {
+      const size = 1025;
+      const curve = new Float32Array(size);
+      for (let i = 0; i < size; i++) {
+        const x = ((i / (size - 1)) * 2 - 1) * OUTPUT_RANGE;
+        const over = Math.max(0, Math.abs(x) - OUTPUT_KNEE);
+        const room = OUTPUT_MAX - OUTPUT_KNEE;
+        curve[i] = Math.sign(x) * (Math.min(Math.abs(x), OUTPUT_KNEE) + room * Math.tanh(over / room));
+      }
+      const shaper = ctx.createWaveShaper();
+      shaper.curve = curve;
+      this._bus = ctx.createGain();
+      this._bus.gain.value = 1 / OUTPUT_RANGE;
+      this._bus.connect(shaper);
+      shaper.connect(ctx.destination);
+      this._hits = MK.HitSounds ? new MK.HitSounds(ctx, this._bus) : null;
+    }
+
+    /** Prepara os sons de impacto antes da luta. */
+    warmUp() {
+      if (this._ensureContext() && this._hits) {
+        this._hits.warm();
+      }
+    }
+
+    _impact(name, pitch, volume) {
+      if (this._ensureContext() && this._hits) {
+        this._hits.play(name, pitch, volume);
+      }
     }
 
     _playNoiseBurst(ctx, duration, filterFreq, gainPeak) {
@@ -62,7 +105,7 @@
 
       src.connect(filter);
       filter.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(this._bus);
       src.start(now);
       src.stop(now + duration + 0.01);
     }
@@ -107,7 +150,7 @@
       gain.gain.setValueAtTime(0.035, now);
       gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.06);
       osc.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(this._bus);
       osc.start(now);
       osc.stop(now + 0.065);
     }
@@ -132,7 +175,7 @@
       filter.frequency.exponentialRampToValueAtTime(90, now + 0.42);
       boom.connect(filter);
       filter.connect(boomGain);
-      boomGain.connect(ctx.destination);
+      boomGain.connect(this._bus);
       boom.start(now);
       boom.stop(now + 0.46);
 
@@ -146,7 +189,7 @@
         gain.gain.setValueAtTime(0.065, t);
         gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.19);
         osc.connect(gain);
-        gain.connect(ctx.destination);
+        gain.connect(this._bus);
         osc.start(t);
         osc.stop(t + 0.2);
       }
@@ -167,7 +210,7 @@
       gain.gain.setValueAtTime(0.028, now);
       gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.05);
       osc.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(this._bus);
       osc.start(now);
       osc.stop(now + 0.055);
     }
@@ -188,7 +231,7 @@
         gain.gain.setValueAtTime(0.06, t);
         gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.14);
         osc.connect(gain);
-        gain.connect(ctx.destination);
+        gain.connect(this._bus);
         osc.start(t);
         osc.stop(t + 0.15);
       }
@@ -208,7 +251,7 @@
       gain.gain.setValueAtTime(0.035, now);
       gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.095);
       osc.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(this._bus);
       osc.start(now);
       osc.stop(now + 0.1);
     }
@@ -228,7 +271,7 @@
         gain.gain.setValueAtTime(0.04, t);
         gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.06);
         osc.connect(gain);
-        gain.connect(ctx.destination);
+        gain.connect(this._bus);
         osc.start(t);
         osc.stop(t + 0.065);
       }
@@ -254,7 +297,7 @@
       filter.frequency.exponentialRampToValueAtTime(110, now + 0.55);
       gong.connect(filter);
       filter.connect(gongGain);
-      gongGain.connect(ctx.destination);
+      gongGain.connect(this._bus);
       gong.start(now);
       gong.stop(now + 0.62);
 
@@ -268,7 +311,7 @@
         gain.gain.setValueAtTime(0.06, t);
         gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.34);
         osc.connect(gain);
-        gain.connect(ctx.destination);
+        gain.connect(this._bus);
         osc.start(t);
         osc.stop(t + 0.36);
       }
@@ -281,11 +324,12 @@
       if (!ctx) {
         return;
       }
-      const isSpecial = kind === "special";
-      const isKick = kind === "kick";
+      const k = String(kind);
+      const isSpecial = k === "special" || k === "super" || k.indexOf("sig_") === 0;
+      const isKick = k === "kick" || k === "sweep" || k === "air_kick" || k.indexOf("st:") === 0;
       const freq = isSpecial ? 720 : isKick ? 980 : 1350;
       const dur = isSpecial ? 0.14 : isKick ? 0.095 : 0.07;
-      this._playNoiseBurst(ctx, dur, freq, isSpecial ? 0.08 : 0.05);
+      this._playNoiseBurst(ctx, dur, freq, isSpecial ? 0.5 : 0.45);
 
       if (isSpecial) {
         const now = ctx.currentTime;
@@ -297,56 +341,23 @@
         gain.gain.setValueAtTime(0.055, now);
         gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.15);
         osc.connect(gain);
-        gain.connect(ctx.destination);
+        gain.connect(this._bus);
         osc.start(now);
         osc.stop(now + 0.16);
       }
     }
 
-    playHit(kind) {
-      const ctx = this._ensureContext();
-      if (!ctx) {
-        return;
-      }
-      const now = ctx.currentTime;
-      const isHeavy = kind === "special" || kind === "kick";
-
-      // Impacto grave (punch/thud)
-      const thud = ctx.createOscillator();
-      const thudGain = ctx.createGain();
-      thud.type = "triangle";
-      thud.frequency.setValueAtTime(isHeavy ? 170 : 210, now);
-      thud.frequency.exponentialRampToValueAtTime(42, now + (isHeavy ? 0.14 : 0.09));
-      thudGain.gain.setValueAtTime(isHeavy ? 0.16 : 0.11, now);
-      thudGain.gain.exponentialRampToValueAtTime(0.0001, now + (isHeavy ? 0.15 : 0.1));
-      thud.connect(thudGain);
-      thudGain.connect(ctx.destination);
-      thud.start(now);
-      thud.stop(now + (isHeavy ? 0.16 : 0.11));
-
-      // Estalo seco de contato
-      this._playNoiseBurst(ctx, isHeavy ? 0.09 : 0.055, isHeavy ? 1100 : 1650, isHeavy ? 0.11 : 0.075);
+    /**
+     * Som do golpe que acertou. "sound" vem de MK.HitSounds.pick; o combo sobe
+     * o tom aos poucos, para cada golpe da sequência soar mais forte.
+     */
+    playHit(sound, combo) {
+      const steps = Math.min(10, Math.max(0, (combo | 0) - 1));
+      this._impact(sound || "punch", 1 + steps * 0.025);
     }
 
     playBlock() {
-      const ctx = this._ensureContext();
-      if (!ctx) {
-        return;
-      }
-      const now = ctx.currentTime;
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = "square";
-      osc.frequency.setValueAtTime(520, now);
-      osc.frequency.exponentialRampToValueAtTime(240, now + 0.065);
-      gain.gain.setValueAtTime(0.065, now);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.075);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(now);
-      osc.stop(now + 0.08);
-
-      this._playNoiseBurst(ctx, 0.04, 2400, 0.05);
+      this._impact("block");
     }
 
     playRoundStart() {
@@ -365,7 +376,7 @@
         gain.gain.setValueAtTime(0.07, t);
         gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.22);
         osc.connect(gain);
-        gain.connect(ctx.destination);
+        gain.connect(this._bus);
         osc.start(t);
         osc.stop(t + 0.24);
       }
@@ -390,39 +401,134 @@
         filter.frequency.setValueAtTime(1400, now);
         osc.connect(filter);
         filter.connect(gain);
-        gain.connect(ctx.destination);
+        gain.connect(this._bus);
         osc.start(now);
         osc.stop(now + 0.3);
       }
     }
 
-    playKO() {
+    // --- Efeitos dos golpes, itens e segredos ---
+
+    /** Nota simples com envelope; base dos efeitos abaixo. */
+    _tone(type, from, to, dur, vol, delay) {
       const ctx = this._ensureContext();
       if (!ctx) {
         return;
       }
-      const now = ctx.currentTime;
+      const t = ctx.currentTime + (delay || 0);
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(from, t);
+      osc.frequency.exponentialRampToValueAtTime(Math.max(20, to), t + dur);
+      gain.gain.setValueAtTime(vol, t);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      osc.connect(gain);
+      gain.connect(this._bus);
+      osc.start(t);
+      osc.stop(t + dur + 0.02);
+    }
 
-      const boom = ctx.createOscillator();
-      const boomGain = ctx.createGain();
-      boom.type = "sawtooth";
-      boom.frequency.setValueAtTime(130, now);
-      boom.frequency.exponentialRampToValueAtTime(28, now + 0.55);
-      boomGain.gain.setValueAtTime(0.18, now);
-      boomGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.6);
+    _noise(dur, freq, vol) {
+      const ctx = this._ensureContext();
+      if (ctx) {
+        this._playNoiseBurst(ctx, dur, freq, vol);
+      }
+    }
 
-      const filter = ctx.createBiquadFilter();
-      filter.type = "lowpass";
-      filter.frequency.setValueAtTime(500, now);
-      filter.frequency.exponentialRampToValueAtTime(80, now + 0.55);
+    _melody(notes, step, type, vol, dur) {
+      for (let i = 0; i < notes.length; i++) {
+        this._tone(type, notes[i], notes[i], dur, vol, i * step);
+      }
+    }
 
-      boom.connect(filter);
-      filter.connect(boomGain);
-      boomGain.connect(ctx.destination);
-      boom.start(now);
-      boom.stop(now + 0.62);
+    playDenied() {
+      this._tone("square", 180, 120, 0.09, 0.035);
+    }
 
-      this._playNoiseBurst(ctx, 0.22, 650, 0.14);
+    playTaunt() {
+      this._melody([392, 523, 440, 587], 0.07, "square", 0.028, 0.08);
+    }
+
+    playSuper() {
+      this._tone("sawtooth", 90, 760, 0.55, 0.11);
+      this._tone("square", 180, 1520, 0.55, 0.035);
+      this._noise(0.5, 900, 0.07);
+      this._tone("triangle", 1046, 1046, 0.4, 0.07, 0.5);
+    }
+
+    playBreaker() {
+      this._tone("square", 1200, 160, 0.26, 0.08);
+      this._noise(0.22, 2600, 0.12);
+      this._melody([659, 880, 1318], 0.05, "triangle", 0.06, 0.14);
+    }
+
+    playParry() {
+      this._tone("triangle", 1568, 2093, 0.18, 0.09);
+      this._tone("square", 2093, 2637, 0.1, 0.03, 0.03);
+      this._noise(0.05, 4200, 0.07);
+    }
+
+    playGlitch() {
+      for (let i = 0; i < 6; i++) {
+        this._tone("square", 200 + Math.random() * 1600, 120 + Math.random() * 900, 0.035, 0.04, i * 0.035);
+      }
+    }
+
+    playHeal() {
+      this._melody([523, 659, 784, 1046], 0.06, "triangle", 0.055, 0.16);
+    }
+
+    playThud(light) {
+      this._impact("fall", light ? 1.25 : 1, light ? 0.45 : 1);
+    }
+
+    playCrash(light) {
+      this._noise(light ? 0.05 : 0.18, 1900, light ? 0.07 : 0.13);
+      if (!light) {
+        this._noise(0.09, 700, 0.12);
+        this._tone("square", 420, 90, 0.12, 0.04);
+      }
+    }
+
+    playItem(bad) {
+      this._melody(bad ? [330, 262, 196] : [784, 988, 1318], 0.06, "square", 0.035, 0.09);
+    }
+
+    playPopup() {
+      this._melody([1046, 1318, 1046, 1568], 0.075, "square", 0.045, 0.09);
+    }
+
+    playFinishHim() {
+      this._melody([196, 185, 174, 131], 0.17, "sawtooth", 0.075, 0.3);
+      this._tone("triangle", 65, 40, 1.1, 0.16);
+    }
+
+    playRumble() {
+      this._tone("sawtooth", 70, 38, 0.7, 0.09);
+      this._noise(0.6, 160, 0.15);
+    }
+
+    playHorn() {
+      for (let i = 0; i < 2; i++) {
+        this._tone("sawtooth", 311, 308, 0.3, 0.06, i * 0.36);
+        this._tone("sawtooth", 392, 388, 0.3, 0.06, i * 0.36);
+      }
+    }
+
+    playBell() {
+      [0, 0.75].forEach((d) => {
+        this._tone("triangle", 392, 390, 1.5, 0.055, d);
+        this._tone("sine", 987, 985, 1.0, 0.03, d);
+      });
+    }
+
+    playSecret() {
+      this._melody([523, 659, 784, 1046, 784, 1046, 1318], 0.08, "square", 0.045, 0.12);
+    }
+
+    playKO() {
+      this._impact("ko");
     }
   }
 

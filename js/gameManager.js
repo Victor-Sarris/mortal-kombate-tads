@@ -21,6 +21,8 @@
     p1_kick: "KeyG",
     p1_block: "KeyH",
     p1_special: "KeyE",
+    p1_super: "KeyQ",
+    p1_taunt: "KeyR",
 
     p2_left: "ArrowLeft",
     p2_right: "ArrowRight",
@@ -30,6 +32,8 @@
     p2_kick: Object.freeze(["Numpad2", "KeyK"]),
     p2_block: Object.freeze(["Numpad3", "KeyL"]),
     p2_special: Object.freeze(["Numpad0", "KeyU"]),
+    p2_super: Object.freeze(["Numpad5", "KeyI"]),
+    p2_taunt: Object.freeze(["Numpad4", "KeyO"]),
 
     restart: Object.freeze(["Enter", "NumpadEnter"]),
     back: "Escape"
@@ -57,6 +61,12 @@
       image: "assets/cenarios/igreja.webp"
     }),
     Object.freeze({
+      id: "servidores",
+      name: "SALA 404",
+      image: "assets/cenarios/servidores.webp",
+      unlock: "sala404"
+    }),
+    Object.freeze({
       id: "random",
       name: "ALEATÓRIO",
       image: null
@@ -67,8 +77,17 @@
     Object.freeze({ mode: "2p", difficulty: "medium", label: "MODO: 2P LOCAL" }),
     Object.freeze({ mode: "cpu", difficulty: "easy", label: "CPU: FÁCIL" }),
     Object.freeze({ mode: "cpu", difficulty: "medium", label: "CPU: MÉDIO" }),
-    Object.freeze({ mode: "cpu", difficulty: "hard", label: "CPU: DIFÍCIL" })
+    Object.freeze({ mode: "cpu", difficulty: "hard", label: "CPU: DIFÍCIL" }),
+    Object.freeze({ mode: "arcade", difficulty: "easy", label: "MODO: ARCADE" }),
+    Object.freeze({ mode: "survival", difficulty: "easy", label: "SOBREVIVÊNCIA" }),
+    Object.freeze({ mode: "training", difficulty: "medium", label: "MODO: TREINO" })
   ]);
+
+  const MODES = Object.freeze(["2p", "cpu", "arcade", "survival", "training"]);
+
+  function stageUnlocked(stage) {
+    return !stage.unlock || Boolean(MK.Save && MK.Save.isUnlocked(stage.unlock));
+  }
 
   /** Singleton global (equivalente ao autoload src/GameManager.gd). */
   const GameManager = {
@@ -79,6 +98,8 @@
     p1Skin: 0,
     p2Skin: 0,
     roundsToWin: 2,
+    /** Verdadeiro na última luta do Arcade: o P2 vira o BUG.EXE. */
+    bossFight: false,
     allowMirrorMatch: true,
     gameMode: "2p",
     cpuDifficulty: "medium",
@@ -116,8 +137,25 @@
       }
     },
 
+    /** Modos em que o P2 é controlado pelo computador e escolhido sozinho. */
     isCpuMode: function () {
-      return this.gameMode === "cpu";
+      return this.gameMode === "cpu" || this.isCampaignMode();
+    },
+
+    _isOffline: function () {
+      return !(MK.NetworkManager && MK.NetworkManager.isOnline());
+    },
+
+    isCampaignMode: function () {
+      return this._isOffline() && (this.gameMode === "arcade" || this.gameMode === "survival");
+    },
+
+    isSurvival: function () {
+      return this._isOffline() && this.gameMode === "survival";
+    },
+
+    isTraining: function () {
+      return this._isOffline() && this.gameMode === "training";
     },
 
     getCpuDifficulty: function () {
@@ -125,7 +163,7 @@
     },
 
     setGameMode: function (mode, difficulty) {
-      this.gameMode = mode === "cpu" ? "cpu" : "2p";
+      this.gameMode = MODES.indexOf(mode) !== -1 ? mode : "2p";
       if (difficulty) {
         this.cpuDifficulty = difficulty;
       }
@@ -133,7 +171,7 @@
         const entry = MODE_SEQUENCE[i];
         if (
           entry.mode === this.gameMode &&
-          (this.gameMode === "2p" || entry.difficulty === this.cpuDifficulty)
+          (this.gameMode !== "cpu" || entry.difficulty === this.cpuDifficulty)
         ) {
           this._modeCursor = i;
           break;
@@ -171,7 +209,18 @@
     cycleStage: function (step) {
       const delta = typeof step === "number" && step !== 0 ? step : 1;
       const len = STAGES.length;
-      this.stageIndex = ((this.stageIndex + delta) % len + len) % len;
+      do {
+        this.stageIndex = ((this.stageIndex + delta) % len + len) % len;
+      } while (!stageUnlocked(STAGES[this.stageIndex]));
+      return this.getSelectedStage();
+    },
+
+    selectStageById: function (id) {
+      for (let i = 0; i < STAGES.length; i++) {
+        if (STAGES[i].id === id) {
+          return this.selectStage(i);
+        }
+      }
       return this.getSelectedStage();
     },
 
@@ -185,7 +234,7 @@
         return selected;
       }
       const playableStages = STAGES.filter(function (s) {
-        return s.id !== "random" && Boolean(s.image);
+        return s.id !== "random" && Boolean(s.image) && stageUnlocked(s);
       });
       return playableStages[Math.floor(Math.random() * playableStages.length)] || STAGES[0];
     },
@@ -216,7 +265,11 @@
     },
 
     getSelectedCharacter: function (playerNum) {
-      return playerNum === 2 ? this.selectedCharacters.p2 : this.selectedCharacters.p1;
+      const entry = playerNum === 2 ? this.selectedCharacters.p2 : this.selectedCharacters.p1;
+      if (playerNum === 2 && this.bossFight && entry) {
+        return Object.assign({}, entry, { name: "BUG.EXE", fx: "glitch", color: "#8a2be2", accentColor: "#7dff8b" });
+      }
+      return entry;
     },
 
     setLoadedAssets: function (playerNum, assetPack) {
@@ -266,7 +319,17 @@
     },
 
     p2Data: function () {
-      return this._dataWithSkin(this.p2Index, this.selectedCharacters.p2);
+      const data = this._dataWithSkin(this.p2Index, this.selectedCharacters.p2);
+      if (this.bossFight && data) {
+        return Object.assign(Object.create(Object.getPrototypeOf(data)), data, {
+          isBoss: true,
+          displayName: "BUG.EXE",
+          color: "#8a2be2",
+          maxHealth: 125,
+          walkSpeed: data.walkSpeed + 15
+        });
+      }
+      return data;
     }
   };
 

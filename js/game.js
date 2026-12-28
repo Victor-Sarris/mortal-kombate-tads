@@ -5,8 +5,27 @@
     INTRO: 0,
     FIGHT: 1,
     ROUND_OVER: 2,
-    MATCH_OVER: 3
+    MATCH_OVER: 3,
+    /** Entrada dos lutadores antes do 1º round. */
+    ENTRANCE: 4,
+    /** Rival tonto esperando a finalização. */
+    FINISH: 5,
+    /** Animação de finalização. */
+    FATAL: 6,
+    /** Telas do Arcade e da Sobrevivência. */
+    LADDER: 7,
+    CONTINUE: 8,
+    ENDING: 9
   });
+
+  const ENTRANCES = Object.freeze({
+    sarris: "dash", sabrina: "teleport", isac: "drop", jamily: "walk",
+    izaque: "teleport", yasmim: "drop", pedrolucas: "dash", james: "walk"
+  });
+  const ENTRANCE_TIME = 3.1;
+  const FINISH_TIME = 6.0;
+  const SUPER_FREEZE = 0.78;
+  const DUMMY_LABELS = Object.freeze({ idle: "PARADO", block: "DEFENDE", crouch: "AGACHA", jump: "PULA", cpu: "CPU" });
 
   const WORLD = Object.freeze({
     VIEW_W: 640.0,
@@ -44,6 +63,20 @@
       this.projectiles = [];
       this._nextProjectileId = 1;
       this.currentStage = null;
+      this.world = WORLD;
+      this.arena = new MK.ArenaObjects(this);
+      this.life = new MK.StageLife();
+      this.finisher = null;
+      /** Congelamento do super: { side, name, t, duration }. */
+      this.cine = null;
+      this._slowmo = { time: 0.0, scale: 1.0 };
+      this.finishWinner = null;
+      this.training = { dummy: "idle", hitboxes: false, last: 0, combo: 0, total: 0, idle: 0.0 };
+      this._matchStats = null;
+      if (this.renderer) {
+        this.renderer.scene = this;
+      }
+
       this.p1Wins = 0;
       this.p2Wins = 0;
       this.roundNum = 0;
@@ -55,14 +88,6 @@
       this.roundTimer = WORLD.ROUND_TIME;
       this.paused = false;
       this._pauseIndex = 0;
-      this._pauseOptions = Object.freeze([
-        "CONTINUAR",
-        "REINICIAR LUTA",
-        "TROCAR PERSONAGENS"
-      ]);
-
-      this._guestPauseOptions = Object.freeze(["CONTINUAR", "SAIR DA SALA"]);
-
       this._running = false;
       this.isNetMatch = false;
       this.paused = false;
@@ -81,13 +106,15 @@
       const useCpu =
         !isOnline &&
         MK.GameManager &&
-        typeof MK.GameManager.isCpuMode === "function" &&
-        MK.GameManager.isCpuMode() &&
-        typeof MK.AIController === "function";
+        (MK.GameManager.isCpuMode() || MK.GameManager.isTraining());
 
       this.ai = useCpu
         ? new MK.AIController(MK.GameManager.getCpuDifficulty(), "p2_")
         : null;
+
+      if (this.ai && MK.GameManager.isTraining()) {
+        this.ai.setDummy(this.training.dummy);
+      }
 
       const p2InputSource =
         isOnline && net.isHost()
@@ -121,8 +148,13 @@
       const onBlock = this._onBlocked.bind(this);
       const onProjectile = this._onProjectileSpawned.bind(this);
 
+      const onEvent = this._onSpecialEvent.bind(this);
+
       const fighters = [this.p1, this.p2];
       for (let i = 0; i < fighters.length; i++) {
+        fighters[i].on("special_event", onEvent);
+        fighters[i].specialEnergy = fighters[i].maxSpecial / 3.0;
+        fighters[i].immortal = !isOnline && MK.GameManager.isTraining();
         fighters[i].on("knocked_out", onKO);
         fighters[i].on("attack_started", onAttack);
         fighters[i].on("hit_landed", onHit);
@@ -151,6 +183,16 @@
       if (this._running) {
         this.stop();
       }
+      const gm = MK.GameManager;
+      const campaign = MK.Campaign;
+      if (!gm.isCampaignMode()) {
+        campaign.end();
+      }
+      gm.roundsToWin = gm.isSurvival() ? 1 : 2;
+      this.finisher = null;
+      this.cine = null;
+      this._slowmo.time = 0.0;
+      this.hud.resetPips();
       this.isNetMatch = Boolean(MK.NetworkManager && MK.NetworkManager.isOnline());
       this.p1Wins = 0;
       this.p2Wins = 0;
@@ -175,13 +217,33 @@
         }
       }
       this._buildFighters();
-      this._startRound();
+      this._matchStats = { parries: 0, tookDamage: false };
+      MK.Sprites.preload(MK.ArenaObjects.IMAGES);
+      this.arena.enabled = MK.Save.getSetting("items") !== false;
+      const stageId = this.currentStage ? this.currentStage.id : "";
+      this.life.setStage(stageId, MK.StageLife.pickEnvironment(stageId));
+      this._gatherCrowd();
+      if (stageId === "servidores" && !this._isGuest()) {
+        MK.Save.award("erro_404");
+      }
+      if (gm.isSurvival() && campaign.isActive() && campaign.active.health !== null) {
+        this.p1.health = campaign.active.health;
+      }
+      if (this._isGuest()) {
+        this.phase = Phase.INTRO;
+        this.phaseTime = 0.0;
+      } else if (this.isNetMatch || gm.isTraining() || MK.Save.getSetting("intros") === false) {
+        this._startRound();
+      } else {
+        this._startEntrance();
+      }
       this.hud.update(this.p1, this.p2, this.p1Wins, this.p2Wins);
       this.renderer.fitViewport();
       this.renderer.render([this.p1, this.p2], 0, this.projectiles);
 
       if (this.audio && typeof this.audio.playMusic === "function") {
         this.audio.playMusic("battle", true);
+        this.audio.warmUp();
       }
 
       this._running = true;
@@ -193,12 +255,45 @@
       return this._running;
     }
 
+    /** true com a luta rolando na tela (sem pausa e fora da torre e do final). */
+    isFighting() {
+      const menus = [Phase.LADDER, Phase.CONTINUE, Phase.ENDING];
+      return this._running && !this.paused && menus.indexOf(this.phase) === -1;
+    }
+
     stop() {
       this._running = false;
       if (this._rafId !== null) {
         window.cancelAnimationFrame(this._rafId);
         this._rafId = null;
       }
+      this.finisher = null;
+      this.cine = null;
+      if (this.hud) {
+        this.hud.setOverlayHidden(false);
+      }
+    }
+
+    canDamage() {
+      return this.phase === Phase.FIGHT || this.phase === Phase.FINISH;
+    }
+
+    _slowDown(scale, seconds) {
+      this._slowmo.scale = scale;
+      this._slowmo.time = Math.max(this._slowmo.time, seconds);
+    }
+
+    /** Dois personagens fora da luta assistem do fundo do cenário. */
+    _gatherCrowd() {
+      const busy = [this.p1.characterId, this.p2.characterId];
+      const free = MK.GameManager.characterCatalog.filter(function (c) {
+        return busy.indexOf(c.id) === -1;
+      });
+      const pick = [];
+      while (pick.length < 2 && free.length > 0) {
+        pick.push(free.splice(Math.floor(Math.random() * free.length), 1)[0]);
+      }
+      this.life.setCrowd(pick);
     }
 
     _tick(now) {
@@ -212,6 +307,8 @@
       // Permite abrir/fechar o menu de pausa com ESC durante INTRO ou FIGHT
       if (
         (this.phase === Phase.INTRO || this.phase === Phase.FIGHT || this._isGuest()) &&
+        !this.cine &&
+        !MK.Extras.isOpen() &&
         this.input.isActionJustPressedProcess("back")
       ) {
         this._togglePause();
@@ -222,8 +319,22 @@
         return;
       }
 
+      // Torre, continue e final do Arcade ocupam a tela inteira
+      if (this.phase >= Phase.LADDER) {
+        this._processCampaignScreen(frameDt);
+        this.input.endPhysicsTick();
+        this.input.endProcessFrame();
+        if (this._running) {
+          this.renderer.render([this.p1, this.p2], frameDt, this.projectiles);
+          this._rafId = window.requestAnimationFrame(this._boundTick);
+        }
+        return;
+      }
+
       if (this.paused) {
-        this._processPauseMenu();
+        if (!MK.Extras.isOpen()) {
+          this._processPauseMenu();
+        }
         this.input.endPhysicsTick();
         this.input.endProcessFrame();
         if (!this._running) {
@@ -241,8 +352,12 @@
         return;
       }
 
+      this.life.update(frameDt);
+      this._tickCine(frameDt);
+
       const net = MK.NetworkManager;
       if (net && net.isGuest()) {
+        this._tickFinisher(frameDt);
         net.sendLocalGuestInput(this.input);
         const snap = net.consumeLatestState();
         if (snap) {
@@ -257,14 +372,23 @@
         return;
       }
 
-      this._physicsAccum += frameDt;
+      if (this.cine) {
+        this.renderer.render([this.p1, this.p2], frameDt, this.projectiles);
+        this._rafId = window.requestAnimationFrame(this._boundTick);
+        return;
+      }
+
+      let gameDt = frameDt;
+      if (this._slowmo.time > 0.0) {
+        this._slowmo.time -= frameDt;
+        gameDt *= this._slowmo.scale;
+      } else if (MK.Save.getSetting("turbo") && !this.isNetMatch) {
+        gameDt *= 1.25;
+      }
+
+      this._physicsAccum += gameDt;
       while (this._physicsAccum >= WORLD.FIXED_DT) {
-        if (this.ai) {
-          this.ai.update(WORLD.FIXED_DT, this.p2, this.p1);
-        }
-        this.p1.physicsProcess(WORLD.FIXED_DT, this.floor);
-        this.p2.physicsProcess(WORLD.FIXED_DT, this.floor);
-        this._updateProjectiles(WORLD.FIXED_DT);
+        this._physicsStep(WORLD.FIXED_DT);
         this.input.endPhysicsTick();
         if (this.ai) {
           this.ai.endPhysicsTick();
@@ -273,9 +397,13 @@
           net.remoteInput.endPhysicsTick();
         }
         this._physicsAccum -= WORLD.FIXED_DT;
+        if (this.cine) {
+          this._physicsAccum = 0.0;
+          break;
+        }
       }
 
-      this._process(frameDt);
+      this._process(gameDt);
       if (!this._running) {
         return;
       }
@@ -288,11 +416,90 @@
       this._rafId = window.requestAnimationFrame(this._boundTick);
     }
 
+    _physicsStep(dt) {
+      if (this.phase === Phase.ENTRANCE || this.phase === Phase.FATAL) {
+        return;
+      }
+      if (this.phase === Phase.FINISH) {
+        this._checkFinishInput();
+        if (this.phase !== Phase.FINISH) {
+          return;
+        }
+      }
+      if (this.ai) {
+        if (this.phase === Phase.FINISH) {
+          this.ai.clearAll();
+        } else {
+          this.ai.update(dt, this.p2, this.p1, this);
+        }
+      }
+      this.p1.physicsProcess(dt, this.floor);
+      this.p2.physicsProcess(dt, this.floor);
+      MK.Projectiles.update(this, dt);
+      this.arena.update(dt);
+      this._checkPet(this.p1);
+      this._checkPet(this.p2);
+      if (MK.GameManager.isTraining() && !this.isNetMatch) {
+        this._updateTraining(dt);
+      }
+    }
+
+    /** Agachar do lado do caramelo faz carinho nele. */
+    _checkPet(f) {
+      if (f.state !== MK.FighterState.CROUCH || f.stateTime < 0.45 || !this.life.tryPet(f)) {
+        return;
+      }
+      this._present({ type: "pet", x: f.x, y: f.y, side: this._sideOf(f) });
+      if (this._isLocalHuman(f)) {
+        MK.Save.award("caramelo");
+      }
+    }
+
+    _tickCine(dt) {
+      if (!this.cine) {
+        return;
+      }
+      this.cine.t += dt;
+      if (this.cine.t >= this.cine.duration) {
+        this.cine = null;
+        this._lastTimestamp = performance.now();
+      }
+    }
+
+    _tickFinisher(dt) {
+      if (!this.finisher) {
+        return;
+      }
+      this.finisher.update(dt);
+      if (this.finisher.done && this._isGuest()) {
+        this.finisher = null;
+        this.hud.setBarsHidden(false);
+      }
+    }
+
     _process(delta) {
       this.phaseTime += delta;
       this.hud.update(this.p1, this.p2, this.p1Wins, this.p2Wins);
 
       switch (this.phase) {
+        case Phase.ENTRANCE:
+          this._processEntrance(delta);
+          break;
+
+        case Phase.FINISH:
+          if (this.phaseTime > FINISH_TIME) {
+            const loser = this.finishWinner === this.p1 ? this.p2 : this.p1;
+            loser._loseHealth(1, -loser.facing);
+          }
+          break;
+
+        case Phase.FATAL:
+          this._tickFinisher(delta);
+          if (this.finisher && this.finisher.done) {
+            this._endFinisher();
+          }
+          break;
+
         case Phase.INTRO:
           if (this.phaseTime < 1.0) {
             this.hud.setCenter("ROUND " + this.roundNum);
@@ -320,7 +527,9 @@
           break;
 
         case Phase.FIGHT:
-          this.roundTimer = Math.max(0.0, this.roundTimer - delta);
+          if (!MK.GameManager.isTraining() || this.isNetMatch) {
+            this.roundTimer = Math.max(0.0, this.roundTimer - delta);
+          }
           if (this.renderer && typeof this.renderer.setRoundTimer === "function") {
             this.renderer.setRoundTimer(this.roundTimer);
           }
@@ -343,6 +552,12 @@
           break;
 
         case Phase.MATCH_OVER:
+          if (MK.Campaign.isActive()) {
+            if (this.phaseTime > 2.0 || (this.phaseTime > 0.5 && this.input.isActionJustPressedProcess("restart"))) {
+              this._advanceCampaign();
+            }
+            break;
+          }
           this.hud.setSubtitle(
             this.onBackToSelect
               ? "ENTER: reiniciar  ·  ESC: personagens"
@@ -380,8 +595,15 @@
       if (this.renderer && typeof this.renderer.clearVfx === "function") {
         this.renderer.clearVfx();
       }
+      this.finisher = null;
+      this.finishWinner = null;
+      this.arena.reset(this.currentStage ? this.currentStage.id : "");
       this._resetFighter(this.p1, WORLD.P1_X);
       this._resetFighter(this.p2, WORLD.P2_X);
+      const canFinish = !MK.GameManager.isTraining() && !MK.GameManager.isSurvival();
+      const last = MK.GameManager.roundsToWin - 1;
+      this.p1.finishable = canFinish && this.p2Wins >= last;
+      this.p2.finishable = canFinish && this.p1Wins >= last;
       this._setControl(false);
       this.hud.setCenter("ROUND " + this.roundNum);
       this.hud.setSubtitle("");
@@ -391,17 +613,36 @@
         this.audio.playRoundStart();
       }
       this._sendNetFx("round");
+      if (this.life.ringBell() && this.audio) {
+        this.audio.playBell();
+      }
     }
 
     _resetFighter(f, x) {
-      f.health = f.data.maxHealth;
-      f.specialEnergy = f.maxSpecial;
-      f.comboCount = 0;
+      // Na Sobrevivência a vida do P1 vem da luta anterior
+      const carried =
+        f === this.p1 && MK.GameManager.isSurvival() && MK.Campaign.isActive() ? MK.Campaign.active.health : null;
+      f.health = carried !== null ? carried : f.data.maxHealth;
+      // A energia que sobrou passa para o próximo round (mínimo de 1 barra)
+      f.specialEnergy = Math.max(f.maxSpecial / 3.0, f.specialEnergy);
+      f.healsLeft = 2;
+      f.invulnTimer = 0.0;
+      f.speedTimer = 0.0;
+      f.powerTimer = 0.0;
+      f.bugTimer = 0.0;
+      f.stunTimer = 0.0;
+      f.hidden = false;
+      f.cinePose = null;
+      f.cineY = 0;
+      f.glitch = 0;
+      f.blueTint = false;
+      f._bufferedAttack = null;
       f.x = x;
       f.y = WORLD.FLOOR_Y - MK.FIGHTER_CONSTANTS.BODY_H / 2.0 - 1.0;
       f.velocity.x = 0.0;
       f.velocity.y = 0.0;
       f.isOnFloor = false;
+      f.facing = f === this.p1 ? 1 : -1;
       f.enterState(MK.FighterState.IDLE);
     }
 
@@ -418,150 +659,64 @@
     }
 
     _onProjectileSpawned(fighter, detail) {
-      const c = MK.Combat ? MK.Combat.CONSTANTS : {};
-      const speed = c.PROJECTILE_SPEED || 380.0;
-      const w = c.PROJECTILE_WIDTH || 38.0;
-      const h = c.PROJECTILE_HEIGHT || 28.0;
-      const maxLife = c.PROJECTILE_MAX_LIFE || 2.2;
-      const dir = detail && detail.dir ? detail.dir : fighter.facing || 1;
-
-      this.projectiles.push({
-        id: this._nextProjectileId++,
-        owner: fighter,
-        ownerSide: fighter === this.p2 ? 2 : 1,
-        x: detail && typeof detail.x === "number" ? detail.x : fighter.x + dir * 34.0,
-        y: detail && typeof detail.y === "number" ? detail.y : fighter.y - 12.0,
-        vx: dir * speed,
-        dir: dir,
-        w: w,
-        h: h,
-        damage: detail && typeof detail.damage === "number" ? detail.damage : fighter.data.specialDamage,
-        spec: detail ? detail.spec : null,
-        color: detail && detail.color ? detail.color : "#ff8c2b",
-        accentColor: detail && detail.accentColor ? detail.accentColor : "#ffe047",
-        age: 0.0,
-        maxLife: maxLife
-      });
-
-      const spawned = this.projectiles[this.projectiles.length - 1];
-      if (this.renderer && typeof this.renderer.spawnHitSpark === "function") {
-        this.renderer.spawnHitSpark(spawned.x, spawned.y, "special");
+      const list = MK.Projectiles.spawn(this, fighter, detail);
+      const first = list[0];
+      if (detail.type === "ball" || detail.type === "fan" || detail.type === "split" || detail.type === "boomerang" || detail.type === "giant") {
+        this.fxSpark(first.x, first.y, "special");
+      } else if (this.audio) {
+        this.audio.playRumble();
       }
-      this._sendNetFx("spark", spawned.x, spawned.y);
     }
 
-    _updateProjectiles(dt) {
-      if (!this.projectiles || this.projectiles.length === 0) {
-        return;
-      }
+    fxSpark(x, y, kind) {
+      this.renderer.spawnHitSpark(x, y, kind);
+      this._sendNetFx("spark", x, y, { spark: kind });
+    }
 
-      // 1. Move e remove projéteis expirados ou fora da arena
-      for (let i = this.projectiles.length - 1; i >= 0; i--) {
-        const proj = this.projectiles[i];
-        proj.x += proj.vx * dt;
-        proj.age += dt;
-        if (
-          proj.age >= proj.maxLife ||
-          proj.x < -80.0 ||
-          proj.x > WORLD.VIEW_W + 80.0
-        ) {
-          this.projectiles.splice(i, 1);
-        }
+    fxClash(x, y) {
+      this.renderer.spawnHitSpark(x, y, "special");
+      this.renderer.triggerShake(4.0);
+      if (this.audio) {
+        this.audio.playBlock();
       }
+      this._sendNetFx("spark", x, y, { shake: 4.0, block: 1 });
+    }
 
-      // 2. Choque entre projéteis opostos (anulam-se com faísca)
-      for (let i = this.projectiles.length - 1; i >= 0; i--) {
-        const a = this.projectiles[i];
-        if (!a) continue;
-        const rectA = MK.Collision.createRect(a.x - a.w * 0.5, a.y - a.h * 0.5, a.w, a.h);
-        for (let j = i - 1; j >= 0; j--) {
-          const b = this.projectiles[j];
-          if (!b || a.ownerSide === b.ownerSide) continue;
-          const rectB = MK.Collision.createRect(b.x - b.w * 0.5, b.y - b.h * 0.5, b.w, b.h);
-          if (MK.Collision.rectsIntersect(rectA, rectB)) {
-            const cx = (a.x + b.x) * 0.5;
-            const cy = (a.y + b.y) * 0.5;
-            if (this.renderer) {
-              if (typeof this.renderer.spawnHitSpark === "function") {
-                this.renderer.spawnHitSpark(cx, cy, "special");
-              }
-              if (typeof this.renderer.triggerShake === "function") {
-                this.renderer.triggerShake(4.0);
-              }
-            }
-            if (this.audio && typeof this.audio.playBlock === "function") {
-              this.audio.playBlock();
-            }
-            this._sendNetFx("spark", cx, cy, { shake: 4.0, block: 1 });
-            this.projectiles.splice(i, 1);
-            this.projectiles.splice(j, 1);
-            i -= 1;
-            break;
-          }
-        }
-      }
+    fxGround(x, y, shake, count) {
+      this._present({ type: "ground", x: x, y: y, shake: shake, count: count });
+    }
 
-      // 3. Colisão projétil vs lutador adversário
-      for (let i = this.projectiles.length - 1; i >= 0; i--) {
-        const proj = this.projectiles[i];
-        const target = proj.ownerSide === 1 ? this.p2 : this.p1;
-        if (!target || target.state === MK.FighterState.KO) {
-          continue;
-        }
-        const projRect = MK.Collision.createRect(
-          proj.x - proj.w * 0.5,
-          proj.y - proj.h * 0.5,
-          proj.w,
-          proj.h
-        );
-        const oppRect = target.getBodyRect();
-        if (MK.Collision.rectsIntersect(projRect, oppRect)) {
-          const impactX =
-            (Math.max(projRect.x, oppRect.x) +
-              Math.min(projRect.x + projRect.w, oppRect.x + oppRect.w)) *
-            0.5;
-          const impactY =
-            (Math.max(projRect.y, oppRect.y) +
-              Math.min(projRect.y + projRect.h, oppRect.y + oppRect.h)) *
-            0.5;
-          // Round já decidido: a energia só se desfaz, sem tirar vida
-          if (this.phase !== Phase.FIGHT) {
-            this.projectiles.splice(i, 1);
-            continue;
-          }
-          target.takeHit(proj.damage, proj.dir, {
-            kind: "special",
-            spec: proj.spec,
-            attacker: proj.owner,
-            impactX: impactX,
-            impactY: impactY
-          });
-          this.projectiles.splice(i, 1);
-        }
-      }
+    fxProp(x, y, color, mode) {
+      this._present({ type: "prop", x: x, y: y, color: color, mode: mode });
     }
 
     _onHitLanded(_fighter, detail) {
       const info = detail && typeof detail === "object" ? detail : { kind: detail || "punch" };
+      const sound = MK.HitSounds.pick(info);
       if (this.audio && typeof this.audio.playHit === "function") {
-        this.audio.playHit(info.kind);
+        this.audio.playHit(sound, info.comboCount);
       }
       this._hitstopTimer = Math.max(this._hitstopTimer, info.hitstop || 0.05);
+      this._trackCombo(info);
 
       if (this.renderer) {
         if (typeof this.renderer.triggerShake === "function") {
           this.renderer.triggerShake(info.shake || 3.0);
         }
         if (typeof this.renderer.spawnHitSpark === "function" && info.x !== undefined) {
-          this.renderer.spawnHitSpark(info.x, info.y, info.kind === "special" ? "special" : "hit");
+          this.renderer.spawnHitSpark(info.x, info.y, this._sparkFor(info));
         }
         if (typeof this.renderer.showCombo === "function" && info.comboCount >= 2) {
           const attackerSide = info.attacker === this.p2 ? 2 : 1;
-          this.renderer.showCombo(attackerSide, info.comboCount);
+          this.renderer.showCombo(attackerSide, info.comboCount, info.comboDamage);
         }
       }
+      this.life.onHeavy((info.shake || 0) >= 7 ? 2 : (info.shake || 0) >= 4 ? 1 : 0.4);
       this._sendNetFx("hit", info.x, info.y, {
         kind: info.kind,
+        snd: sound,
+        spark: this._sparkFor(info),
+        dmg: info.comboDamage | 0,
         shake: info.shake || 3.0,
         combo: info.comboCount | 0,
         side: info.attacker === this.p2 ? 2 : 1
@@ -586,6 +741,556 @@
       this._sendNetFx("block", info.x, info.y, { shake: info.shake || 2.0 });
     }
 
+    _sparkFor(info) {
+      return info.family === "sig" || info.family === "super" || info.kind === "special" ? "special" : "hit";
+    }
+
+    /** Lutador controlado por uma pessoa neste computador. */
+    _isLocalHuman(f) {
+      return !this._isGuest() && (f === this.p1 || (!this.ai && !this.isNetMatch));
+    }
+
+    /** Recordes, conquistas e o "COMPILOU!" que aparece de vez em quando. */
+    _trackCombo(info) {
+      const training = MK.GameManager.isTraining() && !this.isNetMatch;
+      if (training) {
+        const t = this.training;
+        t.last = info.damage | 0;
+        t.combo = info.comboCount | 0;
+        t.total = info.comboDamage | 0;
+        t.idle = 0.0;
+      }
+      if (info.defender && this._isLocalHuman(info.defender) && this._matchStats) {
+        this._matchStats.tookDamage = true;
+      }
+      const launcher = info.kind === "uppercut" || (info.height === "mid" && info.family === "ender" && info.shake === 7);
+      if (launcher && !training && Math.random() < 0.12) {
+        this._present({ type: "compilou", pick: Math.floor(Math.random() * MK.GameManager.roster.length) });
+      }
+      if (!info.attacker || !this._isLocalHuman(info.attacker) || training) {
+        return;
+      }
+      MK.Save.best("bestCombo", info.comboCount | 0);
+      MK.Save.best("bestComboDamage", info.comboDamage | 0);
+      if (info.comboCount >= 10) {
+        MK.Save.award("stack_overflow");
+      }
+      if (info.comboDamage >= 45) {
+        MK.Save.award("dev_senior");
+      }
+    }
+
+    // ------------------------------------------------------ eventos especiais
+
+    _sideOf(f) {
+      return f === this.p2 ? 2 : 1;
+    }
+
+    _onSpecialEvent(f, d) {
+      const ev = Object.assign({}, d, { side: this._sideOf(f) });
+      const human = this._isLocalHuman(f);
+      switch (d.type) {
+        case "taunt":
+          ev.pick = Math.floor(Math.random() * MK.Moves.get(f.data).taunts.length);
+          break;
+        case "super":
+          this.cine = { side: ev.side, name: d.name, t: 0.0, duration: SUPER_FREEZE };
+          break;
+        case "breaker":
+          if (human) {
+            MK.Save.award("try_catch");
+          }
+          break;
+        case "parry":
+          this._hitstopTimer = Math.max(this._hitstopTimer, 0.09);
+          if (human && this._matchStats) {
+            this._matchStats.parries += 1;
+            if (this._matchStats.parries >= 3) {
+              MK.Save.award("debugger");
+            }
+          }
+          break;
+        case "finish_him":
+          this._startFinish(f);
+          break;
+        default:
+          break;
+      }
+      this._present(ev);
+    }
+
+    /** Mostra som e efeito de um evento aqui e no P2 online. */
+    _present(ev) {
+      this._sendNetFx("ev", ev.x || 0, ev.y || 0, ev);
+      this._show(ev);
+    }
+
+    _show(ev) {
+      const r = this.renderer;
+      const a = this.audio;
+      const f = ev.side === 2 ? this.p2 : this.p1;
+      switch (ev.type) {
+        case "denied":
+          a.playDenied();
+          break;
+        case "string":
+          r.showMoveName(ev.side, ev.name);
+          break;
+        case "taunt": {
+          const lines = MK.Moves.get(f.data).taunts;
+          r.showBubble(f, lines[ev.pick % lines.length], 1.7);
+          a.playTaunt();
+          break;
+        }
+        case "super":
+          if (this._isGuest()) {
+            this.cine = { side: ev.side, name: ev.name, t: 0.0, duration: SUPER_FREEZE };
+          }
+          a.playSuper();
+          r.triggerShake(6);
+          break;
+        case "breaker":
+          r.spawnRing(ev.x, ev.y, 90, "#7ef9ff");
+          r.spawnHitSpark(ev.x, ev.y, "block");
+          r.triggerShake(10);
+          r.flash("#7ef9ff", 0.16);
+          r.showMoveName(ev.side, "TRY / CATCH!");
+          a.playBreaker();
+          break;
+        case "parry":
+          r.spawnRing(ev.x, ev.y, 44, "#ffffff");
+          r.spawnHitSpark(ev.x, ev.y, "block");
+          r.showMoveName(ev.side, "DEFESA PERFEITA!");
+          a.playParry();
+          break;
+        case "counter":
+          r.spawnRing(ev.x, ev.y, 60, "#7ef9ff");
+          r.showMoveName(ev.side, "FIREWALL!");
+          a.playParry();
+          break;
+        case "armor":
+          r.spawnHitSpark(ev.x, ev.y, "block");
+          a.playBlock();
+          break;
+        case "teleport":
+          r.spawnHitSpark(ev.x, ev.y, "special");
+          r.spawnHitSpark(ev.toX, ev.y, "special");
+          a.playGlitch();
+          break;
+        case "heal":
+          r.spawnText("+" + ev.amount, ev.x, ev.y - 40, "#7dff8b");
+          r.spawnHearts(ev.x, ev.y);
+          a.playHeal();
+          break;
+        case "wall":
+          r.spawnDust(ev.x, ev.y, 12, ev.side);
+          r.triggerShake(10);
+          this.life.onHeavy(2);
+          a.playThud();
+          break;
+        case "ground":
+          r.spawnDust(ev.x, ev.y, ev.count || 14);
+          r.triggerShake(ev.shake || 8);
+          this.life.onHeavy(2);
+          a.playThud();
+          break;
+        case "fall":
+          r.spawnDust(ev.x, ev.y, 7);
+          a.playThud(true);
+          break;
+        case "prop":
+          r.spawnDebris(ev.x, ev.y, ev.color, ev.mode === "hit" ? 5 : 18);
+          if (ev.mode === "boom") {
+            r.spawnHitSpark(ev.x, ev.y, "special");
+            r.triggerShake(7);
+          }
+          a.playCrash(ev.mode === "hit");
+          break;
+        case "item":
+          r.spawnText(ev.label, ev.x, ev.y - 70, ev.color);
+          r.spawnRing(ev.x, ev.y - 20, 30, ev.color);
+          a.playItem(ev.item === "bug");
+          break;
+        case "pet":
+          a.playItem(false);
+          r.showBubble(f, "Bom garoto!", 1.6);
+          break;
+        case "compilou":
+          r.showPopup(MK.GameManager.characterCatalog[ev.pick]);
+          a.playPopup();
+          break;
+        case "finish_him":
+          r.flash("#ff2e4c", 0.3);
+          a.playFinishHim();
+          break;
+        case "finisher":
+          this._playFinisher(ev.finisher, ev.side);
+          break;
+        case "perfect":
+          r.showMoveName(ev.side, "SEM BUGS! PERFEITO");
+          break;
+        default:
+          break;
+      }
+    }
+
+    onPropBroken(side) {
+      if (this._isLocalHuman(side === 2 ? this.p2 : this.p1)) {
+        MK.Save.add("props");
+      }
+    }
+
+    onItemPicked(type, f, info) {
+      this._present({ type: "item", item: type, x: f.x, y: f.y, label: info.label, color: info.color, side: this._sideOf(f) });
+      if (type === "cajuina" && this._isLocalHuman(f)) {
+        MK.Save.add("cajuinas");
+      }
+    }
+
+    // ------------------------------------------------------ entrada em cena
+
+    _startEntrance() {
+      this.phase = Phase.ENTRANCE;
+      this.phaseTime = 0.0;
+      this._setControl(false);
+      this.arena.reset(this.currentStage ? this.currentStage.id : "");
+      this.renderer.clearVfx();
+      this.renderer.setRoundTimer(WORLD.ROUND_TIME);
+      this.hud.setCenter("");
+      this.hud.setSubtitle("");
+      this._resetFighter(this.p1, WORLD.P1_X);
+      this._resetFighter(this.p2, WORLD.P2_X);
+      this._entrance = { spoken: {} };
+      this._processEntrance(0.0);
+    }
+
+    _processEntrance(_delta) {
+      const skip =
+        ["restart", "p1_punch", "p1_kick", "p2_punch", "p2_kick"].some((k) => this.input.isActionJustPressedProcess(k)) &&
+        this.phaseTime > 0.15;
+      if (skip || this.phaseTime >= ENTRANCE_TIME) {
+        [this.p1, this.p2].forEach(function (f) {
+          f.cinePose = null;
+          f.cineY = 0;
+        });
+        this.renderer.clearBubbles();
+        this._startRound();
+        return;
+      }
+      this._animateEntrance(this.p1, this.phaseTime, WORLD.P1_X, 1);
+      this._animateEntrance(this.p2, this.phaseTime - 1.25, WORLD.P2_X, 2);
+    }
+
+    _animateEntrance(f, t, homeX, side) {
+      const from = side === 1 ? -70 : WORLD.VIEW_W + 70;
+      const style = f.data.isBoss ? "teleport" : ENTRANCES[f.characterId] || "walk";
+      const dur = style === "walk" ? 1.1 : style === "dash" ? 0.5 : 0.62;
+      f.y = WORLD.FLOOR_Y - MK.FIGHTER_CONSTANTS.BODY_H / 2.0;
+      f.isOnFloor = true;
+      f.cineY = 0;
+      f.hidden = t < 0;
+      if (t < 0) {
+        return;
+      }
+      const k = Math.min(1, t / dur);
+      if (k < 1) {
+        if (style === "drop") {
+          f.x = homeX;
+          f.cineY = -300 * (1 - k * k);
+          f.cinePose = { token: k < 0.75 ? "jump:2" : "jump:z" };
+        } else if (style === "teleport") {
+          f.x = homeX;
+          f.cinePose = { token: "crouch:z", over: { alpha: Math.floor(t * 30) % 2 ? k : k * 0.4 } };
+          f.glitch = 1 - k;
+        } else {
+          f.x = from + (homeX - from) * k;
+          f.cinePose = style === "dash" ? { token: "walk:1", over: { rot: 15, trail: true } } : { loop: "walk", fps: 10 };
+          f.dashDir = f.facing;
+        }
+        return;
+      }
+      f.x = homeX;
+      f.glitch = 0;
+      if (!this._entrance.spoken[side]) {
+        this._entrance.spoken[side] = true;
+        const twin =
+          side === 2 &&
+          f.characterId === this.p1.characterId &&
+          f.characterMeta.skinIndex === this.p1.characterMeta.skinIndex &&
+          !f.data.isBoss;
+        const lines = MK.Moves.get(f.data).intro;
+        this.renderer.showBubble(f, twin ? "ERRO: objeto duplicado!" : lines[Math.floor(Math.random() * lines.length)], 1.5);
+        if (style === "drop") {
+          this._show({ type: "ground", x: f.x, y: WORLD.FLOOR_Y, shake: 6, count: 12 });
+        } else if (style === "teleport") {
+          this._show({ type: "teleport", x: f.x, y: f.y, toX: f.x });
+        } else {
+          this.renderer.spawnDust(f.x, WORLD.FLOOR_Y, 5);
+        }
+      }
+      f.cinePose = t < dur + 0.55 ? { token: "taunt:" + (Math.floor(t * 7) % 2) } : { loop: "idle", fps: 7 };
+    }
+
+    // ------------------------------------------------------ finalização
+
+    _startFinish(loser) {
+      const winner = loser === this.p1 ? this.p2 : this.p1;
+      this.finishWinner = winner;
+      this._finishWanted = null;
+      this.phase = Phase.FINISH;
+      this.phaseTime = 0.0;
+      this.projectiles = [];
+      winner.enterState(winner.isOnFloor ? MK.FighterState.IDLE : MK.FighterState.JUMP);
+      winner._bufferedAttack = null;
+      loser.canControl = false;
+      loser.invulnTimer = 0.6;
+      this._slowDown(0.35, 0.6);
+      this.hud.setCenter("FINALIZA!");
+      this.hud.setSubtitle(this._isLocalHuman(winner) || this.isNetMatch ? "SUPER: FATAL ERROR" : "");
+    }
+
+    _checkFinishInput() {
+      const w = this.finishWinner;
+      if (!w) {
+        return;
+      }
+      const isCpu = !!this.ai && w === this.p2;
+      // Apertou um pouco antes da hora (ou no ar): o comando fica guardado
+      if (!isCpu && !this._finishWanted) {
+        if (w.input.isActionJustPressedPhysics(w.inputPrefix + "super")) {
+          this._finishWanted = MK.Moves.get(w.data).finisher;
+        } else if (w.input.isActionJustPressedPhysics(w.inputPrefix + "taunt")) {
+          this._finishWanted = "amizade";
+        }
+      }
+      if (this.phaseTime < 0.45 || !w.isOnFloor) {
+        return;
+      }
+      if (isCpu) {
+        if (this.phaseTime > 1.5) {
+          const roll = Math.random();
+          this._startFinisher(roll < 0.07 ? "amizade" : MK.Moves.get(w.data).finisher);
+        }
+        return;
+      }
+      if (this._finishWanted) {
+        this._startFinisher(this._finishWanted);
+      }
+    }
+
+    _startFinisher(type) {
+      const w = this.finishWinner;
+      this.phase = Phase.FATAL;
+      this.phaseTime = 0.0;
+      this._setControl(false);
+      this.hud.setCenter("");
+      this.hud.setSubtitle("");
+      if (this._isLocalHuman(w)) {
+        if (type === "amizade") {
+          MK.Save.award("amizade");
+        } else {
+          MK.Save.award("fatal_error");
+          MK.Save.add("fatals");
+        }
+      }
+      this._present({ type: "finisher", finisher: type, side: this._sideOf(w) });
+    }
+
+    _playFinisher(type, side) {
+      const winner = side === 2 ? this.p2 : this.p1;
+      const loser = side === 2 ? this.p1 : this.p2;
+      const r = this.renderer;
+      const a = this.audio;
+      this.finisher = new MK.Finisher(type, winner, loser, {
+        shake: (n) => r.triggerShake(n),
+        dust: (p) => r.spawnDust(p.x, p.y, 20),
+        ko: () => a.playKO(),
+        click: () => a.playSelect(1),
+        trash: () => a.playCrash(),
+        glitch: () => a.playGlitch(),
+        horn: () => a.playHorn(),
+        engine: () => a.playRumble(),
+        star: () => a.playItem(false),
+        friend: () => a.playHeal()
+      });
+      this.life.celebrate();
+      this.hud.setBarsHidden(true);
+    }
+
+    _endFinisher() {
+      const winner = this.finishWinner;
+      const loser = winner === this.p1 ? this.p2 : this.p1;
+      this.hud.setBarsHidden(false);
+      const friend = this.finisher.type === "amizade";
+      this.finisher = null;
+      if (friend) {
+        winner.cinePose = { loop: "victory", fps: 6 };
+        loser.cinePose = { loop: "victory", fps: 6 };
+      } else {
+        loser.enterState(MK.FighterState.KO);
+        loser.stateTime = 2.0;
+      }
+      this._awardRound(winner, loser);
+      this.phase = Phase.ROUND_OVER;
+      this.phaseTime = 1.4;
+    }
+
+    _awardRound(winner, loser) {
+      if (winner === this.p1) {
+        this.p1Wins += 1;
+      } else {
+        this.p2Wins += 1;
+      }
+      if (winner.health >= winner.data.maxHealth && !MK.Campaign.isActive()) {
+        this._present({ type: "perfect", side: this._sideOf(winner) });
+      }
+      if (winner.health >= winner.data.maxHealth && this._isLocalHuman(winner)) {
+        MK.Save.award("sem_bugs");
+      }
+      void loser;
+    }
+
+    // ------------------------------------------------------ treino
+
+    _updateTraining(dt) {
+      const t = this.training;
+      const S = MK.FighterState;
+      this.p1.specialEnergy = this.p1.maxSpecial;
+      this.p2.specialEnergy = this.p2.maxSpecial;
+      this.p1.healsLeft = 2;
+      this.renderer.debugHitboxes = t.hitboxes;
+      const busy = [this.p1, this.p2].some(function (f) {
+        return f.state === S.HURT || f.state === S.DOWN || f.state === S.DIZZY;
+      });
+      t.idle = busy ? 0.0 : t.idle + dt;
+      if (t.idle > 0.9) {
+        this.p1.health = this.p1.data.maxHealth;
+        this.p2.health = this.p2.data.maxHealth;
+      }
+    }
+
+    // ------------------------------------------------------ arcade e sobrevivência
+
+    _advanceCampaign() {
+      const c = MK.Campaign;
+      const won = this.p1Wins > this.p2Wins;
+      const result = c.report(won, this.p1.health);
+      if (c.active.mode === "survival") {
+        MK.Save.best("bestSurvival", c.active.wins);
+        if (c.active.wins >= 5) {
+          MK.Save.award("maratonista");
+        }
+      }
+      this.hud.setCenter("");
+      this.hud.setSubtitle("");
+      this.hud.setBarsHidden(true);
+      this.phaseTime = 0.0;
+      this.input.clearAll();
+      if (result === "next") {
+        this._openLadder();
+      } else if (result === "clear") {
+        MK.Save.add("arcadeClears");
+        MK.Save.award("tcc");
+        MK.Save.unlock("glitch", "SKIN GLITCH PARA TODOS");
+        MK.Save.unlock("sala404", "ARENA: SALA 404");
+        this.phase = Phase.ENDING;
+        this.audio.playMatchReady();
+        this.audio.playMusic("intro", true);
+      } else {
+        this.phase = Phase.CONTINUE;
+        this._continueOver = result === "over";
+        this.audio.playCancel();
+      }
+    }
+
+    /** Tela da torre; enquanto isso os sprites do próximo rival carregam. */
+    _openLadder() {
+      this.phase = Phase.LADDER;
+      this.phaseTime = 0.0;
+      this.hud.setBarsHidden(true);
+      this.hud.setCenter("");
+      this.hud.setSubtitle("");
+      const gm = MK.GameManager;
+      const foe = MK.Campaign.applyNext();
+      gm.selectStageById(foe.boss ? "servidores" : "random");
+      this._nextReady = false;
+      const self = this;
+      const token = (this._ladderToken = (this._ladderToken || 0) + 1);
+      MK.CharacterLoader.loadCharacterAssets(gm.selectedCharacters.p2).then(function (pack) {
+        if (token === self._ladderToken) {
+          gm.setLoadedAssets(2, pack);
+          self._nextReady = true;
+        }
+      });
+    }
+
+    openCampaign() {
+      this._stageBefore = MK.GameManager.stageIndex;
+      this.start();
+      this._openLadder();
+    }
+
+    _processCampaignScreen(dt) {
+      this.phaseTime += dt;
+      const input = this.input;
+      const ok =
+        this.phaseTime > 0.4 &&
+        (input.isActionJustPressedProcess("restart") || input.isActionJustPressedProcess("p1_punch"));
+      const back = this.phaseTime > 0.3 && input.isActionJustPressedProcess("back");
+      if (this.phase === Phase.LADDER) {
+        if (back) {
+          this._leaveToSelect();
+        } else if (ok && this._nextReady) {
+          this.audio.playMatchReady();
+          this.hud.setBarsHidden(false);
+          this.start();
+        }
+      } else if (this.phase === Phase.ENDING) {
+        if ((ok && this.phaseTime > 2.5) || back) {
+          this._leaveToSelect();
+        }
+      } else if (this._continueOver) {
+        if ((ok && this.phaseTime > 1.0) || back) {
+          this._leaveToSelect();
+        }
+      } else if (ok) {
+        this.audio.playSelect(1);
+        this._openLadder();
+      } else if (back || this.phaseTime > 10.9) {
+        this._leaveToSelect();
+      }
+    }
+
+    /** Desenho das telas cheias (chamado pelo renderer). */
+    drawScreen(ctx) {
+      const c = MK.Campaign;
+      const S = MK.Sprites;
+      if (this.phase === Phase.LADDER) {
+        c.drawLadder(ctx, this.phaseTime);
+        return;
+      }
+      if (this.phase === Phase.ENDING) {
+        c.drawEnding(ctx, this.phaseTime, MK.GameManager.getSelectedCharacter(1));
+        return;
+      }
+      ctx.save();
+      ctx.fillStyle = "#0a0308";
+      ctx.fillRect(0, 0, 640, 360);
+      if (this._continueOver) {
+        const wins = c.active ? c.active.wins : 0;
+        S.text(ctx, "FIM DO EXPEDIENTE", 320, 110, { size: 20, color: "#ff6b6b", outlineWidth: 7 });
+        S.text(ctx, wins + (wins === 1 ? " VITÓRIA" : " VITÓRIAS"), 320, 172, { size: 16, color: "#ffe066" });
+        S.text(ctx, "RECORDE: " + MK.Save.data.stats.bestSurvival, 320, 206, { size: 9, color: "#c9b8d9" });
+        S.text(ctx, "ENTER: VOLTAR", 320, 292, { size: 9 });
+      } else {
+        S.text(ctx, "CONTINUE?", 320, 104, { size: 24, color: "#ffe066", outlineWidth: 7 });
+        S.text(ctx, String(Math.max(0, 10 - Math.floor(this.phaseTime))), 320, 178, { size: 54, color: "#ff6b6b", outlineWidth: 10 });
+        S.text(ctx, "ENTER: TENTAR DE NOVO", 320, 264, { size: 9 });
+        S.text(ctx, "ESC: DESISTIR", 320, 288, { size: 7, color: "#8f82a3" });
+      }
+      ctx.restore();
+    }
+
     _isGuest() {
       return Boolean(MK.NetworkManager && MK.NetworkManager.isGuest());
     }
@@ -602,6 +1307,14 @@
       const net = MK.NetworkManager;
       this.stop();
       this.input.clearAll();
+      this.renderer.debugHitboxes = false;
+      this.hud.setBarsHidden(false);
+      if (MK.Campaign.isActive()) {
+        MK.GameManager.stageIndex = this._stageBefore | 0;
+      }
+      MK.Campaign.end();
+      this._ladderToken = (this._ladderToken || 0) + 1;
+      MK.GameManager.bossFight = false;
       if (net && net.isHost()) {
         net.sendBackToSelect();
       }
@@ -610,8 +1323,33 @@
       }
     }
 
+    /** Itens do menu de pausa: [ação, texto]. */
+    _getPauseEntries() {
+      const list = [["resume", "CONTINUAR"], ["moves", "LISTA DE GOLPES"]];
+      const gm = MK.GameManager;
+      if (this._isGuest()) {
+        list.push(["leave", "SAIR DA SALA"]);
+      } else if (MK.Campaign.isActive()) {
+        list.push(["select", "DESISTIR"]);
+      } else {
+        if (gm.isTraining() && !this.isNetMatch) {
+          list.push(["dummy", "BONECO: " + DUMMY_LABELS[this.training.dummy]]);
+          list.push(["boxes", "ÁREAS DE GOLPE: " + (this.training.hitboxes ? "SIM" : "NÃO")]);
+        } else {
+          list.push(["restart", "REINICIAR LUTA"]);
+        }
+        list.push(["select", "TROCAR PERSONAGENS"]);
+      }
+      if (this.audio) {
+        list.splice(2, 0, ["sound", this.audio.getSoundLabel()]);
+      }
+      return list;
+    }
+
     _getPauseOptions() {
-      return this._isGuest() ? this._guestPauseOptions : this._pauseOptions;
+      return this._getPauseEntries().map(function (e) {
+        return e[1];
+      });
     }
 
     _togglePause() {
@@ -695,20 +1433,50 @@
     }
 
     _executePauseOption(index) {
-      if (index === 0) {
+      const entry = this._getPauseEntries()[index];
+      const resume = () => {
         this.paused = false;
         this.input.clearAll();
         this._syncPauseOverlay();
-      } else if (this._isGuest()) {
-        MK.NetworkManager.disconnect(false);
-        this._leaveToSelect();
-      } else if (index === 1) {
-        this.paused = false;
-        this.input.clearAll();
-        this._syncPauseOverlay();
-        this._restartMatch();
-      } else if (index === 2) {
-        this._leaveToSelect();
+      };
+      switch (entry ? entry[0] : "") {
+        case "resume":
+          resume();
+          break;
+        case "moves": {
+          const mine = this._isGuest() ? MK.GameManager.p2Index : MK.GameManager.p1Index;
+          MK.Extras.open("moves", mine, () => this.input.clearAll());
+          break;
+        }
+        case "sound":
+          this.audio.toggle();
+          this._syncPauseOverlay();
+          break;
+        case "restart":
+          resume();
+          this._restartMatch();
+          break;
+        case "dummy": {
+          const order = Object.keys(DUMMY_LABELS);
+          this.training.dummy = order[(order.indexOf(this.training.dummy) + 1) % order.length];
+          this.ai.setDummy(this.training.dummy);
+          this._syncPauseOverlay();
+          break;
+        }
+        case "boxes":
+          this.training.hitboxes = !this.training.hitboxes;
+          this.renderer.debugHitboxes = this.training.hitboxes;
+          this._syncPauseOverlay();
+          break;
+        case "leave":
+          MK.NetworkManager.disconnect(false);
+          this._leaveToSelect();
+          break;
+        case "select":
+          this._leaveToSelect();
+          break;
+        default:
+          break;
       }
     }
 
@@ -741,17 +1509,14 @@
     }
 
     _onKnockedOut(fighter) {
-      if (this.phase !== Phase.FIGHT) {
+      if (!this.canDamage()) {
         return;
       }
-      let winner;
-      if (fighter === this.p1) {
-        this.p2Wins += 1;
-        winner = this.p2;
-      } else {
-        this.p1Wins += 1;
-        winner = this.p1;
-      }
+      const winner = fighter === this.p1 ? this.p2 : this.p1;
+      this._awardRound(winner, fighter);
+      this._slowDown(0.28, 0.75);
+      this.renderer.focusOn((this.p1.x + this.p2.x) * 0.5, 210, 1.22, 1.1);
+      this.life.celebrate();
       if (this.audio && typeof this.audio.playKO === "function") {
         this.audio.playKO();
       }
@@ -774,6 +1539,9 @@
 
     _startMatchOver() {
       const champ = this.p1Wins > this.p2Wins ? this.p1 : this.p2;
+      this._recordMatch(champ);
+      const lines = MK.Moves.get(champ.data).taunts;
+      this._present({ type: "taunt", side: this._sideOf(champ), pick: Math.floor(Math.random() * lines.length) });
       this.hud.setCenter(champ.data.displayName + " VENCE!");
       this.hud.setSubtitle(
         this.onBackToSelect
@@ -782,6 +1550,20 @@
       );
       this.phase = Phase.MATCH_OVER;
       this.phaseTime = 0.0;
+    }
+
+    _recordMatch(champ) {
+      if (this._isGuest() || MK.GameManager.isTraining()) {
+        return;
+      }
+      MK.Save.add("fights");
+      if (this._isLocalHuman(champ)) {
+        MK.Save.add("wins");
+        MK.Save.award("primeiro_commit");
+        if (champ === this.p1) {
+          MK.Save.addWinner(champ.characterId);
+        }
+      }
     }
 
     _packFighterState(f) {
@@ -799,7 +1581,16 @@
         air: f.isAirAttack ? 1 : 0,
         cb: f.isCrouchBlocking ? 1 : 0,
         fl: f.isOnFloor ? 1 : 0,
-        dd: f.dashDir | 0
+        dd: f.dashDir | 0,
+        vx: Math.round(f.velocity.x),
+        vy: Math.round(f.velocity.y),
+        fg:
+          (f.launched ? 1 : 0) |
+          (f.hidden ? 2 : 0) |
+          (f.speedTimer > 0 ? 4 : 0) |
+          (f.powerTimer > 0 ? 8 : 0) |
+          (f.bugTimer > 0 ? 16 : 0) |
+          (f.invulnTimer > 0 ? 32 : 0)
       };
     }
 
@@ -816,6 +1607,7 @@
       if (f.attackKind !== d.ak) {
         // Sem os tempos do golpe a animação do P2 online ficava parada no 1º quadro
         const spec = d.ak ? MK.Combat.buildAttackSpec(d.ak, f.data) : null;
+        f.attackSpec = spec;
         f.attackStartup = spec ? spec.startup : 0.0;
         f.attackActive = spec ? spec.active : 0.0;
         f.attackRecovery = spec ? spec.recovery : 0.0;
@@ -826,6 +1618,18 @@
       f.isCrouchBlocking = Boolean(d.cb);
       f.isOnFloor = Boolean(d.fl);
       f.dashDir = d.dd | 0;
+      f.velocity.x = d.vx || 0;
+      f.velocity.y = d.vy || 0;
+      const flags = d.fg | 0;
+      f.launched = (flags & 1) !== 0;
+      if (!this.finisher) {
+        f.hidden = (flags & 2) !== 0;
+        f.cinePose = null;
+      }
+      f.speedTimer = flags & 4 ? 1 : 0;
+      f.powerTimer = flags & 8 ? 1 : 0;
+      f.bugTimer = flags & 16 ? 1 : 0;
+      f.invulnTimer = flags & 32 ? 1 : 0;
     }
 
     _serializeNetSnapshot() {
@@ -839,15 +1643,9 @@
         rt: Math.round(this.roundTimer * 10) / 10,
         ct: this.hud && this.hud.centerLabel ? this.hud.centerLabel.textContent : "",
         sb: this.hud && this.hud.subtitleLabel ? this.hud.subtitleLabel.textContent : "",
-        pr: (this.projectiles || []).map(function (pr) {
-          return {
-            o: pr.ownerSide,
-            x: Math.round(pr.x * 10) / 10,
-            y: Math.round(pr.y * 10) / 10,
-            d: pr.dir,
-            a: Math.round(pr.age * 1000) / 1000
-          };
-        })
+        en: [this.life.env.time, this.life.env.weather],
+        ar: this.arena.pack(),
+        pr: this.projectiles.map(MK.Projectiles.pack)
       };
     }
 
@@ -862,29 +1660,14 @@
       if (this.renderer && typeof this.renderer.setRoundTimer === "function") {
         this.renderer.setRoundTimer(this.roundTimer);
       }
-      if (Array.isArray(snap.pr)) {
-        const p1Ref = this.p1;
-        const p2Ref = this.p2;
-        this.projectiles = snap.pr.map(function (pr) {
-          const owner = pr.o === 2 ? p2Ref : p1Ref;
-          return {
-            owner: owner,
-            ownerSide: pr.o === 2 ? 2 : 1,
-            x: pr.x,
-            y: pr.y,
-            dir: pr.d || 1,
-            w: 38.0,
-            h: 28.0,
-            age: pr.a || 0,
-            color: owner && owner.data ? owner.data.color : "#ff8c2b",
-            accentColor:
-              owner && owner.characterMeta && owner.characterMeta.accentColor
-                ? owner.characterMeta.accentColor
-                : "#ffe047"
-          };
-        });
-      } else {
-        this.projectiles = [];
+      const p1Ref = this.p1;
+      const p2Ref = this.p2;
+      this.projectiles = (snap.pr || []).map(function (pr) {
+        return MK.Projectiles.unpack(pr, pr.o === 2 ? p2Ref : p1Ref);
+      });
+      this.arena.unpack(snap.ar);
+      if (snap.en && (snap.en[0] !== this.life.env.time || snap.en[1] !== this.life.env.weather)) {
+        this.life.setStage(this.currentStage ? this.currentStage.id : "", { time: snap.en[0], weather: snap.en[1] });
       }
       if (this.hud) {
         if (typeof snap.ct === "string") this.hud.setCenter(snap.ct);
@@ -902,22 +1685,26 @@
       for (let i = 0; i < events.length; i++) {
         const ev = events[i];
         const extra = ev.extra || {};
-        if (extra.shake) {
+        if (extra.shake && ev.kind !== "ev") {
           r.triggerShake(extra.shake);
         }
         switch (ev.kind) {
           case "hit":
-            r.spawnHitSpark(ev.x, ev.y, extra.kind === "special" ? "special" : "hit");
-            r.showCombo(extra.side, extra.combo | 0);
-            if (a) a.playHit(extra.kind);
+            r.spawnHitSpark(ev.x, ev.y, extra.spark || "hit");
+            r.showCombo(extra.side, extra.combo | 0, extra.dmg | 0);
+            this.life.onHeavy(extra.shake >= 7 ? 2 : 0.6);
+            if (a) a.playHit(extra.snd || MK.HitSounds.pick(extra), extra.combo);
             break;
           case "block":
             r.spawnHitSpark(ev.x, ev.y, "block");
             if (a) a.playBlock();
             break;
           case "spark":
-            r.spawnHitSpark(ev.x, ev.y, "special");
+            r.spawnHitSpark(ev.x, ev.y, extra.spark || "special");
             if (a && extra.block) a.playBlock();
+            break;
+          case "ev":
+            this._show(extra);
             break;
           case "swing":
             if (a) a.playSwing(extra.kind);

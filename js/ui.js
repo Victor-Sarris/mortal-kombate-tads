@@ -129,8 +129,8 @@
         p2.data.portrait ||
         (p2.characterMeta && p2.characterMeta.portrait) ||
         null;
-      this._updatePortrait(this.p1Portrait, p1PortraitSrc);
-      this._updatePortrait(this.p2Portrait, p2PortraitSrc);
+      this._updatePortrait(this.p1Portrait, p1PortraitSrc, p1.characterMeta);
+      this._updatePortrait(this.p2Portrait, p2PortraitSrc, p2.characterMeta);
 
       this._updateSpecialBar(
         this.p1SpecialWrap,
@@ -153,6 +153,20 @@
       if (this._lastP2Wins !== p2Wins) {
         this._renderWinPips(this.p2WinsEl, p2Wins, roundsToWin, true);
         this._lastP2Wins = p2Wins;
+      }
+    }
+
+    /** Força redesenhar as vitórias (a quantidade de rounds muda conforme o modo). */
+    resetPips() {
+      this._lastP1Wins = -1;
+      this._lastP2Wins = -1;
+    }
+
+    /** Esconde as barras nas telas cheias do Arcade. */
+    setBarsHidden(hidden) {
+      const root = this.p1Wrap ? this.p1Wrap.parentNode : null;
+      if (root) {
+        root.classList.toggle("is-screen", Boolean(hidden));
       }
     }
 
@@ -243,10 +257,11 @@
       }
     }
 
-    _updatePortrait(imgEl, src) {
+    _updatePortrait(imgEl, src, meta) {
       if (!imgEl) {
         return;
       }
+      imgEl.classList.toggle("is-glitch", Boolean(meta && meta.fx === "glitch"));
       if (src) {
         if (imgEl.getAttribute("src") !== src) {
           imgEl.setAttribute("src", src);

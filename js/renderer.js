@@ -11,29 +11,49 @@
     SHADOW: "rgba(0, 0, 0, 0.42)"
   });
 
-  const SPRITE_CONFIG = Object.freeze({
-    TARGET_HEIGHT: 128.0,
-    FEET_OFFSET_Y: 2.0,
-    FPS: Object.freeze({
-      idle: 7,
-      walk: 10,
-      jump: 10,
-      crouch: 12,
-      block: 12,
-      hurt: 14,
-      defeat: 10,
-      victory: 8
-    }),
-    LOOPING: Object.freeze({
-      idle: true,
-      walk: true
-    })
-  });
+  const FEET_OFFSET_Y = 2.0;
 
   const SPARK_COLORS = Object.freeze({
     hit: ["#fff7b2", "#ffcc33", "#ff6b35", "#ff2e4c"],
     special: ["#ffffff", "#7ef9ff", "#d291ff", "#ff4fd8"],
     block: ["#ffffff", "#bfe9ff", "#5cc8ff"]
+  });
+
+  const tintCache = new WeakMap();
+
+  /** Silhueta do sprite pintada de uma cor só (para rastros e defeitos de vídeo). */
+  function tinted(img, color, w, h) {
+    let byColor = tintCache.get(img);
+    if (!byColor) {
+      byColor = {};
+      tintCache.set(img, byColor);
+    }
+    const key = color + w + "x" + h;
+    if (!byColor[key]) {
+      const c = document.createElement("canvas");
+      c.width = Math.max(1, w);
+      c.height = Math.max(1, h);
+      const x = c.getContext("2d");
+      x.imageSmoothingEnabled = false;
+      x.drawImage(img, 0, 0, w, h);
+      x.globalCompositeOperation = "source-atop";
+      x.fillStyle = color;
+      x.fillRect(0, 0, w, h);
+      byColor[key] = c;
+    }
+    return byColor[key];
+  }
+
+  /** Arcos de movimento dos golpes: centro, raio e ângulos (graus, olhando para a direita). */
+  const SWOOSH = Object.freeze({
+    uppercut: { x: 18, y: -70, r: 46, from: 70, to: -80 },
+    hook: { x: 12, y: -78, r: 44, from: -70, to: 40 },
+    axe: { x: 8, y: -60, r: 66, from: -70, to: 30 },
+    sweep: { x: 0, y: -20, r: 72, from: 40, to: -10 },
+    lowkick: { x: 6, y: -52, r: 64, from: -20, to: 45 },
+    spinkick: { x: 0, y: -58, r: 66, from: -30, to: 200 },
+    rising: { x: 16, y: -70, r: 52, from: 90, to: -95 },
+    teleport: { x: 8, y: -60, r: 62, from: -80, to: 40 }
   });
 
   /**
@@ -70,6 +90,16 @@
       };
       this._roundTimer = null;
       this._pauseMenu = null;
+
+      /** O Game: dá acesso ao cenário vivo, objetos, finalização e cenas. */
+      this.scene = null;
+      this._cam = { x: 320, y: 180, z: 1, tx: 320, ty: 180, tz: 1, hold: 0 };
+      this._texts = [];
+      this._moveNames = { 1: null, 2: null };
+      this._bubbles = [];
+      this._flash = null;
+      this._popup = null;
+      this._ghosts = new WeakMap();
 
       this.setStageBackground(cfg.stageBackground || DEFAULT_STAGE_BG);
     }
@@ -139,13 +169,142 @@
       });
     }
 
-    showCombo(playerNum, count) {
+    spawnRing(x, y, maxRadius, color) {
+      this._rings.push({ x: x, y: y, radius: 6, maxRadius: maxRadius, color: color, life: 0.32, maxLife: 0.32 });
+    }
+
+    /** Poeira no chão; side empurra para longe da parede. */
+    spawnDust(x, y, count, side) {
+      for (let i = 0; i < count; i++) {
+        const life = 0.25 + Math.random() * 0.3;
+        this._particles.push({
+          x: x + (Math.random() - 0.5) * 26,
+          y: y - Math.random() * 5,
+          vx: side ? -side * (30 + Math.random() * 120) : (Math.random() - 0.5) * 190,
+          vy: -20 - Math.random() * 60,
+          g: 60,
+          size: 5 + Math.random() * 4,
+          color: ["#e6dfd0", "#c9bfae", "#a89c8b"][i % 3],
+          life: life,
+          maxLife: life
+        });
+      }
+    }
+
+    spawnDebris(x, y, color, count) {
+      for (let i = 0; i < count; i++) {
+        const life = 0.4 + Math.random() * 0.45;
+        const ang = Math.random() * Math.PI * 2;
+        const speed = 60 + Math.random() * 190;
+        this._particles.push({
+          x: x + (Math.random() - 0.5) * 20,
+          y: y + (Math.random() - 0.5) * 24,
+          vx: Math.cos(ang) * speed,
+          vy: Math.sin(ang) * speed - 110,
+          g: 620,
+          size: 3 + Math.random() * 4,
+          color: i % 4 === 0 ? "#141013" : i % 3 === 0 ? "#fff6d6" : color,
+          life: life,
+          maxLife: life
+        });
+      }
+    }
+
+    spawnHearts(x, y) {
+      for (let i = 0; i < 9; i++) {
+        const life = 0.5 + Math.random() * 0.5;
+        this._particles.push({
+          x: x + (Math.random() - 0.5) * 40, y: y + 20 - Math.random() * 50, vx: 0, vy: -50 - Math.random() * 40,
+          g: 0, size: 3, color: i % 2 ? "#7dff8b" : "#d8ffdd", life: life, maxLife: life
+        });
+      }
+    }
+
+    spawnText(text, x, y, color) {
+      this._texts.push({ text: text, x: x, y: y, color: color || "#ffffff", t: 0 });
+    }
+
+    /** Nome do combo ou do golpe, do lado de quem acertou. */
+    showMoveName(side, text) {
+      this._moveNames[side === 2 ? 2 : 1] = { text: text, t: 0 };
+    }
+
+    showBubble(fighter, text, seconds) {
+      this._bubbles = this._bubbles.filter(function (b) {
+        return b.fighter !== fighter;
+      });
+      this._bubbles.push({ fighter: fighter, text: text, left: seconds, t: 0 });
+    }
+
+    clearBubbles() {
+      this._bubbles = [];
+    }
+
+    flash(color, seconds) {
+      this._flash = { color: color, left: seconds, total: seconds };
+    }
+
+    /** Rosto de alguém da turma que aparece no canto gritando. */
+    showPopup(entry) {
+      this._popup = { entry: entry, t: 0, img: null };
+      const popup = this._popup;
+      MK.CharacterLoader.loadCharacterPortrait(entry).then(function (res) {
+        popup.img = res.ok ? res.img : null;
+      });
+    }
+
+    /** Aproxima a câmera por alguns segundos. */
+    focusOn(x, y, zoom, seconds) {
+      Object.assign(this._cam, { tx: x, ty: y, tz: zoom, hold: seconds });
+    }
+
+    _updateCamera(dt) {
+      const c = this._cam;
+      const cine = this.scene && this.scene.cine;
+      if (cine) {
+        const f = cine.side === 2 ? this.scene.p2 : this.scene.p1;
+        Object.assign(c, { tx: f.x, ty: f.y - 34, tz: 1.22, hold: 0.05 });
+      }
+      if (c.hold > 0) {
+        c.hold -= dt;
+      } else {
+        c.tx = 320;
+        c.ty = 180;
+        c.tz = 1;
+      }
+      const k = Math.min(1, dt * 9);
+      c.x += (c.tx - c.x) * k;
+      c.y += (c.ty - c.y) * k;
+      c.z += (c.tz - c.z) * k;
+      if (c.z < 1.004 && c.tz === 1) {
+        c.x = 320;
+        c.y = 180;
+        c.z = 1;
+      }
+    }
+
+    _applyCamera(ctx) {
+      const c = this._cam;
+      if (c.z === 1) {
+        return;
+      }
+      const hw = 320 / c.z;
+      const hh = 180 / c.z;
+      const x = Math.max(hw, Math.min(640 - hw, c.x));
+      const y = Math.max(hh, Math.min(360 - hh, c.y));
+      ctx.translate(320, 180);
+      ctx.scale(c.z, c.z);
+      ctx.translate(-x, -y);
+    }
+
+    showCombo(playerNum, count, damage) {
       if (count < 2) {
         return;
       }
       const side = playerNum === 2 ? 2 : 1;
       this._comboBanners[side] = {
         count: count,
+        damage: damage | 0,
         timer: 1.35,
         maxTimer: 1.35,
         pop: 0.16
@@ -158,6 +317,11 @@
       this._rings.length = 0;
       this._comboBanners[1] = null;
       this._comboBanners[2] = null;
+      this._moveNames[1] = null;
+      this._moveNames[2] = null;
+      this._texts.length = 0;
+      this._bubbles.length = 0;
+      this._flash = null;
     }
 
     setRoundTimer(seconds) {
@@ -180,7 +344,14 @@
       this._lastRenderTime = nowSec;
       this._animClock = nowSec;
 
+      const scene = this.scene;
+      if (scene && scene.phase >= MK.Phase.LADDER) {
+        scene.drawScreen(ctx);
+        return;
+      }
+
       this._updateVfx(dt);
+      this._updateCamera(dt);
 
       const shakeX =
         this._shakeMagnitude > 0.2
@@ -190,46 +361,89 @@
         this._shakeMagnitude > 0.2
           ? Math.round((Math.random() * 2 - 1) * this._shakeMagnitude * 0.7)
           : 0;
+      const life = scene ? scene.life : null;
+      const arena = scene ? scene.arena : null;
+      const finisher = scene ? scene.finisher : null;
 
       ctx.save();
       if (shakeX !== 0 || shakeY !== 0) {
         ctx.translate(shakeX, shakeY);
       }
+      this._applyCamera(ctx);
 
       this._drawBackground(ctx);
+      if (life) {
+        life.drawTint(ctx);
+        life.drawBack(ctx);
+      }
+      if (finisher) {
+        finisher.drawBack(ctx);
+      }
+      if (arena && !finisher) {
+        arena.draw(ctx, this._animClock);
+      }
 
       if (Array.isArray(fighters) && fighters.length > 0) {
         for (let i = 0; i < fighters.length; i++) {
           this._ensureFighterAssets(fighters[i]);
         }
-
         for (let i = 0; i < fighters.length; i++) {
           this._drawGroundShadow(ctx, fighters[i]);
         }
-
         ctx.imageSmoothingEnabled = false;
-        for (let i = 0; i < fighters.length; i++) {
-          const fighter = fighters[i];
-          const frame = this._selectSpriteFrame(fighter);
-          if (frame) {
-            this._drawSpriteFighter(ctx, fighter, frame);
-          } else {
-            this._drawFallbackFighter(ctx, fighter);
-          }
-
+        // Quem está atacando fica na frente
+        const order = fighters.slice().sort(function (a, b) {
+          return (a.state === MK.FighterState.ATTACK ? 1 : 0) - (b.state === MK.FighterState.ATTACK ? 1 : 0);
+        });
+        for (let i = 0; i < order.length; i++) {
+          this._drawFighter(ctx, order[i]);
           if (this.debugHitboxes) {
-            this._drawDebugBoxes(ctx, fighter);
+            this._drawDebugBoxes(ctx, order[i]);
           }
         }
       }
 
-      this._drawProjectiles(ctx, projectiles, fighters);
+      this._drawProjectiles(ctx, projectiles);
+      if (arena && !finisher) {
+        arena.drawFront(ctx, this._animClock);
+      }
       this._drawParticlesAndRings(ctx);
+      if (life) {
+        life.drawFront(ctx);
+      }
+      if (scene && scene.cine) {
+        this._drawSuperSpotlight(ctx, scene);
+      }
+      if (finisher) {
+        finisher.drawFront(ctx);
+      }
+      this._drawTexts(ctx);
+      this._drawBubbles(ctx);
       ctx.restore();
 
       // HUD de canvas fixa (sem screen shake): timer, combos e menu de pausa
-      this._drawRoundTimer(ctx);
+      if (this._flash) {
+        ctx.save();
+        ctx.globalAlpha = 0.6 * (this._flash.left / this._flash.total);
+        ctx.fillStyle = this._flash.color;
+        ctx.fillRect(0, 0, 640, 360);
+        ctx.restore();
+      }
+      if (scene && scene.cine) {
+        this._drawSuperCutIn(ctx, scene);
+      }
+      if (!finisher && (!scene || scene.phase !== MK.Phase.ENTRANCE)) {
+        this._drawRoundTimer(ctx);
+      }
       this._drawComboBanners(ctx);
+      this._drawMoveNames(ctx);
+      this._drawPopup(ctx);
+      if (scene && MK.GameManager.isTraining()) {
+        this._drawTraining(ctx, scene.training);
+      }
+      if (finisher) {
+        finisher.drawOverlay(ctx);
+      }
       this._drawPauseMenu(ctx);
     }
 
@@ -247,7 +461,7 @@
         }
         p.x += p.vx * dt;
         p.y += p.vy * dt;
-        p.vy += 320.0 * dt;
+        p.vy += (p.g === undefined ? 320.0 : p.g) * dt;
       }
 
       for (let i = this._rings.length - 1; i >= 0; i--) {
@@ -259,6 +473,45 @@
         }
         const t = 1 - r.life / r.maxLife;
         r.radius = 6 + (r.maxRadius - 6) * t;
+      }
+
+      const age = function (list, field, max) {
+        for (let i = list.length - 1; i >= 0; i--) {
+          list[i][field] += dt;
+          if (list[i][field] > max) {
+            list.splice(i, 1);
+          }
+        }
+      };
+      age(this._texts, "t", 1.1);
+      for (let i = this._bubbles.length - 1; i >= 0; i--) {
+        const b = this._bubbles[i];
+        b.t += dt;
+        b.left -= dt;
+        if (b.left <= 0) {
+          this._bubbles.splice(i, 1);
+        }
+      }
+      if (this._flash) {
+        this._flash.left -= dt;
+        if (this._flash.left <= 0) {
+          this._flash = null;
+        }
+      }
+      if (this._popup) {
+        this._popup.t += dt;
+        if (this._popup.t > 1.5) {
+          this._popup = null;
+        }
+      }
+      for (let side = 1; side <= 2; side++) {
+        const n = this._moveNames[side];
+        if (n) {
+          n.t += dt;
+          if (n.t > 1.5) {
+            this._moveNames[side] = null;
+          }
+        }
       }
 
       for (let side = 1; side <= 2; side++) {
@@ -289,76 +542,176 @@
       }
     }
 
-    _drawProjectiles(ctx, projectiles, fighters) {
-      if (!Array.isArray(projectiles) || projectiles.length === 0) {
+    _drawProjectiles(ctx, projectiles) {
+      if (!Array.isArray(projectiles)) {
         return;
       }
-
       for (let i = 0; i < projectiles.length; i++) {
-        const proj = projectiles[i];
-        let owner = proj.owner;
-        if (!owner && Array.isArray(fighters)) {
-          owner = proj.ownerSide === 2 ? fighters[1] : fighters[0];
-        }
-
-        const frames =
-          owner &&
-          owner.assets &&
-          owner.assets.animations &&
-          Array.isArray(owner.assets.animations.projectile)
-            ? owner.assets.animations.projectile
-            : null;
-
-        ctx.save();
-        ctx.imageSmoothingEnabled = false;
-        const px = Math.round(proj.x);
-        const py = Math.round(proj.y);
-        const dir = proj.dir < 0 ? -1 : 1;
-
-        // Rastro sutil em pixel-art atrás do projétil
-        const trailColor = proj.accentColor || "#ffe047";
-        ctx.fillStyle = trailColor;
-        ctx.globalAlpha = 0.55;
-        ctx.fillRect(px - dir * 18, py - 4, 8, 8);
-        ctx.globalAlpha = 0.3;
-        ctx.fillRect(px - dir * 28, py - 2, 6, 4);
-        ctx.globalAlpha = 1.0;
-
-        if (frames && frames.length > 0) {
-          const idx = Math.floor((proj.age || 0) * 10) % frames.length;
-          const img = frames[idx];
-          const natW = img.naturalWidth || img.width || 64;
-          const natH = img.naturalHeight || img.height || 48;
-          const targetH = 44.0;
-          const scale = targetH / Math.max(1, natH);
-          const drawW = Math.round(natW * scale);
-          const drawH = Math.round(natH * scale);
-
-          ctx.translate(px, py);
-          if (dir < 0) {
-            ctx.scale(-1, 1);
-          }
-          ctx.drawImage(img, Math.round(-drawW * 0.5), Math.round(-drawH * 0.5), drawW, drawH);
-        } else {
-          // Fallback em pixel-art caso o sprite ainda esteja carregando
-          const mainColor = proj.color || "#ff8c2b";
-          ctx.fillStyle = "#141013";
-          ctx.fillRect(px - 16, py - 10, 32, 20);
-          ctx.fillStyle = mainColor;
-          ctx.fillRect(px - 14, py - 8, 28, 16);
-          ctx.fillStyle = trailColor;
-          ctx.fillRect(px - 8, py - 4, 16, 8);
-        }
-
-        if (this.debugHitboxes) {
-          const w = proj.w || 38.0;
-          const h = proj.h || 28.0;
+        const p = projectiles[i];
+        MK.Projectiles.draw(ctx, p, this.world.FLOOR_Y);
+        if (this.debugHitboxes && MK.Projectiles.isLive(p)) {
+          const r = MK.Projectiles.rectOf(p);
           ctx.strokeStyle = "#00ffea";
           ctx.lineWidth = 1.5;
-          ctx.strokeRect(proj.x - w * 0.5, proj.y - h * 0.5, w, h);
+          ctx.strokeRect(r.x, r.y, r.w, r.h);
         }
+      }
+    }
 
+    // ------------------------------------------------ textos, balões e cenas
+
+    _drawTexts(ctx) {
+      for (let i = 0; i < this._texts.length; i++) {
+        const t = this._texts[i];
+        MK.Sprites.text(ctx, t.text, Math.max(70, Math.min(570, t.x)), t.y - t.t * 26, {
+          size: 8, color: t.color, alpha: Math.min(1, (1.1 - t.t) / 0.35)
+        });
+      }
+    }
+
+    _drawBubble(ctx, x, y, text, alpha) {
+      ctx.save();
+      ctx.font = "7px 'Press Start 2P', 'Courier New', monospace";
+      const w = Math.ceil(ctx.measureText(text).width / 2) * 2 + 14;
+      const bx = Math.round(Math.max(6, Math.min(634 - w, x - w / 2)));
+      const by = Math.round(y - 22);
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = "#141013";
+      ctx.fillRect(bx + 2, by - 2, w - 4, 22);
+      ctx.fillRect(bx - 2, by + 2, w + 4, 14);
+      ctx.fillRect(bx, by, w, 18);
+      ctx.fillStyle = "#fff6d6";
+      ctx.fillRect(bx + 2, by, w - 4, 18);
+      ctx.fillRect(bx, by + 2, w, 14);
+      const tail = Math.round(Math.max(bx + 8, Math.min(bx + w - 12, x)));
+      ctx.fillStyle = "#141013";
+      ctx.fillRect(tail - 2, by + 18, 10, 4);
+      ctx.fillRect(tail, by + 22, 6, 4);
+      ctx.fillStyle = "#fff6d6";
+      ctx.fillRect(tail, by + 16, 6, 5);
+      ctx.fillRect(tail + 1, by + 20, 3, 4);
+      ctx.fillStyle = "#2b1a20";
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+      ctx.fillText(text, bx + 7, by + 10);
+      ctx.restore();
+    }
+
+    _drawBubbles(ctx) {
+      for (let i = 0; i < this._bubbles.length; i++) {
+        const b = this._bubbles[i];
+        if (b.fighter.hidden) {
+          continue;
+        }
+        const pop = b.t < 0.08 ? 5 : 0;
+        this._drawBubble(ctx, b.fighter.x, b.fighter.y - 84 + pop, b.text, Math.min(1, b.left / 0.15));
+      }
+    }
+
+    _drawMoveNames(ctx) {
+      for (let side = 1; side <= 2; side++) {
+        const n = this._moveNames[side];
+        if (!n) {
+          continue;
+        }
+        const slide = Math.max(0, 1 - n.t / 0.1) * 60;
+        const x = side === 1 ? 14 - slide : 626 + slide;
+        MK.Sprites.text(ctx, n.text, x, 138, {
+          size: 9, align: side === 1 ? "left" : "right", color: Math.floor(n.t * 14) % 2 && n.t < 0.5 ? "#ffffff" : "#7ef9ff",
+          alpha: Math.min(1, (1.5 - n.t) / 0.3), outlineWidth: 5
+        });
+      }
+    }
+
+    _drawPopup(ctx) {
+      const p = this._popup;
+      if (!p || !p.img) {
+        return;
+      }
+      const k = p.t < 0.14 ? p.t / 0.14 : p.t > 1.3 ? Math.max(0, (1.5 - p.t) / 0.2) : 1;
+      const x = 640 - 92 * k;
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      ctx.fillStyle = "#141013";
+      ctx.fillRect(Math.round(x) - 3, 263, 98, 97);
+      ctx.fillStyle = "#b89b86";
+      ctx.fillRect(Math.round(x) - 1, 265, 96, 95);
+      ctx.drawImage(p.img, Math.round(x), 266, 92, 94);
+      ctx.restore();
+      MK.Sprites.text(ctx, "COMPILOU!", Math.round(x) - 8, 330, { size: 11, align: "right", color: "#ffe066", alpha: k, outlineWidth: 6 });
+    }
+
+    _drawTraining(ctx, t) {
+      ctx.save();
+      ctx.fillStyle = "rgba(12, 6, 14, 0.72)";
+      ctx.fillRect(178, 338, 284, 18);
+      ctx.restore();
+      MK.Sprites.text(ctx, "GOLPE " + t.last + " · COMBO " + t.combo + " · DANO " + t.total, 320, 348, { size: 7, color: "#7ef9ff", outline: false });
+    }
+
+    /** Escurece tudo menos quem soltou o super. */
+    _drawSuperSpotlight(ctx, scene) {
+      const f = scene.cine.side === 2 ? scene.p2 : scene.p1;
+      const k = Math.min(1, scene.cine.t / 0.12);
+      const accent = (f.characterMeta && f.characterMeta.accentColor) || "#ffe047";
+      ctx.save();
+      ctx.fillStyle = "rgba(6, 2, 14, " + 0.74 * k + ")";
+      ctx.fillRect(-60, -60, 760, 480);
+      ctx.fillStyle = accent;
+      for (let i = 0; i < 34; i++) {
+        const a = (i / 34) * Math.PI * 2 + scene.cine.t * 1.4;
+        const r = 60 + ((i * 37 + scene.cine.t * 520) % 210);
+        ctx.globalAlpha = 0.5 * (1 - r / 280);
+        ctx.fillRect(Math.round(f.x + Math.cos(a) * r), Math.round(f.y - 6 + Math.sin(a) * r), 4, 4);
+      }
+      ctx.restore();
+      this._drawFighter(ctx, f);
+    }
+
+    /** Faixa com o rosto do lutador e o nome do super. */
+    _drawSuperCutIn(ctx, scene) {
+      const c = scene.cine;
+      const f = c.side === 2 ? scene.p2 : scene.p1;
+      const meta = f.characterMeta || {};
+      const left = c.side !== 2;
+      const enter = Math.min(1, c.t / 0.14);
+      const exit = Math.max(0, (c.t - (c.duration - 0.12)) / 0.12);
+      const k = enter * (1 - exit);
+      const accent = meta.accentColor || "#ffe047";
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      const y = 120;
+      const h = Math.round(84 * k);
+      ctx.fillStyle = "#141013";
+      ctx.fillRect(0, y - h / 2 - 3, 640, h + 6);
+      ctx.fillStyle = meta.color || "#7d6556";
+      ctx.fillRect(0, y - h / 2, 640, h);
+      ctx.globalAlpha = 0.35;
+      ctx.fillStyle = accent;
+      for (let i = 0; i < 16; i++) {
+        const sx = (((i * 97 + (left ? 1 : -1) * c.t * 1500) % 760) + 760) % 760 - 80;
+        ctx.fillRect(Math.round(sx), Math.round(y - h / 2 + ((i * 29) % Math.max(1, h))), 74, 3);
+      }
+      ctx.globalAlpha = 1;
+      const img = f.assets && (f.assets.portrait || f.assets.preview);
+      const px = left ? -120 + 140 * enter : 640 - 20 * enter - 92 + (1 - enter) * 120;
+      if (img && h > 20) {
+        ctx.beginPath();
+        ctx.rect(0, y - h / 2, 640, h);
+        ctx.clip();
+        ctx.save();
+        ctx.translate(Math.round(px + (left ? 0 : 92)), y - 58);
+        if (!left) {
+          ctx.scale(-1, 1);
+        }
+        ctx.drawImage(img, 0, 0, 116, 116);
         ctx.restore();
+      }
+      ctx.restore();
+      if (enter >= 1 && exit === 0) {
+        const tx = left ? 390 : 250;
+        MK.Sprites.text(ctx, c.name, tx, y - 6, { size: c.name.length > 18 ? 15 : 18, color: "#ffffff", outlineWidth: 7 });
+        MK.Sprites.text(ctx, String(f.data.displayName).toUpperCase(), tx, y + 20, { size: 8, color: accent, outlineWidth: 5 });
       }
     }
 
@@ -413,9 +766,10 @@
         ctx.font = "7px 'Press Start 2P', 'Courier New', monospace";
         ctx.strokeStyle = "#141013";
         ctx.lineWidth = 3;
-        ctx.strokeText("COMBO", 0, 16);
+        const label = b.damage > 0 ? "DANO " + b.damage : "COMBO";
+        ctx.strokeText(label, 0, 16);
         ctx.fillStyle = "#ffffff";
-        ctx.fillText("COMBO", 0, 16);
+        ctx.fillText(label, 0, 16);
         ctx.restore();
       }
     }
@@ -568,7 +922,8 @@
       const h = this.world.VIEW_H;
       const cx = Math.round(w * 0.5);
       const boxW = 328;
-      const boxH = 192;
+      const count = (menu.options || []).length;
+      const boxH = 114 + count * 26;
       const bx = Math.round(cx - boxW * 0.5);
       const by = Math.round(h * 0.5 - boxH * 0.5);
 
@@ -641,7 +996,7 @@
 
       const options = menu.options || [];
       for (let i = 0; i < options.length; i++) {
-        const oy = by + 88 + i * 28;
+        const oy = by + 86 + i * 26;
         const selected = i === menu.selectedIndex;
         if (selected) {
           const sx = bx + 28;
@@ -722,126 +1077,27 @@
       });
     }
 
-    _resolveAnimationKey(fighter) {
-      const State = MK.FighterState;
-      if (!State) {
-        return "idle";
-      }
-
-      if (
-        fighter.opponent &&
-        fighter.opponent.state === State.KO &&
-        fighter.state !== State.KO
-      ) {
-        return "victory";
-      }
-
-      switch (fighter.state) {
-        case State.WALK:
-        case State.DASH:
-          return "walk";
-        case State.CROUCH:
-          return "crouch";
-        case State.JUMP:
-          return "jump";
-        case State.BLOCK:
-          return fighter.isCrouchBlocking ? "crouch" : "block";
-        case State.HURT:
-          return "hurt";
-        case State.KO:
-          return "defeat";
-        case State.ATTACK:
-          return this._resolveAttackKey(fighter);
-        case State.IDLE:
-        default:
-          return "idle";
-      }
-    }
-
-    _resolveAttackKey(fighter) {
-      const kind = fighter.attackKind;
-      if (kind === "sweep" || kind === "air_kick") {
-        return "kick";
-      }
-      if (kind === "air_punch" || kind === "uppercut" || kind === "throw") {
-        return "punch";
-      }
-      if (kind) {
-        return kind;
-      }
-      if (fighter.attackStartup >= 0.12) {
-        return "special";
-      }
-      if (fighter.attackStartup >= 0.08) {
-        return "kick";
-      }
-      return "punch";
-    }
-
-    _selectSpriteFrame(fighter) {
-      if (!fighter || !fighter.assets) {
+    /** Tempo de comemoração do vencedor, ou null se a luta segue. */
+    _victoryTime(fighter) {
+      const S = MK.FighterState;
+      const won = fighter.opponent && fighter.opponent.state === S.KO && fighter.state !== S.KO && fighter.isOnFloor;
+      if (!won) {
+        this._victoryStart.delete(fighter);
         return null;
       }
-
-      const anims = fighter.assets.animations || {};
-      const key = this._resolveAnimationKey(fighter);
-      let frames = anims[key];
-
-      // A comemoração tem relógio próprio: o do lutador zera quando o golpe final termina
-      if (key !== "victory") {
-        this._victoryStart.delete(fighter);
-      } else if (!this._victoryStart.has(fighter)) {
+      // Relógio próprio: o do lutador zera quando o golpe final termina
+      if (!this._victoryStart.has(fighter)) {
         this._victoryStart.set(fighter, this._animClock);
       }
-
-      if (!Array.isArray(frames) || frames.length === 0) {
-        frames = anims.idle;
-      }
-      if (!Array.isArray(frames) || frames.length === 0) {
-        return fighter.assets.preview || fighter.assets.portrait || null;
-      }
-      if (frames.length === 1) {
-        return frames[0];
-      }
-
-      const State = MK.FighterState;
-
-      if (key === "victory") {
-        const elapsed = this._animClock - this._victoryStart.get(fighter);
-        return frames[Math.min(frames.length - 1, Math.floor(elapsed * SPRITE_CONFIG.FPS.victory))];
-      }
-
-      // Defesa abaixada segura a pose final de agachar (já com a guarda montada)
-      if (State && fighter.state === State.BLOCK && fighter.isCrouchBlocking) {
-        return frames[frames.length - 1];
-      }
-
-      if (State && fighter.state === State.ATTACK) {
-        const totalDur =
-          (fighter.attackStartup || 0) +
-          (fighter.attackActive || 0) +
-          (fighter.attackRecovery || 0);
-        const progress = totalDur > 0 ? Math.min(0.999, Math.max(0, fighter.stateTime / totalDur)) : 0;
-        const idx = Math.floor(progress * frames.length);
-        return frames[Math.min(frames.length - 1, idx)];
-      }
-
-      const fps = SPRITE_CONFIG.FPS[key] || 8;
-      const isLooping = Boolean(SPRITE_CONFIG.LOOPING[key]);
-
-      if (isLooping) {
-        const elapsed = key === "idle" ? this._animClock : fighter.stateTime;
-        const idx = Math.floor(elapsed * fps) % frames.length;
-        return frames[idx];
-      }
-
-      const idx = Math.min(frames.length - 1, Math.floor(fighter.stateTime * fps));
-      return frames[idx];
+      return this._animClock - this._victoryStart.get(fighter);
     }
 
     _drawGroundShadow(ctx, fighter) {
+      if (fighter.hidden) {
+        return;
+      }
       const bodyH = MK.FIGHTER_CONSTANTS ? MK.FIGHTER_CONSTANTS.BODY_H : 96.0;
-      const feetY = fighter.y + bodyH * 0.5;
+      const feetY = fighter.y + bodyH * 0.5 + (fighter.cineY || 0);
       const heightAboveFloor = Math.max(0, this.world.FLOOR_Y - feetY);
       const airFactor = Math.max(0.45, 1.0 - heightAboveFloor / 220.0);
 
@@ -860,75 +1116,250 @@
       ctx.restore();
     }
 
-    _drawSpriteFighter(ctx, fighter, img) {
-      const natW = img.naturalWidth || img.width || 100;
-      const natH = img.naturalHeight || img.height || 150;
-
-      const State = MK.FighterState;
-      const bodyH = MK.FIGHTER_CONSTANTS ? MK.FIGHTER_CONSTANTS.BODY_H : 96.0;
-      // Todos os sprites já vêm na mesma escala, inclusive agachado e na rasteira
-      const drawH = Math.round(SPRITE_CONFIG.TARGET_HEIGHT);
-      const drawW = Math.round(drawH * (natW / natH));
-
-      const isUppercut = State && fighter.state === State.ATTACK && fighter.attackKind === "uppercut";
-      const isDash = State && fighter.state === State.DASH;
-      const isAirAtk = State && fighter.state === State.ATTACK && fighter.isAirAttack;
-
-      const feetX = Math.round(fighter.x);
-      const feetY = Math.round(
-        fighter.y + bodyH * 0.5 + SPRITE_CONFIG.FEET_OFFSET_Y + (isUppercut && fighter.swingVisible ? -6 : 0)
-      );
-
-      // Rastro fantasma (afterimage) durante Avanço / Recuo
-      if (isDash) {
-        const trailDir = fighter.dashDir || fighter.facing || 1;
-        for (let g = 2; g >= 1; g--) {
-          ctx.save();
-          ctx.translate(feetX - trailDir * g * 14, feetY);
-          if (fighter.facing < 0) ctx.scale(-1, 1);
-          ctx.globalAlpha = g === 1 ? 0.32 : 0.16;
-          ctx.drawImage(img, -Math.round(drawW * 0.5), -drawH, drawW, drawH);
-          ctx.restore();
-        }
+    _drawFighter(ctx, fighter) {
+      if (fighter.hidden) {
+        return;
       }
+      if (!fighter.assets) {
+        this._drawFallbackFighter(ctx, fighter);
+        return;
+      }
+      const S = MK.FighterState;
+      const clock = this._animClock;
+      const pose = MK.Animator.resolve(fighter, clock, this._victoryTime(fighter));
+      const img = pose.img;
+      if (!img) {
+        this._drawFallbackFighter(ctx, fighter);
+        return;
+      }
+      const meta = fighter.characterMeta || {};
+      const accent = meta.accentColor || "#ffe047";
+      const bodyH = MK.FIGHTER_CONSTANTS.BODY_H;
+      // Uma escala só para todos os quadros: ninguém encolhe em golpe nenhum
+      const scale = MK.Animator.TARGET_HEIGHT / MK.Animator.analyze(fighter.assets).refH;
+      const natH = img.naturalHeight || img.height;
+      const natW = img.naturalWidth || img.width;
+      const drawH = Math.round(natH * scale);
+      const drawW = Math.round(natW * scale);
+      const flip = fighter.facing < 0 !== pose.flip;
+      const dir = fighter.facing < 0 ? -1 : 1;
+      const feetX = Math.round(fighter.x + pose.dx * dir);
+      const feetY = Math.round(fighter.y + bodyH * 0.5 + FEET_OFFSET_Y + pose.dy + (fighter.cineY || 0));
+      const rot = pose.rot * MK.Animator.DEG;
+
+      this._drawGhosts(ctx, fighter, pose.trail ? { img: img, x: feetX, y: feetY, w: drawW, h: drawH, flip: flip, rot: rot } : null, accent);
 
       ctx.save();
       ctx.translate(feetX, feetY);
-
-      if (fighter.facing < 0) {
+      if (flip) {
         ctx.scale(-1, 1);
       }
-
-      if (isAirAtk) {
-        ctx.translate(0, -Math.round(drawH * 0.5));
-        ctx.rotate(0.14);
-        ctx.translate(0, Math.round(drawH * 0.5));
-      } else if (isUppercut && fighter.swingVisible) {
-        ctx.translate(0, -Math.round(drawH * 0.5));
-        ctx.rotate(-0.08);
-        ctx.translate(0, Math.round(drawH * 0.5));
+      if (rot) {
+        // Gira pelo centro do corpo, não pelos pés
+        ctx.translate(0, -56);
+        ctx.rotate(rot * (pose.flip ? -1 : 1));
+        ctx.translate(0, 56);
       }
-
-      if (State && fighter.state === State.HURT && Math.floor(fighter.stateTime * 24) % 2 === 0) {
-        ctx.globalAlpha = 0.72;
+      let alpha = pose.alpha;
+      if (fighter.state === S.HURT && Math.floor(fighter.stateTime * 24) % 2 === 0) {
+        alpha *= 0.72;
+      } else if (fighter.invulnTimer > 0 && fighter.state !== S.ATTACK && Math.floor(clock * 22) % 2 === 0) {
+        alpha *= 0.6;
       }
-
-      ctx.drawImage(img, -Math.round(drawW * 0.5), -drawH, drawW, drawH);
-
-      // Arco visual em pixel-art subindo no Uppercut (gancho anti-aéreo)
-      if (isUppercut && fighter.swingVisible) {
-        const arcColor =
-          fighter.characterMeta && fighter.characterMeta.accentColor
-            ? fighter.characterMeta.accentColor
-            : "#ffe047";
-        ctx.fillStyle = arcColor;
-        ctx.globalAlpha = 0.85;
-        ctx.fillRect(14, -drawH + 6, 8, 22);
-        ctx.fillRect(20, -drawH - 6, 8, 18);
-        ctx.fillStyle = "#ffffff";
-        ctx.fillRect(18, -drawH - 2, 4, 14);
+      ctx.globalAlpha = alpha;
+      const left = -Math.round(drawW * 0.5);
+      const glitch = Math.max(fighter.glitch || 0, meta.fx === "glitch" ? 0.35 : 0);
+      if (glitch > 0) {
+        this._drawGlitched(ctx, img, left, -drawH, drawW, drawH, glitch, clock);
+      } else {
+        ctx.drawImage(img, left, -drawH, drawW, drawH);
+      }
+      if (fighter.blueTint) {
+        ctx.globalAlpha = 0.55;
+        ctx.drawImage(tinted(img, "#1f6fff", drawW, drawH), left, -drawH);
+      }
+      if (fighter.powerTimer > 0 || (fighter.attackSpec && fighter.attackSpec.superMove)) {
+        ctx.globalAlpha = 0.06 + Math.abs(Math.sin(clock * 16)) * 0.2;
+        ctx.drawImage(tinted(img, fighter.powerTimer > 0 ? "#ffd83a" : accent, drawW, drawH), left, -drawH);
       }
       ctx.restore();
+
+      this._drawAttackFx(ctx, fighter, pose, accent, dir);
+      this._drawStatus(ctx, fighter, feetX, feetY, clock);
+    }
+
+    /** Rastro: cópias coloridas das últimas posições do lutador. */
+    _drawGhosts(ctx, fighter, current, accent) {
+      let list = this._ghosts.get(fighter);
+      if (!list) {
+        list = [];
+        this._ghosts.set(fighter, list);
+      }
+      const now = this._animClock;
+      while (list.length > 0 && now - list[0].t > 0.17) {
+        list.shift();
+      }
+      for (let i = 0; i < list.length; i++) {
+        const g = list[i];
+        ctx.save();
+        ctx.globalAlpha = 0.42 * (1 - (now - g.t) / 0.17);
+        ctx.translate(g.x, g.y);
+        if (g.flip) {
+          ctx.scale(-1, 1);
+        }
+        if (g.rot) {
+          ctx.translate(0, -56);
+          ctx.rotate(g.rot);
+          ctx.translate(0, 56);
+        }
+        ctx.drawImage(tinted(g.img, accent, g.w, g.h), -Math.round(g.w * 0.5), -g.h);
+        ctx.restore();
+      }
+      if (current && (list.length === 0 || now - list[list.length - 1].t > 0.032)) {
+        list.push(Object.assign({ t: now }, current));
+      }
+    }
+
+    /** Defeito de vídeo: cores separadas e fatias fora do lugar. */
+    _drawGlitched(ctx, img, x, y, w, h, amount, clock) {
+      const base = ctx.globalAlpha;
+      const step = Math.floor(clock * 14);
+      const off = 2 + Math.round(amount * 4);
+      ctx.globalAlpha = base * 0.55;
+      ctx.drawImage(tinted(img, "#7dff8b", w, h), x - off, y);
+      ctx.drawImage(tinted(img, "#c800ff", w, h), x + off, y);
+      ctx.globalAlpha = base;
+      const slices = 9;
+      const nH = img.naturalHeight || img.height;
+      const nW = img.naturalWidth || img.width;
+      for (let i = 0; i < slices; i++) {
+        const noise = Math.sin(step * 12.9 + i * 78.2) * 43758.5;
+        const r = noise - Math.floor(noise);
+        const dx = r > 1 - amount * 0.55 ? Math.round((r - 0.5) * 34 * amount) : 0;
+        const y0 = Math.round((h * i) / slices);
+        const y1 = Math.round((h * (i + 1)) / slices);
+        ctx.drawImage(img, 0, (nH * y0) / h, nW, (nH * (y1 - y0)) / h, x + dx, y + y0, w, y1 - y0);
+      }
+      ctx.globalAlpha = base * 0.2;
+      ctx.drawImage(tinted(img, "#5a1fd6", w, h), x, y);
+      ctx.globalAlpha = base;
+    }
+
+    _drawAttackFx(ctx, f, pose, accent, dir) {
+      if (pose.shield) {
+        const x = Math.round(f.x + dir * 24);
+        ctx.save();
+        for (let i = 0; i < 9; i++) {
+          const yy = Math.round(f.y - 58 + i * 12);
+          const bend = Math.round(Math.sin((i / 8) * Math.PI) * 13);
+          ctx.globalAlpha = 0.45 + Math.abs(Math.sin(this._animClock * 18 + i)) * 0.5;
+          ctx.fillStyle = i % 2 ? "#ffffff" : "#7ef9ff";
+          ctx.fillRect(x + dir * bend - 3, yy, 6, 9);
+        }
+        ctx.restore();
+      }
+      if (f.state !== MK.FighterState.ATTACK || !f.swingVisible) {
+        return;
+      }
+      const spec = f.attackSpec;
+      const name = spec && spec.anim ? spec.anim : f.attackKind;
+      if (spec && spec.beam) {
+        this._drawBeam(ctx, f, accent, dir);
+        return;
+      }
+      const w = SWOOSH[name];
+      if (!w) {
+        return;
+      }
+      const k = Math.min(1, (f.stateTime - f.attackStartup) / Math.max(0.05, Math.min(0.16, f.attackActive)));
+      const cycle = name === "spinkick" ? ((f.stateTime - f.attackStartup) / 0.16) % 1 : k;
+      ctx.save();
+      const steps = 15;
+      for (let i = 0; i < steps; i++) {
+        const q = i / (steps - 1);
+        if (q > cycle + 0.12) {
+          break;
+        }
+        const ang = (w.from + (w.to - w.from) * q) * MK.Animator.DEG;
+        const size = 2 + Math.round(q * 5);
+        ctx.globalAlpha = 0.25 + q * 0.6;
+        ctx.fillStyle = i % 3 === 2 ? "#ffffff" : accent;
+        ctx.fillRect(
+          Math.round((f.x + dir * (w.x + Math.cos(ang) * w.r)) / 2) * 2 - size / 2,
+          Math.round((f.y + 48 + w.y + Math.sin(ang) * w.r) / 2) * 2 - size / 2,
+          size,
+          size
+        );
+      }
+      ctx.restore();
+    }
+
+    _drawBeam(ctx, f, accent, dir) {
+      const y = Math.round(f.y - 14);
+      const x0 = f.x + dir * 40;
+      const t = this._animClock;
+      const pulse = Math.sin(t * 60) * 3;
+      const layers = [
+        [40, "#141013", 0.5],
+        [34, (f.data && f.data.color) || accent, 0.85],
+        [22, accent, 0.95],
+        [10, "#ffffff", 1]
+      ];
+      ctx.save();
+      for (let i = 0; i < layers.length; i++) {
+        const h = Math.max(4, layers[i][0] + pulse);
+        ctx.globalAlpha = layers[i][2];
+        ctx.fillStyle = layers[i][1];
+        const w = 660;
+        ctx.fillRect(dir > 0 ? x0 : x0 - w, Math.round(y - h / 2), w, Math.round(h));
+      }
+      ctx.globalAlpha = 0.9;
+      const code = f.characterId === "izaque" ? "while(true){ i++ } " : "' OR 1=1; -- ";
+      ctx.font = "8px 'Press Start 2P', 'Courier New', monospace";
+      ctx.textBaseline = "middle";
+      ctx.textAlign = "left";
+      ctx.fillStyle = "#2b1a20";
+      const shift = (t * 420) % 150;
+      for (let i = -1; i < 6; i++) {
+        const tx = x0 + dir * (i * 150 + shift);
+        if ((tx - x0) * dir > 14) {
+          ctx.fillText(code, Math.round(dir > 0 ? tx : tx - 130), y + 1);
+        }
+      }
+      ctx.fillStyle = "#ffffff";
+      for (let i = 0; i < 9; i++) {
+        const a = i * 0.7 + t * 14;
+        ctx.fillRect(Math.round(x0 + Math.cos(a) * 20), Math.round(y + Math.sin(a) * 20), 5, 5);
+      }
+      ctx.restore();
+    }
+
+    /** Estrelas de tonto, itens ativos e "zzz" de quem largou o controle. */
+    _drawStatus(ctx, f, x, y, clock) {
+      const S = MK.FighterState;
+      if (f.state === S.DIZZY && !f.cinePose) {
+        for (let i = 0; i < 5; i++) {
+          const a = clock * 5 + (i * Math.PI * 2) / 5;
+          const sx = Math.round(x + Math.cos(a) * 24);
+          const sy = Math.round(y - 112 + Math.sin(a) * 6);
+          ctx.fillStyle = i % 2 ? "#ffe066" : "#ffffff";
+          ctx.fillRect(sx - 1, sy - 3, 3, 7);
+          ctx.fillRect(sx - 3, sy - 1, 7, 3);
+        }
+      }
+      const icons = [];
+      if (f.speedTimer > 0) icons.push("item_cafe");
+      if (f.powerTimer > 0) icons.push("item_pato");
+      if (f.bugTimer > 0) icons.push("item_bug");
+      for (let i = 0; i < icons.length; i++) {
+        MK.Sprites.draw(ctx, icons[i], x + (i - (icons.length - 1) / 2) * 24, y - 128 + Math.round(Math.sin(clock * 6 + i) * 2), { scale: 0.75 });
+      }
+      if (f.idleTime > 9) {
+        for (let i = 0; i < 3; i++) {
+          const k = (clock * 0.6 + i * 0.33) % 1;
+          MK.Sprites.text(ctx, "Z", x + 14 + k * 20, y - 112 - k * 28, { size: 6 + i * 2, alpha: 1 - k, color: "#cfe6ff" });
+        }
+      }
     }
 
     _drawFallbackFighter(ctx, fighter) {

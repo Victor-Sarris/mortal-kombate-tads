@@ -114,8 +114,14 @@
   });
 
   const CANCEL_ROUTES = Object.freeze({
-    punch: Object.freeze(["kick", "sweep", "uppercut", "special"]),
-    kick: Object.freeze(["special"])
+    punch: Object.freeze(["kick", "sweep", "uppercut", "special", "sig_f", "sig_d", "super"]),
+    kick: Object.freeze(["special", "sig_f", "sig_d", "super"]),
+    sweep: Object.freeze(["super"]),
+    uppercut: Object.freeze(["super"]),
+    air_punch: Object.freeze(["air_kick"]),
+    ender: Object.freeze(["special", "sig_f", "sig_d", "super"]),
+    special: Object.freeze(["super"]),
+    sig: Object.freeze(["super"])
   });
 
   const CONSTANTS = Object.freeze({
@@ -139,6 +145,25 @@
     PROJECTILE_SPAWN_OFFSET_Y: -12.0,
     UPPERCUT_LAUNCH_Y: -360.0,
     AIR_JUGGLE_Y: -240.0,
+    JUGGLE_LIMIT: 7,
+    JUGGLE_DECAY: 0.11,
+    COMBO_SCALING: 0.09,
+    COMBO_SCALING_MIN: 0.35,
+    SUPER_SCALING_MIN: 0.55,
+    WALL_BOUNCE_X: 170.0,
+    WALL_BOUNCE_Y: -250.0,
+    GROUND_BOUNCE_Y: -290.0,
+    DOWN_DURATION: 0.42,
+    DOWN_QUICK_DURATION: 0.16,
+    GETUP_DURATION: 0.28,
+    PERFECT_BLOCK_WINDOW: 0.1,
+    KARA_WINDOW: 0.05,
+    TAUNT_DURATION: 0.95,
+    ENERGY_REGEN: 7.0,
+    ENERGY_ON_HIT: 9.0,
+    ENERGY_ON_HURT: 5.0,
+    POWER_BUFF: 1.25,
+    SPEED_BUFF: 1.3,
     THROW_RANGE: 68.0,
     THROW_TECH_WINDOW: 0.14,
     DASH_DOUBLE_TAP_WINDOW: 0.22,
@@ -151,29 +176,51 @@
   });
 
   function buildAttackSpec(kind, data) {
-    const def = ATTACK_FRAME_DATA[kind];
+    const def = ATTACK_FRAME_DATA[kind] || (MK.Moves ? MK.Moves.getDef(kind, data) : null);
     if (!def) {
       return null;
     }
     const baseDamage = data && data[def.damageKey] !== undefined ? data[def.damageKey] : 8;
-    return {
+    const damage =
+      def.damage !== undefined
+        ? def.damage
+        : Math.max(1, Math.round(baseDamage * def.damageMultiplier));
+    return Object.assign({}, def, {
       kind: kind,
-      damage: Math.max(1, Math.round(baseDamage * def.damageMultiplier)),
-      startup: def.startup,
-      active: def.active,
-      recovery: def.recovery,
-      hitstop: def.hitstop,
-      shake: def.shake,
-      height: def.height,
-      cancelable: def.cancelable,
-      knockdown: def.knockdown,
-      hitstun: def.hitstun,
-      firesProjectile: Boolean(def.firesProjectile),
-      antiAirInvuln: Boolean(def.antiAirInvuln),
-      launchY: def.launchY !== undefined ? def.launchY : null,
-      unblockable: Boolean(def.unblockable),
-      isThrow: Boolean(def.isThrow)
+      family: def.family || kind,
+      damage: damage,
+      hits: def.hits || 1,
+      firesProjectile: Boolean(def.firesProjectile) || def.behavior === "projectile",
+      launchY: def.launchY !== undefined ? def.launchY : null
+    });
+  }
+
+  /**
+   * Efeito do golpe em quem apanha. Em golpes de vários acertos, só o último
+   * (isLast) derruba ou joga na parede; os outros seguram o rival no lugar.
+   */
+  function makeHit(spec, isLast) {
+    const multi = spec.hits > 1;
+    const last = !multi || isLast;
+    return {
+      height: spec.height,
+      hitstun: spec.hitstun,
+      hitstop: last && multi ? spec.hitstop + 0.06 : spec.hitstop,
+      shake: last && multi ? spec.shake + 4 : spec.shake,
+      kbX: last && spec.lastKbX !== undefined ? spec.lastKbX : spec.kbX,
+      kbY: spec.kbY,
+      launchY: last && spec.lastLaunchY !== undefined ? spec.lastLaunchY : last ? spec.launchY : null,
+      knockdown: last && Boolean(spec.knockdown),
+      wallBounce: last && Boolean(spec.wallBounce),
+      groundBounce: last && Boolean(spec.groundBounce),
+      stun: spec.stun || 0
     };
+  }
+
+  /** Quanto maior o combo, menos dano cada golpe seguinte tira. */
+  function scaleDamage(amount, comboHits, isSuper) {
+    const min = isSuper ? CONSTANTS.SUPER_SCALING_MIN : CONSTANTS.COMBO_SCALING_MIN;
+    return amount * Math.max(min, 1.0 - CONSTANTS.COMBO_SCALING * Math.max(0, comboHits - 1));
   }
 
   function canCancelInto(fromKind, toKind) {
@@ -234,6 +281,8 @@
     CANCEL_ROUTES: CANCEL_ROUTES,
     CONSTANTS: CONSTANTS,
     buildAttackSpec: buildAttackSpec,
+    makeHit: makeHit,
+    scaleDamage: scaleDamage,
     canCancelInto: canCancelInto,
     isBlockValid: isBlockValid,
     isActiveWindow: isActiveWindow,

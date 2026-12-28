@@ -12,7 +12,9 @@
     PUNCH: 1 << 4,
     KICK: 1 << 5,
     BLOCK: 1 << 6,
-    SPECIAL: 1 << 7
+    SPECIAL: 1 << 7,
+    SUPER: 1 << 8,
+    TAUNT: 1 << 9
   });
 
   const ACTION_BITS = Object.freeze({
@@ -23,12 +25,14 @@
     punch: MASK.PUNCH,
     kick: MASK.KICK,
     block: MASK.BLOCK,
-    special: MASK.SPECIAL
+    special: MASK.SPECIAL,
+    super: MASK.SUPER,
+    taunt: MASK.TAUNT
   });
 
   /**
    * Emula a interface de InputManager/AIController para controlar o P2 no Host
-   * a partir do bitmask de 1 byte recebido do Guest via WebSocket.
+   * a partir do bitmask recebido do Guest via WebSocket.
    */
   class RemoteInputController {
     constructor(prefix) {
@@ -98,6 +102,8 @@
     if (input.isActionPressed("p1_kick") || input.isActionPressed("p2_kick")) mask |= MASK.KICK;
     if (input.isActionPressed("p1_block") || input.isActionPressed("p2_block")) mask |= MASK.BLOCK;
     if (input.isActionPressed("p1_special") || input.isActionPressed("p2_special")) mask |= MASK.SPECIAL;
+    if (input.isActionPressed("p1_super") || input.isActionPressed("p2_super")) mask |= MASK.SUPER;
+    if (input.isActionPressed("p1_taunt") || input.isActionPressed("p2_taunt")) mask |= MASK.TAUNT;
     return mask;
   }
 

@@ -37,6 +37,10 @@ assets/personagens/
 - **`preview.png`**: sprite em pé com fundo transparente (ex.: `160×184 px` ou maior). A tela usa `object-fit: contain` alinhado à base do pedestal.
 - **Frames de animação**: qualquer resolução consistente por personagem. O `CharacterLoader` **não exige** que todos os personagens ou animações tenham o mesmo número de frames.
 
+### Frames dos golpes novos (opcional)
+
+Os 8 lutadores têm estas pastas extras, em `.webp`: `uppercut/` (3), `hook/` (2), `lowkick/` (2), `axe/` (2), `sweep/` (3) e `taunt/` (2). Para um personagem novo, use `...buildMoveFrames("pasta_do_personagem")` dentro de `animations` no `js/characterRoster.js`. Sem elas, o jogo usa os frames de `punch`, `kick` e `victory`.
+
 ## Como adicionar um novo personagem
 
 1. Crie uma nova pasta em `assets/personagens/personagem_05/` e adicione os arquivos desejados (`portrait.png`, `preview.png` e pastas/frames de animação).

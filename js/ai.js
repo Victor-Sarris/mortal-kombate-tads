@@ -12,7 +12,12 @@
       specialChance: 0.20,
       comboFollowChance: 0.15,
       jumpInChance: 0.10,
-      retreatChance: 0.25
+      retreatChance: 0.25,
+      stringChance: 0.12,
+      signatureChance: 0.10,
+      superChance: 0.12,
+      breakerChance: 0.0,
+      tauntChance: 0.10
     }),
     medium: Object.freeze({
       label: "MÉDIO",
@@ -24,7 +29,12 @@
       specialChance: 0.45,
       comboFollowChance: 0.45,
       jumpInChance: 0.18,
-      retreatChance: 0.18
+      retreatChance: 0.18,
+      stringChance: 0.42,
+      signatureChance: 0.26,
+      superChance: 0.35,
+      breakerChance: 0.10,
+      tauntChance: 0.06
     }),
     hard: Object.freeze({
       label: "DIFÍCIL",
@@ -36,7 +46,12 @@
       specialChance: 0.68,
       comboFollowChance: 0.78,
       jumpInChance: 0.24,
-      retreatChance: 0.14
+      retreatChance: 0.14,
+      stringChance: 0.72,
+      signatureChance: 0.36,
+      superChance: 0.60,
+      breakerChance: 0.28,
+      tauntChance: 0.03
     })
   });
 
@@ -56,6 +71,89 @@
       this._holdTimer = 0.0;
       this._currentIntent = "idle"; // idle | approach | retreat | block | crouch_block
       this._comboQueued = null;
+      /** Letras que faltam do combo escolhido (ver js/moves.js). */
+      this._plan = "";
+      this._planAttack = -1;
+      this._seenCombo = 0;
+      this.dummy = null;
+      this._clock = 0.0;
+    }
+
+    /** No treino a CPU vira boneco: parado, defendendo, agachado, pulando ou lutando. */
+    setDummy(mode) {
+      this.dummy = mode === "cpu" ? null : mode;
+    }
+
+    _updateDummy(delta, self) {
+      this._clock += delta;
+      if (this.dummy === "block") {
+        this._hold("block");
+      } else if (this.dummy === "crouch") {
+        this._hold("down");
+      } else if (this.dummy === "jump" && self.isOnFloor && self.state === MK.FighterState.IDLE && self.stateTime > 0.35) {
+        this._tap("up");
+      }
+    }
+
+    _tapLetter(letter) {
+      if (letter === "U" || letter === "S") {
+        this._hold("down");
+      }
+      this._tap(letter === "P" || letter === "U" ? "punch" : "kick");
+    }
+
+    _signature(kind, toward) {
+      this._hold(kind === "sig_f" ? toward : "down");
+      this._tap("special");
+    }
+
+    /** Decide se vale usar um golpe exclusivo ou o super nesta distância. */
+    _trySignature(self, opponent, dist, toward) {
+      const S = MK.FighterState;
+      const p = this.profile;
+      const moves = MK.Moves.get(self.data);
+      if (self.hasSegments(3) && dist < 260 && opponent.isOnFloor && Math.random() < p.superChance * 0.35) {
+        this._tap("super");
+        return true;
+      }
+      if (!self.hasSegments(1) || Math.random() > p.signatureChance) {
+        return false;
+      }
+      const f = moves.forward.type;
+      const d = moves.down.type;
+      if (d === "heal" && self.health < self.data.maxHealth * 0.55 && self.healsLeft > 0 && (dist > 190 || opponent.state === S.DOWN)) {
+        this._signature("sig_d", toward);
+        return true;
+      }
+      if (d === "counter" && opponent.state === S.ATTACK && dist < 100) {
+        this._signature("sig_d", toward);
+        return true;
+      }
+      if (d === "rising" && !opponent.isOnFloor && dist < 70) {
+        this._signature("sig_d", toward);
+        return true;
+      }
+      if (["pillar", "rain", "fan", "boomerang", "trap"].indexOf(d) !== -1 && dist > 120 && Math.random() < 0.55) {
+        this._signature("sig_d", toward);
+        return true;
+      }
+      const range = { rush: 190, teleport: 420, pounce: 210, split: 400, slide: 190, spin: 170, grab: 170, charge: 200 };
+      if (dist > 60 && dist < (range[f] || 160)) {
+        this._signature("sig_f", toward);
+        return true;
+      }
+      return false;
+    }
+
+    /** Vai atrás de item bom; foge do BUG. */
+    _wantedItem(game, self) {
+      if (!game || !game.arena) {
+        return null;
+      }
+      const items = game.arena.items.filter(function (it) {
+        return !it.fall && it.type !== "bug" && (it.type !== "cajuina" || self.health < self.data.maxHealth);
+      });
+      return items.length > 0 ? items[0] : null;
     }
 
     setDifficulty(level) {
@@ -106,12 +204,17 @@
       return p.thinkMin + Math.random() * (p.thinkMax - p.thinkMin);
     }
 
-    update(delta, self, opponent) {
+    update(delta, self, opponent, game) {
       this._pressed.clear();
 
       if (!self || !opponent || !self.canControl) {
         this._currentIntent = "idle";
         this._comboQueued = null;
+        this._plan = "";
+        return;
+      }
+      if (this.dummy) {
+        this._updateDummy(delta, self);
         return;
       }
 
@@ -125,6 +228,19 @@
       const towardAction = dx >= 0 ? "right" : "left";
       const awayAction = dx >= 0 ? "left" : "right";
 
+      // 0. Apanhando em combo: tenta o TRY/CATCH (uma chance a cada golpe)
+      if (self.state === State.HURT) {
+        this._plan = "";
+        if (self.comboCount !== this._seenCombo) {
+          this._seenCombo = self.comboCount;
+          if (self.comboCount >= 3 && self.hasSegments(2) && Math.random() < this.profile.breakerChance) {
+            this._tap("super");
+          }
+        }
+        return;
+      }
+      this._seenCombo = 0;
+
       // 1. Ataque aéreo automático quando estiver pulando próximo ao oponente
       if (self.state === State.JUMP && !self.isOnFloor && dist < 92 && self.velocity.y > -80) {
         if (Math.random() < this.profile.attackAggression) {
@@ -135,6 +251,16 @@
 
       // 2. Follow-up de combo após acertar um golpe cancelável
       if (self.state === State.ATTACK && self.hasHit && !self.isAirAttack) {
+        if (this._plan && self.attackId !== this._planAttack) {
+          this._planAttack = self.attackId;
+          const letter = this._plan[0];
+          this._plan = this._plan.slice(1);
+          this._tapLetter(letter);
+          if (!this._plan && self.hasSegments(1) && Math.random() < this.profile.specialChance) {
+            this._comboQueued = self.hasSegments(3) && Math.random() < this.profile.superChance ? "super" : "special";
+          }
+          return;
+        }
         if (this._comboQueued) {
           const next = this._comboQueued;
           this._comboQueued = null;
@@ -184,6 +310,29 @@
       }
       this._thinkTimer = this._nextThinkDelay();
 
+      this._plan = "";
+      if (opponent.state === State.DOWN || opponent.state === State.GETUP) {
+        // Rival caído: provoca de longe ou recua para não tomar o contra-ataque
+        if (dist > 110 && Math.random() < this.profile.tauntChance) {
+          this._tap("taunt");
+          return;
+        }
+        this._currentIntent = dist < 70 ? "retreat" : "idle";
+        this._holdTimer = 0.14;
+        this._applyIntent(towardAction, awayAction);
+        return;
+      }
+      const item = this._wantedItem(game, self);
+      if (item && Math.abs(item.x - self.x) < 230 && dist > 74 && Math.random() < 0.7) {
+        this._hold(item.x > self.x ? "right" : "left");
+        this._currentIntent = item.x > self.x === dx >= 0 ? "approach" : "retreat";
+        this._holdTimer = 0.14;
+        return;
+      }
+      if (this._trySignature(self, opponent, dist, towardAction)) {
+        return;
+      }
+
       const hasSpecial =
         self.specialEnergy !== undefined &&
         self.maxSpecial !== undefined &&
@@ -214,7 +363,13 @@
         if (Math.random() < this.profile.attackAggression) {
           this._currentIntent = "idle";
           const roll = Math.random();
-          if (hasSpecial && roll < this.profile.specialChance * 0.45) {
+          if (Math.random() < this.profile.stringChance) {
+            const strings = MK.Moves.get(self.data).strings;
+            const seq = strings[Math.floor(Math.random() * strings.length)].seq;
+            this._plan = seq.slice(1);
+            this._planAttack = -1;
+            this._tapLetter(seq[0]);
+          } else if (hasSpecial && roll < this.profile.specialChance * 0.45) {
             this._tap("special");
           } else if (roll < 0.45) {
             this._tap("punch");

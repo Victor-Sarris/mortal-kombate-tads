@@ -75,6 +75,10 @@
             characterSelect.show();
             return;
           }
+          if (MK.Campaign.isActive()) {
+            game.openCampaign();
+            return;
+          }
           game.start();
           if (MK.NetworkManager && MK.NetworkManager.isHost()) {
             // Depois do start(): a arena aleatória já foi sorteada e vai igual para o P2
@@ -202,7 +206,9 @@
       }
     };
 
-    // M alterna o som em qualquer tela, inclusive durante a luta
+    // M alterna o som. Durante a luta só vale com o jogo pausado: a tecla fica
+    // colada no J/K/L do P2 e um esbarrão desligava a música no meio do round.
+    let warnedAboutSound = false;
     window.addEventListener("keydown", function (event) {
       const tag = event.target && event.target.tagName;
       if (
@@ -216,8 +222,18 @@
       ) {
         return;
       }
+      if (game.isFighting()) {
+        if (!warnedAboutSound) {
+          warnedAboutSound = true;
+          MK.Toasts.show({ title: "SOM", text: "PAUSE COM ESC PARA MUDAR", quiet: true });
+        }
+        return;
+      }
       audio.toggle();
     });
+
+    MK.Extras.mount(audio);
+    MK.Secrets.init({ audio: audio, game: game, select: characterSelect });
 
     if (MK.FullscreenManager && typeof MK.FullscreenManager.init === "function") {
       MK.FullscreenManager.init({ renderer: renderer });
