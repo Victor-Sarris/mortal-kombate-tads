@@ -243,6 +243,7 @@
 
       if (this.audio && typeof this.audio.playMusic === "function") {
         this.audio.playMusic("battle", true);
+        this.audio.warmUp();
       }
 
       this._running = true;
@@ -252,6 +253,12 @@
 
     isRunning() {
       return this._running;
+    }
+
+    /** true com a luta rolando na tela (sem pausa e fora da torre e do final). */
+    isFighting() {
+      const menus = [Phase.LADDER, Phase.CONTINUE, Phase.ENDING];
+      return this._running && !this.paused && menus.indexOf(this.phase) === -1;
     }
 
     stop() {
@@ -685,8 +692,9 @@
 
     _onHitLanded(_fighter, detail) {
       const info = detail && typeof detail === "object" ? detail : { kind: detail || "punch" };
+      const sound = MK.HitSounds.pick(info);
       if (this.audio && typeof this.audio.playHit === "function") {
-        this.audio.playHit(info.kind);
+        this.audio.playHit(sound, info.comboCount);
       }
       this._hitstopTimer = Math.max(this._hitstopTimer, info.hitstop || 0.05);
       this._trackCombo(info);
@@ -706,6 +714,7 @@
       this.life.onHeavy((info.shake || 0) >= 7 ? 2 : (info.shake || 0) >= 4 ? 1 : 0.4);
       this._sendNetFx("hit", info.x, info.y, {
         kind: info.kind,
+        snd: sound,
         spark: this._sparkFor(info),
         dmg: info.comboDamage | 0,
         shake: info.shake || 3.0,
@@ -1331,6 +1340,9 @@
         }
         list.push(["select", "TROCAR PERSONAGENS"]);
       }
+      if (this.audio) {
+        list.splice(2, 0, ["sound", this.audio.getSoundLabel()]);
+      }
       return list;
     }
 
@@ -1436,6 +1448,10 @@
           MK.Extras.open("moves", mine, () => this.input.clearAll());
           break;
         }
+        case "sound":
+          this.audio.toggle();
+          this._syncPauseOverlay();
+          break;
         case "restart":
           resume();
           this._restartMatch();
@@ -1677,7 +1693,7 @@
             r.spawnHitSpark(ev.x, ev.y, extra.spark || "hit");
             r.showCombo(extra.side, extra.combo | 0, extra.dmg | 0);
             this.life.onHeavy(extra.shake >= 7 ? 2 : 0.6);
-            if (a) a.playHit(extra.kind);
+            if (a) a.playHit(extra.snd || MK.HitSounds.pick(extra), extra.combo);
             break;
           case "block":
             r.spawnHitSpark(ev.x, ev.y, "block");
