@@ -47,14 +47,14 @@ Jogo de luta arcade 2D inspirado nos clássicos dos anos 90 com temática de **A
 
 Cada visual tem também os frames dos golpes novos, em `.webp`: `uppercut` (3), `hook` (2), `lowkick` (2), `axe` (2), `sweep` (3) e `taunt` (2).
 
-Cada pasta de lutador inclui ainda `portrait.png`, `preview.png`, `README.txt` e sprites de projétil em `projectile/` (prontos para futura integração de ataques à distância).
+Cada pasta de lutador inclui ainda `portrait.webp`, `preview.webp`, `README.txt` e sprites de projétil em `projectile/`.
 
 ### Cenários (`assets/cenarios/`)
 
-- **Estacionamento** — `estacionamento.png`
-- **Estacionamento 02** — `estacionamento02.png`
-- **Biblioteca** — `biblioteca.png`
-- **Igreja** — `igreja.png`
+- **Estacionamento** — `estacionamento.webp`
+- **Estacionamento 02** — `estacionamento02.webp`
+- **Biblioteca** — `biblioteca.webp`
+- **Igreja** — `igreja.webp`
 - **Sala 404** — `servidores.webp` (arena secreta, precisa ser liberada)
 - **Aleatório** — sorteia automaticamente uma das 4 arenas ao iniciar a partida.
 
@@ -233,20 +233,6 @@ node --test tests/*.test.js
 
 ---
 
-## Controles
-
-| Tela                      | Ação                            | Tecla / Entrada             |
-| ------------------------- | ------------------------------- | --------------------------- |
-| **Tela inicial**          | Iniciar (`PRESS START`)         | Clique, `Enter` ou `Espaço` |
-| **Seleção de personagem** | Navegar (Jogador 1 / Jogador 2) | `WASD` e `Setas`            |
-| **Seleção de personagem** | Confirmar escolha               | `Enter`                     |
-| **Seleção de personagem** | Trocar skin (J1 / J2)           | `G` e `Num2` (ou `K`)       |
-| **Seleção de personagem** | Voltar / Cancelar               | `Esc`                       |
-
-Para consultar ou personalizar o mapeamento completo das teclas de combate (soco, chute, defesa, pulo e especial), verifique o arquivo [`js/input.js`](js/input.js).
-
----
-
 ## Estrutura do Projeto
 
 ```text
@@ -316,10 +302,10 @@ mortal-kombate-tads/
     ├── favicon.ico
     ├── README.md
     ├── cenarios/
-    │   ├── biblioteca.png
-    │   ├── estacionamento.png
-    │   ├── estacionamento02.png
-    │   ├── igreja.png
+    │   ├── biblioteca.webp
+    │   ├── estacionamento.webp
+    │   ├── estacionamento02.webp
+    │   ├── igreja.webp
     │   └── servidores.webp     # Arena secreta
     ├── objetos/                # Objetos, itens e bichos do cenário
     ├── sonoros/                # Músicas da introdução e das lutas (.mp3)
@@ -339,8 +325,8 @@ mortal-kombate-tads/
 
 ## Como Adicionar um Novo Personagem
 
-1. Siga o guia em [assets/personagens/README.md](assets/personagens/README.md) para padronizar as subpastas de animação e frames numerados (`01.png`, `02.png`, ...).
-2. Adicione `portrait.png` e `preview.png` em `assets/personagens/<nome>/`.
+1. Siga o guia em [assets/personagens/README.md](assets/personagens/README.md) para padronizar as subpastas de animação e frames numerados (`01.webp`, `02.webp`, ...).
+2. Adicione `portrait.webp` e `preview.webp` em `assets/personagens/<nome>/`.
 3. Cadastre o novo lutador em [js/characterRoster.js](js/characterRoster.js) (ele ocupará automaticamente o próximo slot reservado da grade).
 4. Para dar combos e golpes próprios, inclua uma entrada com o mesmo `id` em [js/moves.js](js/moves.js). Sem isso, ele usa um conjunto padrão.
 5. Teste todas as animações, retratos e colisões no navegador.
