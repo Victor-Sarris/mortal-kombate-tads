@@ -8,7 +8,7 @@
   });
 
   /**
-   * Gera a lista de caminhos de frames numerados (01.png, 02.png, ...).
+   * Gera a lista de caminhos de frames numerados (01.webp, 02.webp, ...).
    * @param {string} characterId Pasta do personagem em assets/personagens/
    * @param {string} animName Nome da subpasta da animação
    * @param {number} count Quantidade de frames
@@ -25,7 +25,7 @@
           animName +
           "/" +
           num +
-          ".png",
+          ".webp",
       );
     }
     return frames;
@@ -47,11 +47,7 @@
   function buildMoveFrames(characterId) {
     const out = {};
     Object.keys(MOVE_FRAMES).forEach(function (key) {
-      out[key] = buildFrames(characterId, key, MOVE_FRAMES[key]).map(
-        function (src) {
-          return src.replace(/\.png$/, ".webp");
-        },
-      );
+      out[key] = buildFrames(characterId, key, MOVE_FRAMES[key]);
     });
     return out;
   }
