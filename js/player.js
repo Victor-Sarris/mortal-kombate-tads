@@ -71,6 +71,7 @@
       this.canControl = true;
 
       this.isCrouchBlocking = false;
+      this.blockstunTimer = 0.0;
       this.hurtDuration = MK.Combat ? MK.Combat.CONSTANTS.HURT_DURATION : 0.28;
       this.comboCount = 0;
       this.comboDamage = 0;
@@ -559,7 +560,10 @@
         dir += 1.0;
       }
       this.velocity.x = dir * this._walkSpeed();
-      this.state = dir !== 0.0 ? State.WALK : State.IDLE;
+      const nextState = dir !== 0.0 ? State.WALK : State.IDLE;
+      if (this.state !== nextState) {
+        this.enterState(nextState);
+      }
     }
 
     _startDash(dir) {
@@ -905,9 +909,18 @@
     _processBlock(delta) {
       // Desacelera aos poucos para o empurrão do golpe defendido aparecer
       this.velocity.x = moveToward(this.velocity.x, 0.0, CONSTANTS.BLOCK_DECEL * delta);
+      if (this.blockstunTimer > 0.0) {
+        this.blockstunTimer = Math.max(0.0, this.blockstunTimer - delta);
+      }
       this._updateFacing();
       this.isCrouchBlocking = this._pressed("down");
-      if (!this._pressed("block") || !this.isOnFloor) {
+      if (!this.isOnFloor) {
+        this.blockstunTimer = 0.0;
+        this.isCrouchBlocking = false;
+        this.enterState(State.IDLE);
+        return;
+      }
+      if (this.blockstunTimer <= 0.0 && !this._pressed("block")) {
         this.isCrouchBlocking = false;
         this.enterState(State.IDLE);
       }
@@ -1258,9 +1271,16 @@
       }
 
       if (isBlocked) {
+        const blockSpec = spec || { kind: kind };
+        const chipDmg = MK.Combat.computeDamage(amount, true, blockSpec);
+        this.blockstunTimer = Math.max(
+          this.blockstunTimer || 0.0,
+          MK.Combat.computeBlockstun(blockSpec)
+        );
         this.velocity.x = fromDir * c.BLOCK_KNOCKBACK_X;
         this._emit("blocked", {
           kind: kind,
+          damage: chipDmg,
           hitstop: c.BLOCK_HITSTOP,
           shake: 2.0,
           x: impactX,
@@ -1268,7 +1288,9 @@
           attacker: attacker,
           defender: this
         });
-        this._loseHealth(MK.Combat.computeDamage(amount, true), fromDir);
+        if (chipDmg > 0) {
+          this._loseHealth(chipDmg, fromDir);
+        }
         return "blocked";
       }
 

@@ -214,11 +214,30 @@
         impactY: overlapY
       });
       if (result === "reflected") {
+        const prevOwner = p.owner;
         p.owner = target;
         p.ownerSide = p.ownerSide === 1 ? 2 : 1;
-        p.dir = -p.dir;
-        p.vx = -p.vx;
-        p.age = 0.0;
+        if (p.vx !== 0) {
+          p.dir = -p.dir;
+          p.vx = -p.vx;
+          p.age = 0.0;
+        } else {
+          const toCaster = prevOwner
+            ? Math.sign(prevOwner.x - target.x) || -p.dir || 1
+            : -p.dir || 1;
+          p.dir = toCaster;
+          if (TYPES[p.type] && TYPES[p.type].ground) {
+            if (prevOwner) {
+              p.x = prevOwner.x;
+            }
+            p.age = 0.0;
+            p.delay = Math.min(p.delay || 0.0, 0.16);
+          } else {
+            p.vx = toCaster * 380.0;
+            p.vy = 0.0;
+            p.age = 0.0;
+          }
+        }
         continue;
       }
       if (!result) {
