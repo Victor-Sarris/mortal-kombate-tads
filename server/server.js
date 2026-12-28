@@ -241,7 +241,15 @@ function createServer(options = {}) {
         }
 
         case "fx":
-        case "start_match":
+        case "start_match": {
+          const room = rooms.get(ws._roomCode);
+          if (!room || ws._role !== 1 || !room.guest) {
+            return;
+          }
+          sendJson(room.guest, msg);
+          break;
+        }
+
         case "back_to_select": {
           const room = rooms.get(ws._roomCode);
           if (!room) {
@@ -249,7 +257,7 @@ function createServer(options = {}) {
           }
           const target = ws._role === 1 ? room.guest : room.host;
           if (target) {
-            sendJson(target, msg);
+            sendJson(target, { type: "back_to_select" });
           }
           break;
         }

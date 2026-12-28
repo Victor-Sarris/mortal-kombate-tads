@@ -131,3 +131,52 @@ test("Servidor WebSocket retransmite select_sync entre Host e Guest e limpa sala
     await new Promise((resolve) => instance.server.close(resolve));
   }
 });
+
+test("Servidor WebSocket restringe start_match e fx ao Host e sanitiza back_to_select", {
+  skip: !WebSocket ? "Dependencia server/node_modules/ws nao instalada" : false
+}, async () => {
+  const { createServer } = require(path.join(ROOT_DIR, "server/server.js"));
+  const instance = createServer({ heartbeatIntervalMs: 0, cleanupIntervalMs: 0 });
+  await new Promise((resolve) => instance.server.listen(0, "127.0.0.1", resolve));
+  const wsUrl = `ws://127.0.0.1:${instance.server.address().port}`;
+  const host = new WebSocket(wsUrl);
+  const guest = new WebSocket(wsUrl);
+  await Promise.all([
+    new Promise((r) => host.once("open", r)),
+    new Promise((r) => guest.once("open", r))
+  ]);
+  try {
+    const createdPromise = waitMessage(host, (m) => m.type === "room_created");
+    host.send(JSON.stringify({ type: "create_room" }));
+    const created = await createdPromise;
+    const hostReady = waitMessage(host, (m) => m.type === "room_ready");
+    const guestReady = waitMessage(guest, (m) => m.type === "room_ready");
+    guest.send(JSON.stringify({ type: "join_room", code: created.code }));
+    await Promise.all([hostReady, guestReady]);
+
+    const receivedByHost = [];
+    const hostBackPromise = waitMessage(host, (m) => {
+      receivedByHost.push(m);
+      return m.type === "back_to_select";
+    });
+    guest.send(JSON.stringify({ type: "start_match", p1Index: 0, p2Index: 1 }));
+    guest.send(JSON.stringify({ type: "fx", kind: "hit", x: 10, y: 20 }));
+    guest.send(JSON.stringify({ type: "back_to_select", injected: true }));
+
+    const backMsg = await hostBackPromise;
+    assert.deepEqual(backMsg, { type: "back_to_select" });
+    assert.equal(receivedByHost.some((m) => m.type === "start_match" || m.type === "fx"), false);
+
+    const guestStartPromise = waitMessage(guest, (m) => m.type === "start_match");
+    host.send(JSON.stringify({ type: "start_match", p1Index: 0, p2Index: 1, stageIndex: 0 }));
+    assert.equal((await guestStartPromise).type, "start_match");
+
+    const guestFxPromise = waitMessage(guest, (m) => m.type === "fx");
+    host.send(JSON.stringify({ type: "fx", kind: "hit", x: 120, y: 240 }));
+    assert.equal((await guestFxPromise).kind, "hit");
+  } finally {
+    host.close();
+    guest.close();
+    await new Promise((resolve) => instance.server.close(resolve));
+  }
+});
