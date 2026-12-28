@@ -87,6 +87,31 @@
       this._p2State = createFighterBarState();
       this._lastP1Wins = -1;
       this._lastP2Wins = -1;
+      this._lastP1Color = "";
+      this._lastP2Color = "";
+      this._lastP1Name = "";
+      this._lastP2Name = "";
+      this._p1SpecialCache = this._cacheSpecialBar(this.p1SpecialWrap);
+      this._p2SpecialCache = this._cacheSpecialBar(this.p2SpecialWrap);
+    }
+
+    _cacheSpecialBar(wrapEl) {
+      if (!wrapEl) {
+        return null;
+      }
+      const segs = Array.prototype.slice.call(wrapEl.querySelectorAll(".special-seg"));
+      const fills = segs.map(function (seg) {
+        return seg.querySelector(".special-seg-fill");
+      });
+      return {
+        wrap: wrapEl,
+        segs: segs,
+        fills: fills,
+        lastPcts: segs.map(function () {
+          return -1;
+        }),
+        lastFull: null
+      };
     }
 
     update(p1, p2, p1Wins, p2Wins) {
@@ -114,11 +139,13 @@
         true
       );
 
-      if (this.p1Core && p1.data.color) {
+      if (this.p1Core && p1.data.color && this._lastP1Color !== p1.data.color) {
         this.p1Core.style.backgroundColor = p1.data.color;
+        this._lastP1Color = p1.data.color;
       }
-      if (this.p2Core && p2.data.color) {
+      if (this.p2Core && p2.data.color && this._lastP2Color !== p2.data.color) {
         this.p2Core.style.backgroundColor = p2.data.color;
+        this._lastP2Color = p2.data.color;
       }
 
       const p1PortraitSrc =
@@ -133,16 +160,22 @@
       this._updatePortrait(this.p2Portrait, p2PortraitSrc, p2.characterMeta);
 
       this._updateSpecialBar(
-        this.p1SpecialWrap,
+        this._p1SpecialCache,
         (p1.specialEnergy || 0) / (p1.maxSpecial || 100)
       );
       this._updateSpecialBar(
-        this.p2SpecialWrap,
+        this._p2SpecialCache,
         (p2.specialEnergy || 0) / (p2.maxSpecial || 100)
       );
 
-      this.p1Label.textContent = p1.data.displayName;
-      this.p2Label.textContent = p2.data.displayName;
+      if (this.p1Label && this._lastP1Name !== p1.data.displayName) {
+        this.p1Label.textContent = p1.data.displayName;
+        this._lastP1Name = p1.data.displayName;
+      }
+      if (this.p2Label && this._lastP2Name !== p2.data.displayName) {
+        this.p2Label.textContent = p2.data.displayName;
+        this._lastP2Name = p2.data.displayName;
+      }
 
       const roundsToWin =
         (MK.GameManager && MK.GameManager.roundsToWin) || 2;
@@ -273,33 +306,32 @@
       }
     }
 
-    _updateSpecialBar(wrapEl, rawRatio) {
-      if (!wrapEl) {
+    _updateSpecialBar(cache, rawRatio) {
+      if (!cache || !cache.wrap) {
         return;
       }
       const ratio = Math.max(0.0, Math.min(1.0, rawRatio));
-      if (ratio >= 0.999) {
-        wrapEl.classList.add("is-full");
-      } else {
-        wrapEl.classList.remove("is-full");
+      const isFull = ratio >= 0.999;
+      if (cache.lastFull !== isFull) {
+        cache.wrap.classList.toggle("is-full", isFull);
+        cache.lastFull = isFull;
       }
-      const segs = wrapEl.querySelectorAll(".special-seg");
+      const segs = cache.segs;
       const total = segs.length || 3;
       const scaled = ratio * total;
 
       for (let i = 0; i < segs.length; i++) {
-        const seg = segs[i];
-        const fill = seg.querySelector(".special-seg-fill");
         const segFill = Math.max(0.0, Math.min(1.0, scaled - i));
         const pct = Math.round(segFill * 100);
+        if (cache.lastPcts[i] === pct) {
+          continue;
+        }
+        cache.lastPcts[i] = pct;
+        const fill = cache.fills[i];
         if (fill) {
           fill.style.width = pct + "%";
         }
-        if (segFill >= 0.999) {
-          seg.classList.add("is-ready");
-        } else {
-          seg.classList.remove("is-ready");
-        }
+        segs[i].classList.toggle("is-ready", segFill >= 0.999);
       }
     }
   }

@@ -95,7 +95,13 @@ async function networkFirst(request) {
     if (cached) {
       return cached;
     }
-    return caches.match("./index.html");
+    if (request.mode === "navigate") {
+      const fallback = await caches.match("./index.html");
+      if (fallback) {
+        return fallback;
+      }
+    }
+    return new Response("", { status: 503, statusText: "Offline" });
   }
 }
 
@@ -104,12 +110,16 @@ async function cacheFirst(request) {
   if (cached) {
     return cached;
   }
-  const response = await fetch(request);
-  if (response && response.ok && response.type === "basic") {
-    const cache = await caches.open(CACHE_NAME);
-    cache.put(request, response.clone());
+  try {
+    const response = await fetch(request);
+    if (response && response.ok && response.type === "basic") {
+      const cache = await caches.open(CACHE_NAME);
+      cache.put(request, response.clone());
+    }
+    return response;
+  } catch {
+    return new Response("", { status: 503, statusText: "Offline" });
   }
-  return response;
 }
 
 self.addEventListener("fetch", (event) => {
