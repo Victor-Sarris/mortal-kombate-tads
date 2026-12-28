@@ -1,6 +1,6 @@
 "use strict";
 
-const CACHE_NAME = "mortal-kode-v1";
+const CACHE_NAME = "mortal-kode-v2";
 
 /**
  * Núcleo leve (app shell) pré-cacheado na instalação.
