@@ -281,8 +281,9 @@
       if (!ctx) {
         return;
       }
-      const isSpecial = kind === "special";
-      const isKick = kind === "kick";
+      const k = String(kind);
+      const isSpecial = k === "special" || k === "super" || k.indexOf("sig_") === 0;
+      const isKick = k === "kick" || k === "sweep" || k === "air_kick" || k.indexOf("st:") === 0;
       const freq = isSpecial ? 720 : isKick ? 980 : 1350;
       const dur = isSpecial ? 0.14 : isKick ? 0.095 : 0.07;
       this._playNoiseBurst(ctx, dur, freq, isSpecial ? 0.08 : 0.05);
@@ -309,7 +310,7 @@
         return;
       }
       const now = ctx.currentTime;
-      const isHeavy = kind === "special" || kind === "kick";
+      const isHeavy = kind !== "punch" && kind !== "air_punch";
 
       // Impacto grave (punch/thud)
       const thud = ctx.createOscillator();
@@ -394,6 +395,127 @@
         osc.start(now);
         osc.stop(now + 0.3);
       }
+    }
+
+    // --- Efeitos dos golpes, itens e segredos ---
+
+    /** Nota simples com envelope; base dos efeitos abaixo. */
+    _tone(type, from, to, dur, vol, delay) {
+      const ctx = this._ensureContext();
+      if (!ctx) {
+        return;
+      }
+      const t = ctx.currentTime + (delay || 0);
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(from, t);
+      osc.frequency.exponentialRampToValueAtTime(Math.max(20, to), t + dur);
+      gain.gain.setValueAtTime(vol, t);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + dur + 0.02);
+    }
+
+    _noise(dur, freq, vol) {
+      const ctx = this._ensureContext();
+      if (ctx) {
+        this._playNoiseBurst(ctx, dur, freq, vol);
+      }
+    }
+
+    _melody(notes, step, type, vol, dur) {
+      for (let i = 0; i < notes.length; i++) {
+        this._tone(type, notes[i], notes[i], dur, vol, i * step);
+      }
+    }
+
+    playDenied() {
+      this._tone("square", 180, 120, 0.09, 0.035);
+    }
+
+    playTaunt() {
+      this._melody([392, 523, 440, 587], 0.07, "square", 0.028, 0.08);
+    }
+
+    playSuper() {
+      this._tone("sawtooth", 90, 760, 0.55, 0.11);
+      this._tone("square", 180, 1520, 0.55, 0.035);
+      this._noise(0.5, 900, 0.07);
+      this._tone("triangle", 1046, 1046, 0.4, 0.07, 0.5);
+    }
+
+    playBreaker() {
+      this._tone("square", 1200, 160, 0.26, 0.08);
+      this._noise(0.22, 2600, 0.12);
+      this._melody([659, 880, 1318], 0.05, "triangle", 0.06, 0.14);
+    }
+
+    playParry() {
+      this._tone("triangle", 1568, 2093, 0.18, 0.09);
+      this._tone("square", 2093, 2637, 0.1, 0.03, 0.03);
+      this._noise(0.05, 4200, 0.07);
+    }
+
+    playGlitch() {
+      for (let i = 0; i < 6; i++) {
+        this._tone("square", 200 + Math.random() * 1600, 120 + Math.random() * 900, 0.035, 0.04, i * 0.035);
+      }
+    }
+
+    playHeal() {
+      this._melody([523, 659, 784, 1046], 0.06, "triangle", 0.055, 0.16);
+    }
+
+    playThud(light) {
+      this._tone("triangle", light ? 110 : 150, 34, light ? 0.12 : 0.22, light ? 0.1 : 0.2);
+      this._noise(light ? 0.06 : 0.14, 320, light ? 0.06 : 0.14);
+    }
+
+    playCrash(light) {
+      this._noise(light ? 0.05 : 0.18, 1900, light ? 0.07 : 0.13);
+      if (!light) {
+        this._noise(0.09, 700, 0.12);
+        this._tone("square", 420, 90, 0.12, 0.04);
+      }
+    }
+
+    playItem(bad) {
+      this._melody(bad ? [330, 262, 196] : [784, 988, 1318], 0.06, "square", 0.035, 0.09);
+    }
+
+    playPopup() {
+      this._melody([1046, 1318, 1046, 1568], 0.075, "square", 0.045, 0.09);
+    }
+
+    playFinishHim() {
+      this._melody([196, 185, 174, 131], 0.17, "sawtooth", 0.075, 0.3);
+      this._tone("triangle", 65, 40, 1.1, 0.16);
+    }
+
+    playRumble() {
+      this._tone("sawtooth", 70, 38, 0.7, 0.09);
+      this._noise(0.6, 160, 0.15);
+    }
+
+    playHorn() {
+      for (let i = 0; i < 2; i++) {
+        this._tone("sawtooth", 311, 308, 0.3, 0.06, i * 0.36);
+        this._tone("sawtooth", 392, 388, 0.3, 0.06, i * 0.36);
+      }
+    }
+
+    playBell() {
+      [0, 0.75].forEach((d) => {
+        this._tone("triangle", 392, 390, 1.5, 0.055, d);
+        this._tone("sine", 987, 985, 1.0, 0.03, d);
+      });
+    }
+
+    playSecret() {
+      this._melody([523, 659, 784, 1046, 784, 1046, 1318], 0.08, "square", 0.045, 0.12);
     }
 
     playKO() {

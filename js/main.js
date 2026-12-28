@@ -75,6 +75,10 @@
             characterSelect.show();
             return;
           }
+          if (MK.Campaign.isActive()) {
+            game.openCampaign();
+            return;
+          }
           game.start();
           if (MK.NetworkManager && MK.NetworkManager.isHost()) {
             // Depois do start(): a arena aleatória já foi sorteada e vai igual para o P2
@@ -218,6 +222,9 @@
       }
       audio.toggle();
     });
+
+    MK.Extras.mount(audio);
+    MK.Secrets.init({ audio: audio, game: game, select: characterSelect });
 
     if (MK.FullscreenManager && typeof MK.FullscreenManager.init === "function") {
       MK.FullscreenManager.init({ renderer: renderer });

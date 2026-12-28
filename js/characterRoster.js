@@ -32,6 +32,31 @@
   }
 
   /**
+   * Quadros dos golpes novos (gancho, rasteira, chute baixo, machado, cruzado
+   * e provocação). Personagem sem essas pastas usa soco e chute no lugar.
+   */
+  const MOVE_FRAMES = Object.freeze({
+    uppercut: 3,
+    hook: 2,
+    taunt: 2,
+    lowkick: 2,
+    axe: 2,
+    sweep: 3,
+  });
+
+  function buildMoveFrames(characterId) {
+    const out = {};
+    Object.keys(MOVE_FRAMES).forEach(function (key) {
+      out[key] = buildFrames(characterId, key, MOVE_FRAMES[key]).map(
+        function (src) {
+          return src.replace(/\.png$/, ".webp");
+        },
+      );
+    });
+    return out;
+  }
+
+  /**
    * Personagens principais já com sprites reais em assets/personagens/.
    */
   const BASE_CHARACTERS = [
@@ -67,6 +92,7 @@
         victory: buildFrames("sarris", "victory", 5),
         defeat: buildFrames("sarris", "defeat", 5),
         projectile: buildFrames("sarris", "projectile", 1),
+        ...buildMoveFrames("sarris"),
       },
       playable: true,
     },
@@ -102,6 +128,7 @@
         victory: buildFrames("sabrina", "victory", 5),
         defeat: buildFrames("sabrina", "defeat", 5),
         projectile: buildFrames("sabrina", "projectile", 2),
+        ...buildMoveFrames("sabrina"),
       },
       skinName: "Original",
       skins: [
@@ -128,6 +155,7 @@
             victory: buildFrames("sabrina/skins/sombria", "victory", 5),
             defeat: buildFrames("sabrina/skins/sombria", "defeat", 5),
             projectile: buildFrames("sabrina/skins/sombria", "projectile", 2),
+            ...buildMoveFrames("sabrina/skins/sombria"),
           },
         },
       ],
@@ -165,6 +193,7 @@
         victory: buildFrames("isac", "victory", 5),
         defeat: buildFrames("isac", "defeat", 5),
         projectile: buildFrames("isac", "projectile", 2),
+        ...buildMoveFrames("isac"),
       },
       playable: true,
     },
@@ -200,6 +229,7 @@
         victory: buildFrames("jamily", "victory", 5),
         defeat: buildFrames("jamily", "defeat", 5),
         projectile: buildFrames("jamily", "projectile", 2),
+        ...buildMoveFrames("jamily"),
       },
       skinName: "Original",
       skins: [
@@ -225,6 +255,7 @@
             victory: buildFrames("jamily/skins/beatriz", "victory", 5),
             defeat: buildFrames("jamily/skins/beatriz", "defeat", 5),
             projectile: buildFrames("jamily/skins/beatriz", "projectile", 2),
+            ...buildMoveFrames("jamily/skins/beatriz"),
           },
         },
       ],
@@ -262,6 +293,7 @@
         victory: buildFrames("izaque", "victory", 5),
         defeat: buildFrames("izaque", "defeat", 5),
         projectile: buildFrames("izaque", "projectile", 2),
+        ...buildMoveFrames("izaque"),
       },
       playable: true,
     },
@@ -297,6 +329,7 @@
         victory: buildFrames("yasmim", "victory", 5),
         defeat: buildFrames("yasmim", "defeat", 5),
         projectile: buildFrames("yasmim", "projectile", 2),
+        ...buildMoveFrames("yasmim"),
       },
       skinName: "Original",
       skins: [
@@ -323,6 +356,7 @@
             victory: buildFrames("yasmim/skins/karate", "victory", 5),
             defeat: buildFrames("yasmim/skins/karate", "defeat", 5),
             projectile: buildFrames("yasmim/skins/karate", "projectile", 2),
+            ...buildMoveFrames("yasmim/skins/karate"),
           },
         },
       ],
@@ -360,6 +394,7 @@
         victory: buildFrames("pedro_lucas", "victory", 5),
         defeat: buildFrames("pedro_lucas", "defeat", 5),
         projectile: buildFrames("pedro_lucas", "projectile", 2),
+        ...buildMoveFrames("pedro_lucas"),
       },
       skinName: "Original",
       skins: [
@@ -386,6 +421,7 @@
             victory: buildFrames("pedro_lucas/skins/kimono", "victory", 5),
             defeat: buildFrames("pedro_lucas/skins/kimono", "defeat", 5),
             projectile: buildFrames("pedro_lucas/skins/kimono", "projectile", 2),
+            ...buildMoveFrames("pedro_lucas/skins/kimono"),
           },
         },
         {
@@ -411,6 +447,7 @@
             victory: buildFrames("pedro_lucas/skins/macaxera", "victory", 5),
             defeat: buildFrames("pedro_lucas/skins/macaxera", "defeat", 5),
             projectile: buildFrames("pedro_lucas/skins/macaxera", "projectile", 2),
+            ...buildMoveFrames("pedro_lucas/skins/macaxera"),
           },
         },
       ],
@@ -448,6 +485,7 @@
         victory: buildFrames("james", "victory", 5),
         defeat: buildFrames("james", "defeat", 5),
         projectile: buildFrames("james", "projectile", 2),
+        ...buildMoveFrames("james"),
       },
       skinName: "Original",
       skins: [
@@ -474,6 +512,7 @@
             victory: buildFrames("james/skins/dourado", "victory", 5),
             defeat: buildFrames("james/skins/dourado", "defeat", 5),
             projectile: buildFrames("james/skins/dourado", "projectile", 2),
+            ...buildMoveFrames("james/skins/dourado"),
           },
         },
       ],
@@ -549,6 +588,18 @@
     "projectile",
   ]);
 
+  /** Animações opcionais: não são herdadas pela skin, para não misturar roupas. */
+  const EXTRA_KEYS = Object.freeze(Object.keys(MOVE_FRAMES));
+
+  function addExtraFrames(target, anims) {
+    EXTRA_KEYS.forEach(function (key) {
+      if (Array.isArray(anims[key]) && anims[key].length > 0) {
+        target[key] = anims[key].slice();
+      }
+    });
+    return target;
+  }
+
   /**
    * Monta uma skin a partir do personagem base. A skin troca só a aparência
    * (imagens, cores e textos): os atributos de luta são sempre os do base.
@@ -564,6 +615,7 @@
           ? anims[key].slice()
           : base.animations[key];
     }
+    addExtraFrames(animations, anims);
     return Object.freeze(
       Object.assign({}, base, {
         skinIndex: skinIndex,
@@ -608,7 +660,7 @@
         specialDamage:
           stats.specialDamage !== undefined ? stats.specialDamage : 20,
       }),
-      animations: Object.freeze({
+      animations: Object.freeze(addExtraFrames({
         idle: Array.isArray(anims.idle) ? anims.idle.slice() : [],
         walk: Array.isArray(anims.walk) ? anims.walk.slice() : [],
         jump: Array.isArray(anims.jump) ? anims.jump.slice() : [],
@@ -621,7 +673,7 @@
         victory: Array.isArray(anims.victory) ? anims.victory.slice() : [],
         defeat: Array.isArray(anims.defeat) ? anims.defeat.slice() : [],
         projectile: Array.isArray(anims.projectile) ? anims.projectile.slice() : [],
-      }),
+      }, anims)),
       playable: raw.playable !== false,
       skinIndex: 0,
       skinId: "original",
@@ -635,6 +687,20 @@
     for (let i = 0; i < extras.length; i++) {
       skins.push(normalizeSkin(extras[i] || {}, entry, i + 1));
     }
+    // Skin secreta: o mesmo visual com defeito de vídeo (liberada no jogo)
+    skins.push(
+      Object.freeze(
+        Object.assign({}, entry, {
+          skinIndex: skins.length,
+          skinId: "glitch",
+          skinName: "Glitch",
+          fx: "glitch",
+          unlock: "glitch",
+          color: "#8a2be2",
+          accentColor: "#7dff8b",
+        }),
+      ),
+    );
     Object.freeze(skins);
     return Object.freeze(entry);
   }
@@ -662,6 +728,13 @@
   /** Skins disponíveis do personagem (a posição 0 é o visual padrão). */
   function getSkins(entry) {
     return entry && Array.isArray(entry.skins) ? entry.skins : [];
+  }
+
+  /** Skins que o jogador já pode usar (as secretas só depois de liberadas). */
+  function getUnlockedSkins(entry) {
+    return getSkins(entry).filter(function (skin) {
+      return !skin.unlock || Boolean(MK.Save && MK.Save.isUnlocked(skin.unlock));
+    });
   }
 
   /** Devolve o personagem já vestido com a skin; índice inválido cai no padrão. */
@@ -730,6 +803,7 @@
     all: all,
     getById: getById,
     getSkins: getSkins,
+    getUnlockedSkins: getUnlockedSkins,
     getSkin: getSkin,
     toFighterDataList: toFighterDataList,
     getGridSlots: getGridSlots,

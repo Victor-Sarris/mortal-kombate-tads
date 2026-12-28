@@ -4,7 +4,7 @@ Jogo de luta arcade 2D inspirado nos clássicos dos anos 90 com temática de **A
 
 > _"Do código ao combate. Que comece a batalha!"_
 
-**[Jogar agora no navegador (GitHub Pages)](https://www.google.com/search?q=https%3A%2F%2Fvictor-sarris.github.io%2Fmortal-kombate-tads%2F)**
+**[Jogar agora no navegador (GitHub Pages)](https://victor-sarris.github.io/mortal-kombate-tads/)**
 
 ---
 
@@ -18,6 +18,12 @@ Jogo de luta arcade 2D inspirado nos clássicos dos anos 90 com temática de **A
 - **Gerenciamento centralizado de estados e áudio** (`gameManager.js`, `game.js`, `audio.js`).
 - **Trilha sonora sorteada**: uma música na introdução e na seleção, outra a cada partida (`music.js`).
 - **Cenários personalizados** ambientados em locais do cotidiano universitário (`assets/cenarios/`).
+- **Combos e golpes exclusivos**: 3 combos, 3 especiais e 1 super por lutador, com quebra-combo, defesa perfeita e finalização (`moves.js`, `player.js`, `finishers.js`).
+- **Objetos e itens no mapa**: dá para quebrar, chutar no rival e pegar itens (`arenaObjects.js`).
+- **Cenários vivos**: dia, pôr do sol e noite, chuva, bichos, plateia e enfeites de época (`stageLife.js`).
+- **5 modos**: 2P local, CPU, Arcade (com chefão), Sobrevivência e Treino (`campaign.js`, `ai.js`).
+- **Extras**: lista de golpes, como jogar, 16 conquistas, recordes e opções (`extras.js`, `save.js`).
+- **Easter eggs** espalhados pelo jogo (`secrets.js`).
 
 ---
 
@@ -36,6 +42,8 @@ Jogo de luta arcade 2D inspirado nos clássicos dos anos 90 com temática de **A
 |  `07`  | **Pedro Lucas** | `assets/personagens/pedro_lucas/` | Macaxera          |   `235` / `525`   | `idle` (4), `walk` (6), `jump` (5), `crouch` (5), `block` (4), `punch` (6), `kick` (5), `special` (4), `hurt` (5), `defeat` (5), `victory` (5) |
 |  `08`  | **James**       | `assets/personagens/james/`       | Salada Flamejante |   `235` / `525`   | `idle` (4), `walk` (6), `jump` (5), `crouch` (5), `block` (4), `punch` (6), `kick` (5), `special` (4), `hurt` (5), `defeat` (5), `victory` (5) |
 
+Cada visual tem também os frames dos golpes novos, em `.webp`: `uppercut` (3), `hook` (2), `lowkick` (2), `axe` (2), `sweep` (3) e `taunt` (2).
+
 Cada pasta de lutador inclui ainda `portrait.png`, `preview.png`, `README.txt` e sprites de projétil em `projectile/` (prontos para futura integração de ataques à distância).
 
 ### Cenários (`assets/cenarios/`)
@@ -44,6 +52,7 @@ Cada pasta de lutador inclui ainda `portrait.png`, `preview.png`, `README.txt` e
 - **Estacionamento 02** — `estacionamento02.png`
 - **Biblioteca** — `biblioteca.png`
 - **Igreja** — `igreja.png`
+- **Sala 404** — `servidores.webp` (arena secreta, precisa ser liberada)
 - **Aleatório** — sorteia automaticamente uma das 4 arenas ao iniciar a partida.
 
 ### Trilha sonora (`assets/sonoros/`)
@@ -64,7 +73,8 @@ As listas, as chances e os volumes ficam no topo de [`js/music.js`](js/music.js)
 | **Iniciar (`PRESS START`)**                      | Clique, `Enter` ou `Espaço`           | Toque na tela                 |
 | **Selecionar lutador (P1 / P2)**                 | `WASD` (P1) · `Setas` (P2)            | Toque direto no card          |
 | **Confirmar seleção / Iniciar luta**             | `Enter` ou botão **LUTAR**            | Botão **LUTAR**               |
-| **Alternar modo (2P / CPU) e arena**             | Botões na tela / `C` / `Tab`          | Toque nos seletores           |
+| **Alternar modo de jogo / arena**                | Botões na tela / `Tab` / `C`          | Toque nos seletores           |
+| **Extras (golpes, conquistas, opções)**          | `X` ou botão **EXTRAS**               | Botão **EXTRAS**              |
 | **Pausar / Voltar**                              | `Esc`                                 | Botão `PAUSA`                 |
 | **Reiniciar após fim da partida**                | `Enter`                               | Botão `OK`                    |
 | **Alternar som** (tudo / só efeitos / desligado) | `M` ou botão **SOM**                  | Botão **SOM**                 |
@@ -78,9 +88,71 @@ As listas, as chances e os volumes ficam no topo de [`js/music.js`](js/music.js)
 | **Soco**                                    |       `F`       |     `J` ou `Numpad 1`     |   Botão `SOCO`   |
 | **Chute**                                   |       `G`       |     `K` ou `Numpad 2`     |  Botão `CHUTE`   |
 | **Defesa**                                  |       `H`       |     `L` ou `Numpad 3`     |   Botão `DEF`    |
-| **Golpe Especial** _(consome 1/3 da barra)_ |     `F + G`     | `J + K` ou `Numpad 1 + 2` |   Botão `ESP`    |
+| **Golpe Especial** _(consome 1/3 da barra)_ |  `E` ou `F + G` | `U`, `Numpad 0` ou `J + K` |   Botão `ESP`    |
+| **Super** _(barra cheia)_ / **Quebra-combo** |      `Q`       |     `I` ou `Numpad 5`     |  Botão `SUPER`   |
+| **Provocar**                                |       `R`       |     `O` ou `Numpad 4`     |   Botão `PROV`   |
 
-> O mapeamento físico completo das teclas está definido em [js/gameManager.js](https://www.google.com/search?q=js%2FgameManager.js) (`INPUT_MAP`) e processado por [js/input.js](https://www.google.com/search?q=js%2Finput.js).
+### Técnicas
+
+| Técnica             | Como fazer                                                                       |
+| :------------------ | :------------------------------------------------------------------------------- |
+| **Gancho**          | Baixo + soco. Joga o rival para cima e pega quem está pulando                    |
+| **Rasteira**        | Baixo + chute. Só dá para defender abaixado                                      |
+| **Agarrão**         | Soco + defesa juntos. Fura a defesa                                              |
+| **Dash**            | Dois toques rápidos para frente ou para trás                                     |
+| **Combo aéreo**     | Continue batendo no rival enquanto ele está no ar                                |
+| **Defesa perfeita** | Aperte a defesa na hora exata do golpe: não perde nada e desequilibra o rival    |
+| **Try / Catch**     | Apanhando num combo, aperte SUPER para escapar (gasta 2/3 da barra)              |
+| **Levantar rápido** | Caído, segure cima ou defesa                                                     |
+| **Finalização**     | No último round, quando aparecer **FINALIZA!**, aperte SUPER                     |
+
+### Combos, especiais e supers
+
+| Personagem | Combos | Frente + especial | Baixo + especial | Super |
+| :-- | :-- | :-- | :-- | :-- |
+| **Sarrís** | HELLO WORLD: soco › soco › chute<br>STACK OVERFLOW: soco › chute › ↓soco<br>COMMIT E PUSH: chute › chute › soco › soco › chute | COMMIT DIRETO | ESCALADA | DEPLOY EM PRODUÇÃO |
+| **Sabrina** | SELECT TUDO: soco › chute › chute<br>DROP TABLE: soco › soco › ↓soco<br>INNER JOIN: chute › soco › chute › soco | ALT + TAB | FIREWALL | INJEÇÃO DE SQL |
+| **Isac** | GIT CLONE: chute › soco › chute<br>SALTO DA RAPOSA: chute › chute › ↓soco<br>HOTFIX DE SEXTA: soco › soco › chute › soco › chute | BOTE DA RAPOSA | TRÊS CAUDAS | RAPOSA EM CHAMAS |
+| **Jamily** | IF / ELSE: soco › chute › soco<br>RAIZ QUADRADA: soco › soco › ↓chute<br>TRONCO E FOLHAS: chute › chute › soco › ↓soco | FORK | RAIZ DO SISTEMA | FORÇA BRUTA |
+| **Izaque** | LOOP WHILE: soco › soco › soco › soco › chute<br>DO / WHILE: chute › chute › chute<br>BREAK;: soco › chute › ↓soco | SCROLL INFINITO | BREAKPOINT | LOOP INFINITO |
+| **Yasmim** | SALTO DE LINHA: chute › chute › ↓chute<br>RECURSÃO: soco › soco › chute<br>BRASA VIVA: soco › chute › chute › ↓soco | CHUTE RECURSIVO | CALLBACK | SOBRECARGA RUBRA |
+| **Pedro Lucas** | TOMBO NO TERMINAL: soco › soco › ↓chute<br>RAIZ FORTE: chute › soco › ↓soco<br>MANDIOCA FRITA: soco › chute › soco › chute | ARROCHO | CHUVA DE MACAXERA | MACAXERA SUPREMA |
+| **James** | PRATO DO DIA: soco › soco › ↓soco<br>BANDEJÃO: chute › chute › soco<br>MOLHO ESPECIAL: soco › chute › chute › soco | FURA-FILA | MARMITA | RODÍZIO COMPLETO |
+
+O especial normal (sem direção) é a energia de cada lutador. A mesma lista está dentro do jogo em **EXTRAS › GOLPES**, no menu de pausa e no modo Treino.
+
+> O mapeamento físico completo das teclas está definido em [js/gameManager.js](js/gameManager.js) (`INPUT_MAP`) e processado por [js/input.js](js/input.js).
+
+---
+
+## Modos de Jogo
+
+- **2P Local** — dois jogadores no mesmo teclado.
+- **CPU** — contra o computador, em três dificuldades.
+- **Arcade (Torre do TCC)** — cinco rivais e o chefão **BUG.EXE**. Perdeu? Dá para continuar. Zerar libera segredos.
+- **Sobrevivência** — uma vida só, rivais sem fim. O jogo guarda o recorde.
+- **Treino** — energia e vida infinitas, dano na tela e boneco configurável no menu de pausa.
+- **Online** — sala com código, um contra um.
+
+## Objetos, Itens e Cenário
+
+- **Objetos:** cones, caixotes, lixeiras, vasos, isopor, livros, extintor e outros. Soco quebra, chute forte joga no rival.
+- **Itens:** cajuína (vida), café (velocidade), pendrive (uma barra), pato de borracha (força) e bug (inverte os controles de quem pegar).
+- **Cenário:** cada luta sorteia o horário e o clima. Em junho e dezembro as arenas ganham enfeites.
+- Dá para desligar objetos e itens em **EXTRAS › OPÇÕES**.
+
+<details>
+<summary>Easter eggs (contém spoiler)</summary>
+
+- Código clássico na tela inicial ou na seleção (`↑ ↑ ↓ ↓ ← → ← → B A`): libera a skin **Glitch** para todos.
+- Digitar `404` nos menus: libera a arena **Sala 404**.
+- Digitar `sudo` nos menus: liga e desliga o modo turbo.
+- Tocar 7 vezes no emblema **TADS** da tela inicial: o mesmo que o código clássico, para o celular.
+- Agachar do lado do caramelo: ele ganha carinho.
+- Na hora do **FINALIZA!**, provocar em vez de bater.
+- No console do navegador: `mk.help()`.
+
+</details>
 
 ---
 
@@ -154,6 +226,7 @@ mortal-kombate-tads/
 │   ├── welcome.css             # Tela inicial pixel-art
 │   ├── characterSelect.css     # Tela de seleção de lutadores e arenas
 │   ├── online.css              # Modal e badge do modo Multiplayer Online
+│   ├── extras.css              # Painel de extras e avisos de conquista
 │   ├── touchControls.css       # D-Pad e botões circulares em cruz para celular
 │   └── game.css                # Arena, HUD e layout de combate
 ├── js/
@@ -168,6 +241,17 @@ mortal-kombate-tads/
 │   ├── game.js                 # Loop da partida, rounds, timer 99s e pausa
 │   ├── player.js               # Máquina de estados, física e animações do lutador
 │   ├── input.js                # InputManager (teclado + entradas virtuais touch)
+│   ├── moves.js                # Combos, especiais, supers e falas de cada lutador
+│   ├── animator.js             # Escolhe o frame de cada golpe, queda e provocação
+│   ├── sprites.js              # Cache das imagens de objetos, itens e bichos
+│   ├── projectiles.js          # Projéteis e efeitos dos especiais
+│   ├── arenaObjects.js         # Objetos quebráveis e itens do mapa
+│   ├── stageLife.js            # Horário, clima, bichos, plateia e enfeites
+│   ├── finishers.js            # Finalizações
+│   ├── campaign.js             # Modos Arcade e Sobrevivência
+│   ├── extras.js               # Golpes, como jogar, conquistas, recordes e opções
+│   ├── secrets.js              # Easter eggs e avisos na tela
+│   ├── save.js                 # Progresso salvo no navegador
 │   ├── combat.js               # Regras de golpe, dano, hitstop e especial
 │   ├── collision.js            # Hitboxes, hurtboxes e empurrão entre lutadores
 │   ├── renderer.js             # Renderização no Canvas API, VFX e menu de pausa
@@ -185,7 +269,9 @@ mortal-kombate-tads/
     │   ├── biblioteca.png
     │   ├── estacionamento.png
     │   ├── estacionamento02.png
-    │   └── igreja.png
+    │   ├── igreja.png
+    │   └── servidores.webp     # Arena secreta
+    ├── objetos/                # Objetos, itens e bichos do cenário
     ├── sonoros/                # Músicas da introdução e das lutas (.mp3)
     └── personagens/
         ├── README.md
@@ -203,10 +289,11 @@ mortal-kombate-tads/
 
 ## Como Adicionar um Novo Personagem
 
-1. Siga o guia em [assets/personagens/README.md](https://www.google.com/search?q=assets%2Fpersonagens%2FREADME.md) para padronizar as subpastas de animação e frames numerados (`01.png`, `02.png`, ...).
+1. Siga o guia em [assets/personagens/README.md](assets/personagens/README.md) para padronizar as subpastas de animação e frames numerados (`01.png`, `02.png`, ...).
 2. Adicione `portrait.png` e `preview.png` em `assets/personagens/<nome>/`.
-3. Cadastre o novo lutador em [js/characterRoster.js](https://www.google.com/search?q=js%2FcharacterRoster.js) (ele ocupará automaticamente o próximo slot reservado da grade).
-4. Teste todas as animações, retratos e colisões no navegador.
+3. Cadastre o novo lutador em [js/characterRoster.js](js/characterRoster.js) (ele ocupará automaticamente o próximo slot reservado da grade).
+4. Para dar combos e golpes próprios, inclua uma entrada com o mesmo `id` em [js/moves.js](js/moves.js). Sem isso, ele usa um conjunto padrão.
+5. Teste todas as animações, retratos e colisões no navegador.
 
 ---
 
@@ -227,7 +314,7 @@ mortal-kombate-tads/
 
 ## Licença
 
-Este projeto utiliza **licenciamento duplo**, conforme detalhado em [license.md](https://www.google.com/search?q=license.md):
+Este projeto utiliza **licenciamento duplo**, conforme detalhado em [license.md](license.md):
 
 - **Código-fonte (`index.html`, `js/`, `css/`, `server/`):** licenciado sob a **Licença MIT**.
-- **Assets visuais e sonoros (`assets/`):** licenciados sob a **Creative Commons Atribuição-NãoComercial 4.0 Internacional ([CC BY-NC 4.0](https://www.google.com/search?q=https%3A%2F%2Fcreativecommons.org%2Flicenses%2Fby-nc%2F4.0%2Fdeed.pt-br))** — o uso comercial é proibido, exige-se atribuição aos autores e devem ser respeitados os direitos de imagem das pessoas retratadas nos personagens.
+- **Assets visuais e sonoros (`assets/`):** licenciados sob a **Creative Commons Atribuição-NãoComercial 4.0 Internacional ([CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/deed.pt-br))** — o uso comercial é proibido, exige-se atribuição aos autores e devem ser respeitados os direitos de imagem das pessoas retratadas nos personagens.

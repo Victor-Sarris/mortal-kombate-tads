@@ -201,10 +201,18 @@
       });
     }
 
+    /** Redesenha a seleção (ex.: depois de liberar um segredo). */
+    refresh() {
+      this._syncStageLabel();
+      this._buildGrid();
+      this._renderSelection();
+    }
+
     show() {
       if (this._active) {
         return;
       }
+      MK.GameManager.bossFight = false;
       this._active = true;
       this._transitioning = false;
       this._p1Locked = false;
@@ -350,8 +358,8 @@
             '<img class="cs-slot-img" alt="' + ch.name + '" decoding="async" />' +
             "</div>" +
             '<span class="cs-slot-code">' + ch.code + "</span>" +
-            (ch.skins.length > 1
-              ? '<span class="cs-slot-skins" aria-hidden="true">' + ch.skins.length + " SKINS</span>"
+            (MK.CharacterRoster.getUnlockedSkins(ch).length > 1
+              ? '<span class="cs-slot-skins" aria-hidden="true">' + MK.CharacterRoster.getUnlockedSkins(ch).length + " SKINS</span>"
               : "") +
             '<span class="cs-slot-mini-name">' + ch.name + "</span>" +
             '<span class="cs-slot-flash" aria-hidden="true"></span>' +
@@ -437,7 +445,8 @@
         return;
       }
       const entry = this._getPlayerEntry(playerNum);
-      const count = entry ? entry.skins.length : 0;
+      const unlocked = entry ? MK.CharacterRoster.getUnlockedSkins(entry) : [];
+      const count = unlocked.length;
       if (count < 2) {
         this._pulseError(
           playerNum,
@@ -448,7 +457,11 @@
       }
       this._skinChoice[playerNum].set(
         entry.id,
-        (entry.skinIndex + step + count) % count
+        unlocked[
+          (unlocked.findIndex(function (s) {
+            return s.skinIndex === entry.skinIndex;
+          }) + step + count) % count
+        ].skinIndex
       );
       if (this.audio && typeof this.audio.playMove === "function") {
         this.audio.playMove(playerNum);
@@ -527,7 +540,8 @@
         });
         stats.parentNode.insertBefore(row, stats.nextSibling);
       }
-      const hasSkins = Boolean(entry && entry.skins.length > 1);
+      const unlocked = entry ? MK.CharacterRoster.getUnlockedSkins(entry) : [];
+      const hasSkins = unlocked.length > 1;
       row.classList.toggle("is-hidden", !hasSkins);
       if (!hasSkins) {
         return;
@@ -535,7 +549,11 @@
       row.classList.toggle("is-locked", isLocked);
       row.style.setProperty("--skin-accent", entry.accentColor);
       row.querySelector(".cs-skin-label").textContent =
-        "SKIN " + (entry.skinIndex + 1) + "/" + entry.skins.length + " · " + entry.skinName;
+        "SKIN " +
+        (unlocked.findIndex(function (s) {
+          return s.skinIndex === entry.skinIndex;
+        }) + 1) +
+        "/" + unlocked.length + " · " + entry.skinName;
     }
 
     _handleSfxClick(event) {
@@ -660,6 +678,14 @@
       if (playableSlots.length === 0) {
         return;
       }
+      // Arcade e Sobrevivência: o caminho de rivais é sorteado agora
+      if (MK.GameManager.isCampaignMode()) {
+        const foe = MK.Campaign.begin(MK.GameManager.gameMode, this._gridData.slots[this._p1Slot].character.rosterIndex);
+        this._skinChoice[2].clear();
+        this._p2Slot = foe.index;
+        this._confirmPlayer(2);
+        return;
+      }
       let chosen = this._gridData.slots[this._p2Slot];
       if (!chosen || chosen.isReserved || chosen.slotIndex === this._p1Slot) {
         const others = playableSlots.filter(function (s) {
@@ -728,6 +754,15 @@
           event.stopPropagation();
           net.hideModal();
         }
+        return;
+      }
+      if (MK.Extras.isOpen()) {
+        return;
+      }
+      if (event.code === "KeyX" && !event.repeat) {
+        event.preventDefault();
+        const entry = this._getPlayerEntry(1);
+        MK.Extras.open("moves", entry ? entry.rosterIndex : 0);
         return;
       }
       // Não captura letras digitadas em campos de texto (ex.: código da sala online)
@@ -1177,6 +1212,7 @@
               '<img class="cs-preview-img" src="' + previewSrc + '" alt="' + ch.name + '" />';
           }
           artWrap.classList.add("has-real-img");
+          artWrap.classList.toggle("is-glitch", ch.fx === "glitch");
         } else {
           artWrap.innerHTML = createStandingPlaceholderSvg(
             ch.color,

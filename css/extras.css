@@ -1,0 +1,384 @@
+/* Painel de extras: golpes, manual, conquistas, recordes e opções */
+.mk-extras {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(8, 2, 4, 0.82);
+  color: #f8f0dc;
+  font-family: "Press Start 2P", "Courier New", monospace;
+}
+
+.mk-extras.is-hidden {
+  display: none;
+}
+
+.mk-extras-box {
+  width: 580px;
+  height: 322px;
+  display: flex;
+  flex-direction: column;
+  background: #1a1216;
+  border: 2px solid #b89b86;
+  border-bottom-color: #6b5649;
+  border-right-color: #6b5649;
+  box-shadow: inset 0 0 0 2px #42332a, 0 0 0 2px #141013, 4px 4px 0 #000;
+}
+
+.mk-extras-tabs {
+  display: flex;
+  gap: 3px;
+  padding: 8px 10px 0;
+  border-bottom: 2px solid #42332a;
+}
+
+.mk-extras button {
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.mk-extras-tab {
+  flex: 1;
+  padding: 6px 2px 5px;
+  font-size: 6.5px;
+  color: #a99bb8;
+  background: #120b0f;
+  border: 1px solid #42332a;
+  border-bottom: 0;
+}
+
+.mk-extras-tab.is-active {
+  color: #ffe259;
+  background: #332218;
+  border-color: #d9a441;
+}
+
+.mk-extras-body {
+  flex: 1;
+  min-height: 0;
+  padding: 10px 12px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #b89b86 #120b0f;
+}
+
+.mk-extras-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 12px;
+  font-size: 5.5px;
+  color: #8f82a3;
+  border-top: 2px solid #42332a;
+}
+
+.mk-extras-close {
+  padding: 4px 8px;
+  font-size: 6px;
+  color: #ffd782;
+  background: #2b0a0c;
+  border: 1px solid #b89b86;
+}
+
+.mk-extras-close:hover,
+.mk-opt:hover {
+  color: #fff;
+  background: #c84b11;
+}
+
+.mk-extras h3 {
+  margin: 0 0 5px;
+  font-size: 7px;
+  font-weight: 400;
+  color: var(--accent, #ffe259);
+}
+
+.mk-extras ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mk-extras i {
+  font-style: normal;
+}
+
+.mk-extras b {
+  font-weight: 400;
+}
+
+.mk-moves {
+  display: flex;
+  gap: 12px;
+}
+
+.mk-moves-chars {
+  display: grid;
+  grid-template-columns: repeat(2, 50px);
+  gap: 4px;
+  align-content: start;
+}
+
+.mk-moves-chars button {
+  padding: 2px;
+  background: #120b0f;
+  border: 1px solid #42332a;
+  color: #c8b6a6;
+}
+
+.mk-moves-chars img {
+  display: block;
+  width: 44px;
+  height: 38px;
+  object-fit: cover;
+  image-rendering: pixelated;
+}
+
+.mk-moves-chars span {
+  display: block;
+  margin-top: 3px;
+  font-size: 3.8px;
+  white-space: nowrap;
+}
+
+.mk-moves-chars .is-active {
+  border-color: #ffe259;
+  color: #ffe259;
+}
+
+.mk-moves-list {
+  flex: 1;
+}
+
+.mk-moves-list ul {
+  margin-bottom: 8px;
+}
+
+.mk-moves-list li {
+  display: grid;
+  grid-template-columns: 158px 1fr;
+  gap: 2px 8px;
+  padding: 4px 0;
+  font-size: 6px;
+  border-bottom: 1px solid #2c1f24;
+}
+
+.mk-moves-list li span {
+  color: #7ef9ff;
+}
+
+.mk-moves-list li i {
+  grid-column: 2;
+  color: #a99bb8;
+  font-size: 5.5px;
+}
+
+.mk-how {
+  display: grid;
+  gap: 10px;
+}
+
+.mk-how table,
+.mk-records {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 6.5px;
+}
+
+.mk-how th {
+  padding: 2px 4px 5px;
+  font-weight: 400;
+  color: #ffe259;
+  text-align: left;
+}
+
+.mk-how td,
+.mk-records td {
+  padding: 5px 4px;
+  border-bottom: 1px solid #2c1f24;
+}
+
+.mk-how td + td,
+.mk-records td + td {
+  color: #7ef9ff;
+}
+
+.mk-how li {
+  padding: 4px 0;
+  font-size: 6px;
+  line-height: 1.6;
+}
+
+.mk-how li b {
+  color: #ffb347;
+}
+
+.mk-records {
+  font-size: 8px;
+}
+
+.mk-records td {
+  padding: 7px 4px;
+}
+
+.mk-ach-count {
+  margin: 0 0 8px;
+  font-size: 7px;
+  color: #ffe259;
+}
+
+.mk-ach {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+}
+
+.mk-ach li {
+  display: grid;
+  grid-template-columns: 18px 1fr;
+  gap: 3px 6px;
+  padding: 6px;
+  background: #120b0f;
+  border: 1px solid #42332a;
+  color: #8f82a3;
+}
+
+.mk-ach li b {
+  font-size: 6px;
+}
+
+.mk-ach li i {
+  grid-column: 2;
+  font-size: 5px;
+  line-height: 1.5;
+}
+
+.mk-ach-ico {
+  grid-row: span 2;
+  font-size: 12px;
+}
+
+.mk-ach .is-done {
+  color: #f8f0dc;
+  background: #332218;
+  border-color: #d9a441;
+}
+
+.mk-ach .is-done .mk-ach-ico,
+.mk-ach .is-done b {
+  color: #ffe259;
+}
+
+.mk-options {
+  display: grid;
+  gap: 7px;
+}
+
+.mk-opt {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 10px;
+  padding: 9px 10px;
+  text-align: left;
+  font-size: 7px;
+  color: #f8f0dc;
+  background: #120b0f;
+  border: 1px solid #6b5649;
+}
+
+.mk-opt i {
+  font-size: 5.5px;
+  color: #a99bb8;
+}
+
+.mk-opt span {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  align-self: center;
+  color: #7dff8b;
+}
+
+.mk-opt[aria-pressed="false"] span {
+  color: #ff8a80;
+}
+
+.mk-opt.is-danger {
+  display: block;
+  color: #ff8a80;
+  border-color: #7c0d14;
+}
+
+
+/* Aviso de conquista ou segredo */
+.mk-toast {
+  position: absolute;
+  bottom: 10px;
+  left: 50%;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 8px 14px;
+  text-align: center;
+  white-space: nowrap;
+  color: #fff6d6;
+  font-family: "Press Start 2P", "Courier New", monospace;
+  font-size: 8px;
+  background: #1a1216;
+  border: 2px solid #ffe259;
+  box-shadow: 0 0 0 2px #141013, 4px 4px 0 #000;
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, 18px);
+  transition: transform 180ms steps(5), opacity 180ms steps(5);
+}
+
+.mk-toast.is-visible {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+.mk-toast b {
+  font-weight: 400;
+  font-size: 6px;
+  color: #7dff8b;
+}
+
+/* Arcade: telas cheias sem as barras de vida */
+#hud.is-screen .health-bar-wrap,
+#hud.is-screen .hud-meta {
+  display: none;
+}
+
+/* Prévia da skin secreta na seleção */
+@keyframes mk-glitch-preview {
+  0%, 100% { filter: hue-rotate(200deg) saturate(1.6); transform: translateX(0); }
+  30% { filter: hue-rotate(90deg) saturate(2); transform: translateX(-2px); }
+  60% { filter: hue-rotate(260deg) contrast(1.4); transform: translateX(3px); }
+}
+
+@keyframes mk-glitch-portrait {
+  0%, 100% { filter: hue-rotate(210deg) saturate(1.8) contrast(1.2); }
+  40% { filter: hue-rotate(90deg) saturate(2.2); }
+  70% { filter: hue-rotate(280deg) contrast(1.6); }
+}
+
+.portrait-img.is-glitch {
+  animation: mk-glitch-portrait 0.6s steps(3) infinite;
+}
+
+.cs-preview-art.is-glitch .cs-preview-img {
+  animation: mk-glitch-preview 0.5s steps(3) infinite;
+}
+
+/* Com o painel aberto, os botões de toque não ficam por cima */
+body.mk-extras-open .mk-touch-layer {
+  display: none !important;
+}
+
+/* O emblema precisa receber toques (segredo da tela inicial) */
+.welcome-emblem-tads {
+  z-index: 6;
+}
