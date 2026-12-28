@@ -24,6 +24,9 @@ Jogo de luta arcade 2D inspirado nos clássicos dos anos 90 com temática de **A
 - **5 modos**: 2P local, CPU, Arcade (com chefão), Sobrevivência e Treino (`campaign.js`, `ai.js`).
 - **Extras**: lista de golpes, como jogar, 16 conquistas, recordes e opções (`extras.js`, `save.js`).
 - **Easter eggs** espalhados pelo jogo (`secrets.js`).
+- **Suporte a controle (Gamepad API)** plug-and-play para P1 e P2, funcionando em paralelo com teclado e touch, com avisos na tela ao conectar/desconectar (`gamepad.js`).
+- **Multiplayer online 1v1 sincronizado**: seleção de lutador e skin em tempo real também para o Jogador 2 (Guest), com heartbeat WebSocket e limpeza automática de salas inativas (`network.js`, `server/server.js`).
+- **Testes automatizados e CI**: suíte em Node.js validando combate, colisões, movesets, online, sintaxe e assets (`tests/`, `.github/workflows/tests.yml`).
 
 ---
 
@@ -91,6 +94,24 @@ As listas, as chances, os volumes e o trecho que se repete em cada faixa ficam n
 | **Golpe Especial** _(consome 1/3 da barra)_ |  `E` ou `F + G` | `U`, `Numpad 0` ou `J + K` |   Botão `ESP`    |
 | **Super** _(barra cheia)_ / **Quebra-combo** |      `Q`       |     `I` ou `Numpad 5`     |  Botão `SUPER`   |
 | **Provocar**                                |       `R`       |     `O` ou `Numpad 4`     |   Botão `PROV`   |
+
+### Controle (Gamepad API — Xbox / PlayStation / genéricos)
+
+Controles USB/Bluetooth funcionam de forma plug-and-play para **P1** e **P2**, em paralelo com teclado e touch ([`js/gamepad.js`](js/gamepad.js)).
+
+| Controle | Na Luta | Nos Menus / Seleção |
+| :--- | :--- | :--- |
+| **D-Pad / Analógico Esq.** | Mover / Pular / Agachar | Navegar (com repetição suave) |
+| **X / Quadrado** | Soco | Confirmar lutador |
+| **A / X (PS)** | Chute | Confirmar / Iniciar |
+| **B / Círculo** | Defesa | Desfazer / Voltar / Fechar |
+| **Y / Triângulo** | Golpe Especial | Trocar Skin |
+| **RB / R1** | Defesa (ombro) | Trocar Arena |
+| **LB / L1** | Agarrão (Soco + Defesa) | Trocar Modo (2P / CPU / Arcade / Sobrevivência / Treino) |
+| **RT / R2** | Super / Quebra-combo | Trocar Arena |
+| **LT / L2** | Provocar | — |
+| **Start / Options** | Pausar (ou Reiniciar no fim da luta) | Iniciar / Lutar |
+| **Back / Select / Share** | Voltar (no fim da luta) | Voltar / Abrir Como Jogar |
 
 ### Técnicas
 
@@ -190,7 +211,25 @@ npm install
 npm start
 ```
 
-Depois clique em **ONLINE** na tela de seleção de personagens para criar ou entrar em uma sala com código de 4 caracteres. Para publicar o servidor na nuvem com `wss://` (Fly.io em São Paulo, Render ou Railway), siga o passo a passo em [`server/README.md`](server/README.md).
+Depois clique em **ONLINE** na tela de seleção de personagens para criar ou entrar em uma sala com código de 4 caracteres. Tanto o **Host (P1)** quanto o **Guest (P2)** podem escolher lutador, trocar skin e confirmar/desfazer em tempo real (a partida inicia assim que ambos confirmam). O servidor mantém heartbeat WebSocket (`ping`/`pong` a cada 30s) e remove automaticamente salas ociosas (15 min aguardando Guest / 30 min sem atividade). Para publicar o servidor na nuvem com `wss://` (Fly.io em São Paulo, Render ou Railway), siga o passo a passo em [`server/README.md`](server/README.md).
+
+---
+
+## Testes Automatizados
+
+O projeto possui uma suíte em Node.js (`node:test`, sem dependências externas para os testes de jogo) validando combate, colisões, movesets, online e integridade de sintaxe/assets (`.webp`, cenários e músicas).
+
+### Como executar (Node.js 18+)
+
+```bash
+# Instala a dependência ws (necessária apenas para o teste real do servidor WebSocket)
+npm --prefix server install
+
+# Roda toda a suíte
+node --test tests/*.test.js
+```
+
+> Os testes também rodam automaticamente via **GitHub Actions** ([`.github/workflows/tests.yml`](.github/workflows/tests.yml)) em todo `push` e `Pull Request` nas branches `main` e `develop`.
 
 ---
 
@@ -212,11 +251,20 @@ Para consultar ou personalizar o mapeamento completo das teclas de combate (soco
 
 ```text
 mortal-kombate-tads/
+├── .github/workflows/
+│   └── tests.yml               # CI (GitHub Actions) rodando testes em push e PR
 ├── index.html                  # Estrutura principal, SVGs pixel-art e scripts
 ├── license.md                  # Licenciamento duplo (MIT + CC BY-NC 4.0)
 ├── README.md                   # Documentação principal
+├── tests/                      # Testes automatizados em Node.js (node:test)
+│   ├── helpers.js              # Loader isolado dos módulos do jogo
+│   ├── combat.test.js          # Regras de combate, defesa, cancel e scaling
+│   ├── collision.test.js       # Hitboxes e colisão com o chão
+│   ├── moves.test.js           # Movesets, combos e frame data
+│   ├── online.test.js          # Sincronização select_sync e limpeza de salas
+│   └── assets.test.js          # Sintaxe JS e integridade de WebP/cenários/MP3
 ├── server/
-│   ├── server.js               # Servidor WebSocket (Node.js + ws) para salas 1v1
+│   ├── server.js               # Servidor WebSocket (Node.js + ws), heartbeat e limpeza de salas
 │   ├── package.json            # Dependências do servidor
 │   ├── Dockerfile              # Imagem pronta para deploy em nuvem
 │   ├── fly.toml                # Configuração Fly.io (região São Paulo - gru)
@@ -240,7 +288,8 @@ mortal-kombate-tads/
 │   ├── roster.js               # Fallback legado de elenco
 │   ├── game.js                 # Loop da partida, rounds, timer 99s e pausa
 │   ├── player.js               # Máquina de estados, física e animações do lutador
-│   ├── input.js                # InputManager (teclado + entradas virtuais touch)
+│   ├── input.js                # InputManager (teclado + entradas virtuais touch/gamepad)
+│   ├── gamepad.js              # Suporte plug-and-play a controles (Gamepad API) P1/P2
 │   ├── moves.js                # Combos, especiais, supers e falas de cada lutador
 │   ├── animator.js             # Escolhe o frame de cada golpe, queda e provocação
 │   ├── sprites.js              # Cache das imagens de objetos, itens e bichos
