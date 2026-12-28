@@ -43,7 +43,7 @@
       this.root.appendChild(title);
       this.root.appendChild(text);
       this.root.classList.add("is-visible");
-      if (this.audio) {
+      if (this.audio && !t.quiet) {
         this.audio.playSecret();
       }
       window.setTimeout(function () {

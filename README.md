@@ -60,7 +60,7 @@ Cada pasta de lutador inclui ainda `portrait.png`, `preview.png`, `README.txt` e
 - **Introdução e seleção:** `8-bit_track.mp3` (70% de chance) ou `music_introduction.mp3` (30%).
 - **Luta:** `battle1.mp3`, `battle2.mp3` ou `asphalt-authority-batte3.mp3`, com a mesma chance e sem repetir a da partida anterior.
 
-As listas, as chances e os volumes ficam no topo de [`js/music.js`](js/music.js).
+As listas, as chances, os volumes e o trecho que se repete em cada faixa ficam no topo de [`js/music.js`](js/music.js). Os sons de impacto (soco, chute, gancho, agarrão, defesa, queda...) são criados pelo próprio jogo em [`js/hitSounds.js`](js/hitSounds.js), sem arquivos.
 
 ---
 
@@ -77,7 +77,7 @@ As listas, as chances e os volumes ficam no topo de [`js/music.js`](js/music.js)
 | **Extras (golpes, conquistas, opções)**          | `X` ou botão **EXTRAS**               | Botão **EXTRAS**              |
 | **Pausar / Voltar**                              | `Esc`                                 | Botão `PAUSA`                 |
 | **Reiniciar após fim da partida**                | `Enter`                               | Botão `OK`                    |
-| **Alternar som** (tudo / só efeitos / desligado) | `M` ou botão **SOM**                  | Botão **SOM**                 |
+| **Alternar som** (tudo / só efeitos / desligado) | `M` ou botão **SOM** (na luta, pause antes) | Botão **SOM** ou menu de pausa |
 | **Alternar Tela Cheia**                          | `Alt + Enter` ou botão **TELA CHEIA** | Botão **TELA CHEIA** / `TELA` |
 
 ### Combate
@@ -260,7 +260,8 @@ mortal-kombate-tads/
 │   ├── network.js              # Cliente WebSocket e sincronização Online 1v1
 │   ├── touchControls.js        # Controles multi-toque para dispositivos móveis
 │   ├── fullscreen.js           # Tela cheia cross-platform (PC, Android e iOS)
-│   ├── music.js                # Trilha sonora: sorteio por peso, volume e transições
+│   ├── music.js                # Trilha sonora: sorteio por peso, volume, repetição e retomada
+│   ├── hitSounds.js            # Sons de impacto dos golpes
 │   └── audio.js                # Sintetizador Web Audio (efeitos e feedback sonoro)
 └── assets/
     ├── favicon.ico

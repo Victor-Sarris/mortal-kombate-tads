@@ -206,7 +206,9 @@
       }
     };
 
-    // M alterna o som em qualquer tela, inclusive durante a luta
+    // M alterna o som. Durante a luta só vale com o jogo pausado: a tecla fica
+    // colada no J/K/L do P2 e um esbarrão desligava a música no meio do round.
+    let warnedAboutSound = false;
     window.addEventListener("keydown", function (event) {
       const tag = event.target && event.target.tagName;
       if (
@@ -218,6 +220,13 @@
         tag === "INPUT" ||
         tag === "TEXTAREA"
       ) {
+        return;
+      }
+      if (game.isFighting()) {
+        if (!warnedAboutSound) {
+          warnedAboutSound = true;
+          MK.Toasts.show({ title: "SOM", text: "PAUSE COM ESC PARA MUDAR", quiet: true });
+        }
         return;
       }
       audio.toggle();
