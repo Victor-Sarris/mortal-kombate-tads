@@ -21,7 +21,7 @@ function createServer(options = {}) {
   const rooms = new Map();
 
   function generateRoomCode() {
-    for (let attempt = 0; attempt < 100; attempt++) {
+    for (let attempt = 0; attempt < 200; attempt++) {
       let code = "";
       for (let i = 0; i < 4; i++) {
         code += CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)];
@@ -30,7 +30,15 @@ function createServer(options = {}) {
         return code;
       }
     }
-    return String(Date.now()).slice(-4);
+    // Fallback garantido sem colisão (estende para 5 caracteres se o espaço de 4 estiver saturado)
+    let fallback;
+    do {
+      fallback = "";
+      for (let i = 0; i < 5; i++) {
+        fallback += CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)];
+      }
+    } while (rooms.has(fallback));
+    return fallback;
   }
 
   function sendJson(ws, payload) {
@@ -117,7 +125,8 @@ function createServer(options = {}) {
     res.end("Mortal-Kode WebSocket Server ativo. Conecte via ws://");
   });
 
-  const wss = new WebSocketServer({ server });
+  const maxPayload = options.maxPayload ?? 64 * 1024;
+  const wss = new WebSocketServer({ server, maxPayload });
 
   wss.on("connection", (ws) => {
     ws._roomCode = null;

@@ -582,6 +582,7 @@
       this.roundNum += 1;
       this._fightCuePlayed = false;
       this._hitstopTimer = 0.0;
+      this._roundDamaged = { p1: false, p2: false };
       this.projectiles = [];
       this.roundTimer = WORLD.ROUND_TIME;
       this.paused = false;
@@ -723,8 +724,16 @@
       });
     }
 
-    _onBlocked(_fighter, detail) {
+    _onBlocked(fighter, detail) {
       const info = detail && typeof detail === "object" ? detail : {};
+      if (fighter && !info.perfect && (info.damage > 0 || fighter.health < fighter.data.maxHealth)) {
+        if (this._roundDamaged) {
+          this._roundDamaged[fighter === this.p1 ? "p1" : "p2"] = true;
+        }
+        if (this._isLocalHuman(fighter) && this._matchStats) {
+          this._matchStats.tookDamage = true;
+        }
+      }
       if (this.audio && typeof this.audio.playBlock === "function") {
         this.audio.playBlock();
       }
@@ -759,6 +768,9 @@
         t.combo = info.comboCount | 0;
         t.total = info.comboDamage | 0;
         t.idle = 0.0;
+      }
+      if (info.defender && this._roundDamaged) {
+        this._roundDamaged[info.defender === this.p1 ? "p1" : "p2"] = true;
       }
       if (info.defender && this._isLocalHuman(info.defender) && this._matchStats) {
         this._matchStats.tookDamage = true;
@@ -1141,10 +1153,13 @@
       } else {
         this.p2Wins += 1;
       }
-      if (winner.health >= winner.data.maxHealth && !MK.Campaign.isActive()) {
+      const sideKey = winner === this.p1 ? "p1" : "p2";
+      const tookDamageInRound = Boolean(this._roundDamaged && this._roundDamaged[sideKey]);
+      const isPerfect = winner.health >= winner.data.maxHealth && !tookDamageInRound;
+      if (isPerfect && !MK.Campaign.isActive()) {
         this._present({ type: "perfect", side: this._sideOf(winner) });
       }
-      if (winner.health >= winner.data.maxHealth && this._isLocalHuman(winner)) {
+      if (isPerfect && this._isLocalHuman(winner)) {
         MK.Save.award("sem_bugs");
       }
       void loser;

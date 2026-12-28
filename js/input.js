@@ -123,6 +123,17 @@
     }
 
     _handleKeyDown(event) {
+      const target = event.target;
+      const tag = target && target.tagName;
+      if (
+        tag === "INPUT" ||
+        tag === "TEXTAREA" ||
+        tag === "SELECT" ||
+        (target && target.isContentEditable)
+      ) {
+        return;
+      }
+
       const code = event.code;
       if (!this._codeToActions.has(code)) {
         return;
