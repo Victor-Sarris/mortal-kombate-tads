@@ -253,3 +253,32 @@ test("Service Worker separa cache de app e midia, limpa versoes antigas e respei
   assert.equal(navOffline.status, 200);
   assert.equal(navOffline.body, "shell");
 });
+
+test("Renderer._drawTraining exibe frame advantage com cores semanticas", () => {
+  const { MK } = loadGameModules(["js/renderer.js"]);
+  const drawn = [];
+  MK.Sprites = {
+    text: (_ctx, text, _x, _y, opts) => drawn.push({ text, color: opts.color })
+  };
+  const ctx = { save() {}, restore() {}, fillRect() {}, fillStyle: "" };
+  const renderer = Object.create(MK.Renderer.prototype);
+
+  renderer._drawTraining(ctx, { last: 8, combo: 1, total: 8, frameAdv: 5 });
+  assert.equal(drawn[1].text, "ADV +5F");
+  assert.equal(drawn[1].color, "#55ff88");
+
+  drawn.length = 0;
+  renderer._drawTraining(ctx, { last: 8, combo: 0, total: 0, frameAdv: -4 });
+  assert.equal(drawn[1].text, "ADV -4F");
+  assert.equal(drawn[1].color, "#ff6b6b");
+
+  drawn.length = 0;
+  renderer._drawTraining(ctx, { last: 8, combo: 1, total: 8, frameAdv: 0 });
+  assert.equal(drawn[1].text, "ADV 0F");
+  assert.equal(drawn[1].color, "#ffe066");
+
+  drawn.length = 0;
+  renderer._drawTraining(ctx, { last: 0, combo: 0, total: 0, frameAdv: null });
+  assert.equal(drawn[1].text, "ADV --");
+  assert.equal(drawn[1].color, "#7ef9ff");
+});

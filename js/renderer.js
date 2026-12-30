@@ -644,9 +644,27 @@
     _drawTraining(ctx, t) {
       ctx.save();
       ctx.fillStyle = "rgba(12, 6, 14, 0.72)";
-      ctx.fillRect(178, 338, 284, 18);
+      ctx.fillRect(142, 338, 356, 18);
       ctx.restore();
-      MK.Sprites.text(ctx, "GOLPE " + t.last + " · COMBO " + t.combo + " · DANO " + t.total, 320, 348, { size: 7, color: "#7ef9ff", outline: false });
+      let advText = "--";
+      let advColor = "#7ef9ff";
+      if (typeof t.frameAdv === "number" && Number.isFinite(t.frameAdv)) {
+        advText = (t.frameAdv > 0 ? "+" : "") + t.frameAdv + "F";
+        advColor = t.frameAdv > 0 ? "#55ff88" : t.frameAdv < 0 ? "#ff6b6b" : "#ffe066";
+      }
+      MK.Sprites.text(
+        ctx,
+        "GOLPE " + t.last + " · COMBO " + t.combo + " · DANO " + t.total,
+        152,
+        348,
+        { size: 7, align: "left", color: "#7ef9ff", outline: false }
+      );
+      MK.Sprites.text(ctx, "ADV " + advText, 488, 348, {
+        size: 7,
+        align: "right",
+        color: advColor,
+        outline: false
+      });
     }
 
     /** Escurece tudo menos quem soltou o super. */

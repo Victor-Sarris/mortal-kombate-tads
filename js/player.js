@@ -72,6 +72,7 @@
 
       this.isCrouchBlocking = false;
       this.blockstunTimer = 0.0;
+      this._pushbackAttacker = null;
       this.hurtDuration = MK.Combat ? MK.Combat.CONSTANTS.HURT_DURATION : 0.28;
       this.comboCount = 0;
       this.comboDamage = 0;
@@ -409,6 +410,31 @@
       return { minX: minX, maxX: maxX };
     }
 
+    _transferCornerPushback(pushOut, speed) {
+      const attacker = this._pushbackAttacker;
+      this._pushbackAttacker = null;
+      if (
+        !attacker ||
+        attacker === this ||
+        speed <= 0.0 ||
+        !attacker.isOnFloor ||
+        attacker.launched ||
+        attacker.state === State.KO ||
+        attacker.state === State.HURT ||
+        attacker.state === State.DOWN ||
+        (this.state !== State.BLOCK && (this.state !== State.HURT || this.launched))
+      ) {
+        return;
+      }
+      const dx = attacker.x - this.x;
+      if (Math.abs(dx) >= 1.0 && Math.sign(dx) !== pushOut) {
+        return;
+      }
+      if (attacker.velocity.x * pushOut < speed) {
+        attacker.velocity.x = pushOut * speed;
+      }
+    }
+
     _clampToArena(floor, halfW) {
       const bounds = this._getArenaBounds(floor, halfW);
       this._arenaBounds = bounds;
@@ -416,6 +442,7 @@
         const c = MK.Combat.CONSTANTS;
         const side = this.x <= bounds.minX ? -1 : 1;
         this.wallBounce = false;
+        this._pushbackAttacker = null;
         this.x = side < 0 ? bounds.minX : bounds.maxX;
         this.velocity.x = -side * c.WALL_BOUNCE_X;
         this.velocity.y = c.WALL_BOUNCE_Y;
@@ -426,11 +453,13 @@
       if (this.x < bounds.minX) {
         this.x = bounds.minX;
         if (this.velocity.x < 0.0) {
+          this._transferCornerPushback(1, -this.velocity.x);
           this.velocity.x = 0.0;
         }
       } else if (this.x > bounds.maxX) {
         this.x = bounds.maxX;
         if (this.velocity.x > 0.0) {
+          this._transferCornerPushback(-1, this.velocity.x);
           this.velocity.x = 0.0;
         }
       }
@@ -1293,6 +1322,7 @@
           MK.Combat.computeBlockstun(blockSpec)
         );
         this.velocity.x = fromDir * c.BLOCK_KNOCKBACK_X;
+        this._pushbackAttacker = !info.projectile && !isThrow && attacker && attacker !== this ? attacker : null;
         this._emit("blocked", {
           kind: kind,
           damage: chipDmg,
@@ -1300,6 +1330,7 @@
           shake: 2.0,
           x: impactX,
           y: impactY,
+          projectile: Boolean(info.projectile),
           attacker: attacker,
           defender: this
         });
@@ -1351,6 +1382,7 @@
         } else {
           this.velocity.x = fromDir * (hit.kbX !== undefined ? hit.kbX : c.HIT_KNOCKBACK_X);
           this.velocity.y = hit.kbY !== undefined ? hit.kbY : c.HIT_KNOCKBACK_Y;
+          this._pushbackAttacker = !info.projectile && !isThrow && attacker && attacker !== this ? attacker : null;
         }
       }
       this.hitBySuper = isSuper;
@@ -1369,6 +1401,7 @@
         damage: dmg,
         comboCount: this.comboCount,
         comboDamage: this.comboDamage,
+        projectile: Boolean(info.projectile),
         attacker: attacker,
         defender: this
       });
@@ -1428,6 +1461,9 @@
         this.comboCount = 0;
         this.comboDamage = 0;
         this.hitBySuper = false;
+      }
+      if (newState !== State.BLOCK && newState !== State.HURT) {
+        this._pushbackAttacker = null;
       }
     }
 

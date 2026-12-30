@@ -313,3 +313,79 @@ test("Fighter bloqueia cancelamento e kara-cancel para especial sem barra de ene
   assert.equal(p1.attackId, firstAttackId + 1);
   assert.equal(p1.attackKind, "special");
 });
+
+test("Corner pushback transfere recuo ao atacante no canto em defesa/acerto no chao, mas nao em projetil ou launch", () => {
+  const { MK: fullMK } = loadGameModules([
+    "js/collision.js",
+    "js/moves.js",
+    "js/combat.js",
+    "js/player.js"
+  ]);
+
+  const floor = { left: -320, right: 960, top: 300 };
+  const data = { id: "sarris", maxHealth: 100, walkSpeed: 230, jumpForce: 520, punchDamage: 8, kickDamage: 12, specialDamage: 20 };
+  const noopInput = {
+    isActionPressed: () => false,
+    isActionJustPressedPhysics: () => false,
+    isActionJustPressedProcess: () => false
+  };
+  const blockInput = {
+    isActionPressed: (a) => a.endsWith("_block"),
+    isActionJustPressedPhysics: () => false,
+    isActionJustPressedProcess: () => false
+  };
+
+  // 1. Canto esquerdo: defensor bloqueia no canto -> atacante (a direita) e empurrado para +X
+  const attackerL = new fullMK.Fighter(noopInput);
+  const defenderL = new fullMK.Fighter(blockInput);
+  attackerL.setup(data, "p1_", -1);
+  defenderL.setup(data, "p2_", 1);
+  attackerL.opponent = defenderL;
+  defenderL.opponent = attackerL;
+  defenderL.x = 40; defenderL.y = 252; defenderL.isOnFloor = true;
+  attackerL.x = 88; attackerL.y = 252; attackerL.isOnFloor = true;
+  defenderL.enterState(fullMK.FighterState.BLOCK);
+  defenderL.stateTime = 0.25;
+  attackerL.enterState(fullMK.FighterState.ATTACK);
+  const punchSpec = fullMK.Combat.buildAttackSpec("punch", data);
+  const resBlock = defenderL.takeHit(8, -1, { kind: "punch", spec: punchSpec, hit: fullMK.Combat.makeHit(punchSpec, true), attacker: attackerL });
+  assert.equal(resBlock, "blocked");
+  defenderL.physicsProcess(1 / 60, floor);
+  assert.equal(defenderL.x, 40);
+  assert.ok(attackerL.velocity.x > 0, "Atacante deve ser empurrado para longe do canto esquerdo");
+  assert.equal(defenderL._pushbackAttacker, null);
+
+  // 2. Canto direito: defensor leva golpe no chao -> atacante (a esquerda) e empurrado para -X
+  const attackerR = new fullMK.Fighter(noopInput);
+  const defenderR = new fullMK.Fighter(noopInput);
+  attackerR.setup(data, "p1_", 1);
+  defenderR.setup(data, "p2_", -1);
+  attackerR.opponent = defenderR;
+  defenderR.opponent = attackerR;
+  defenderR.x = 600; defenderR.y = 252; defenderR.isOnFloor = true;
+  attackerR.x = 552; attackerR.y = 252; attackerR.isOnFloor = true;
+  attackerR.enterState(fullMK.FighterState.ATTACK);
+  const resHit = defenderR.takeHit(8, 1, { kind: "punch", spec: punchSpec, hit: fullMK.Combat.makeHit(punchSpec, true), attacker: attackerR });
+  assert.equal(resHit, "hit");
+  defenderR.physicsProcess(1 / 60, floor);
+  assert.equal(defenderR.x, 600);
+  assert.ok(attackerR.velocity.x < 0, "Atacante deve ser empurrado para longe do canto direito");
+
+  // 3. Projetil no canto NAO transfere recuo ao atacante
+  attackerR.velocity.x = 0;
+  defenderR.enterState(fullMK.FighterState.BLOCK);
+  defenderR.stateTime = 0.25;
+  const specSpec = fullMK.Combat.buildAttackSpec("special", data);
+  defenderR.takeHit(20, 1, { kind: "special", spec: specSpec, projectile: true, attacker: attackerR });
+  defenderR.physicsProcess(1 / 60, floor);
+  assert.equal(attackerR.velocity.x, 0, "Projetil nao deve empurrar atacante no canto");
+
+  // 4. Launch (uppercut) no canto NAO transfere recuo ao atacante
+  attackerR.velocity.x = 0;
+  defenderR.enterState(fullMK.FighterState.IDLE);
+  defenderR.isOnFloor = true;
+  const upSpec = fullMK.Combat.buildAttackSpec("uppercut", data);
+  defenderR.takeHit(12, 1, { kind: "uppercut", spec: upSpec, hit: fullMK.Combat.makeHit(upSpec, true), attacker: attackerR });
+  defenderR.physicsProcess(1 / 60, floor);
+  assert.equal(attackerR.velocity.x, 0, "Uppercut/launch nao deve empurrar atacante no canto");
+});
