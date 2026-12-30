@@ -8,7 +8,8 @@ const { MK } = loadGameModules([
   "js/fighterData.js",
   "js/characterRoster.js",
   "js/moves.js",
-  "js/combat.js"
+  "js/combat.js",
+  "js/animator.js"
 ]);
 
 const VALID_HEIGHTS = new Set(["high", "mid", "low", "overhead", "throw"]);
@@ -76,5 +77,35 @@ test("Moves.nextStep resolve continuacoes e finalizadores de combo corretamente"
       assert.equal(next.name, firstCombo.name);
     }
     chain += letter;
+  }
+});
+
+test("Todas as animacoes de combos, especiais e supers existem em Animator.ATTACKS", () => {
+  const ATTACKS = MK.Animator.ATTACKS;
+  const fighters = MK.CharacterRoster.all()
+    .filter((c) => c.playable)
+    .map((c) => Object.assign({ id: c.id }, c.stats));
+  fighters.push({ id: "boss", isBoss: true, punchDamage: 8, kickDamage: 12, specialDamage: 20 });
+
+  for (const data of fighters) {
+    const set = MK.Moves.get(data);
+    for (let cIdx = 0; cIdx < set.strings.length; cIdx++) {
+      const combo = set.strings[cIdx];
+      for (let pos = 0; pos < combo.seq.length; pos++) {
+        const kind = `st:${cIdx}:${pos}`;
+        const spec = MK.Combat.buildAttackSpec(kind, data);
+        assert.ok(
+          spec && ATTACKS[spec.anim],
+          `Animacao "${spec && spec.anim}" ausente em Animator.ATTACKS para ${data.id} (${combo.name} ${kind})`
+        );
+      }
+    }
+    for (const kind of ["sig_f", "sig_d", "super"]) {
+      const spec = MK.Combat.buildAttackSpec(kind, data);
+      assert.ok(
+        spec && ATTACKS[spec.anim],
+        `Animacao "${spec && spec.anim}" ausente em Animator.ATTACKS para ${data.id} (${kind})`
+      );
+    }
   }
 });

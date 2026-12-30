@@ -248,3 +248,68 @@ test("Projectiles.update reflete projeteis verticais/estacionarios (vx === 0) de
   assert.ok(meteor.vx < 0, "Meteoro refletido deve ganhar velocidade horizontal rumo ao lancador (esquerda)");
   assert.equal(meteor.vy, 0);
 });
+
+test("Fighter bloqueia cancelamento e kara-cancel para especial sem barra de energia", () => {
+  const { MK: fullMK } = loadGameModules([
+    "js/collision.js",
+    "js/moves.js",
+    "js/combat.js",
+    "js/player.js"
+  ]);
+
+  const pressed = new Set();
+  const just = new Set();
+  const input1 = {
+    isActionPressed: (a) => pressed.has(a),
+    isActionJustPressedPhysics: (a) => just.has(a),
+    isActionJustPressedProcess: (a) => just.has(a)
+  };
+  const input2 = {
+    isActionPressed: () => false,
+    isActionJustPressedPhysics: () => false,
+    isActionJustPressedProcess: () => false
+  };
+
+  const data = { id: "sarris", maxHealth: 100, walkSpeed: 230, jumpForce: 520, punchDamage: 8, kickDamage: 12, specialDamage: 20 };
+  const p1 = new fullMK.Fighter(input1);
+  const p2 = new fullMK.Fighter(input2);
+  p1.setup(data, "p1_", 1);
+  p2.setup(data, "p2_", -1);
+  p1.opponent = p2;
+  p2.opponent = p1;
+  p1.x = 200; p1.y = 252; p1.isOnFloor = true;
+  p2.x = 246; p2.y = 252; p2.isOnFloor = true;
+  const floor = { left: -320, right: 960, top: 300 };
+
+  // 1. Sem energia: kara-cancel (punch -> special dentro de KARA_WINDOW) NAO reinicia o soco
+  p1.specialEnergy = 0;
+  pressed.add("p1_punch"); just.add("p1_punch");
+  p1.physicsProcess(1 / 60, floor);
+  just.clear(); pressed.clear();
+  const firstAttackId = p1.attackId;
+
+  pressed.add("p1_special"); just.add("p1_special");
+  p1.physicsProcess(1 / 60, floor);
+  just.clear(); pressed.clear();
+  assert.equal(p1.attackId, firstAttackId, "Kara-cancel sem barra nao deve reiniciar ataque");
+
+  // 2. Apos acertar o soco, continuar sem 1 barra: _tryCancel NAO deve virar soco infinito
+  for (let i = 0; i < 6; i++) {
+    p1.physicsProcess(1 / 60, floor);
+  }
+  assert.equal(p1.hasHit, true);
+  assert.equal(p1.hasSegments(1), false);
+
+  pressed.add("p1_special"); just.add("p1_special");
+  p1.physicsProcess(1 / 60, floor);
+  just.clear(); pressed.clear();
+  assert.equal(p1.attackId, firstAttackId, "Cancel para especial sem barra nao deve cancelar o golpe atual");
+
+  // 3. Com 1 barra completa: cancel para especial funciona normalmente
+  p1.specialEnergy = p1.maxSpecial / 3;
+  pressed.add("p1_special"); just.add("p1_special");
+  p1.physicsProcess(1 / 60, floor);
+  just.clear(); pressed.clear();
+  assert.equal(p1.attackId, firstAttackId + 1);
+  assert.equal(p1.attackKind, "special");
+});
