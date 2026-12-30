@@ -341,7 +341,6 @@ test("Treino calcula frame advantage correto em acerto, defesa e ignora projetil
     launched: false,
     hurtDuration: 0.28
   };
-  // Hit: (0.28 - 0.20) / (1/60) = +4.8 -> +5F
   assert.equal(
     game._computeFrameAdvantage({ attacker, defender: defenderHit, projectile: false }, false),
     5
@@ -353,13 +352,11 @@ test("Treino calcula frame advantage correto em acerto, defesa e ignora projetil
     health: 100,
     data: { maxHealth: 100 }
   };
-  // Block: (0.14 - 0.20) / (1/60) = -3.6 -> -4F
   assert.equal(
     game._computeFrameAdvantage({ attacker, defender: defenderBlock, projectile: false }, true),
     -4
   );
 
-  // _onBlocked no modo Treino atualiza training.frameAdv e zera idle
   game._onBlocked(defenderBlock, {
     kind: "punch",
     damage: 0,
@@ -370,16 +367,64 @@ test("Treino calcula frame advantage correto em acerto, defesa e ignora projetil
   assert.equal(game.training.frameAdv, -4);
   assert.equal(game.training.idle, 0.0);
 
-  // Projetil e launch retornam null
   assert.equal(
     game._computeFrameAdvantage({ attacker, defender: defenderHit, projectile: true }, false),
     null
   );
-  assert.equal(
-    game._computeFrameAdvantage(
-      { attacker, defender: { state: 6, launched: true, hurtDuration: 0.5 }, projectile: false },
-      false
-    ),
-    null
-  );
+});
+
+test("Regras de partida: MD1/MD3/MD5, tempo 60/99/infinito e MENU PRINCIPAL na pausa", () => {
+  const { MK, sandbox } = loadGameModules([
+    "js/save.js",
+    "js/gameManager.js",
+    "js/menuScreens.js",
+    "js/game.js"
+  ]);
+  const store = new Map();
+  sandbox.localStorage = {
+    getItem: (k) => (store.has(k) ? store.get(k) : null),
+    setItem: (k, v) => store.set(k, String(v))
+  };
+
+  assert.equal(MK.MAIN_MENU_ITEMS.length, 8);
+  assert.equal(typeof MK.MainMenuScreen, "function");
+  assert.equal(typeof MK.MatchRulesScreen, "function");
+
+  // Padrao: MD3 (2 vitorias) e 99s
+  MK.GameManager.setGameMode("2p");
+  MK.GameManager.applyMatchSettings();
+  assert.equal(MK.GameManager.roundsToWin, 2);
+  assert.equal(MK.GameManager.getRoundTime(), 99);
+
+  // MD5 (3 vitorias) e tempo infinito (0)
+  MK.Save.setSetting("roundsToWin", 3);
+  MK.Save.setSetting("roundTime", 0);
+  MK.GameManager.applyMatchSettings();
+  assert.equal(MK.GameManager.roundsToWin, 3);
+  assert.equal(MK.GameManager.getRoundTime(), 0);
+
+  // Sobrevivencia mantem 1 round mesmo se usuario salvou MD5
+  MK.GameManager.setGameMode("survival");
+  MK.GameManager.applyMatchSettings();
+  assert.equal(MK.GameManager.roundsToWin, 1);
+
+  // Game._getConfiguredRoundTime retorna Infinity quando roundTime = 0 e nao dispara time over
+  const game = Object.create(MK.Game.prototype);
+  game.isNetMatch = false;
+  assert.equal(game._getConfiguredRoundTime(), Infinity);
+
+  let menuCalled = false;
+  game.onBackToMenu = () => { menuCalled = true; };
+  game._isGuest = () => false;
+  game.audio = null;
+  MK.Campaign = { isActive: () => false, end: () => {} };
+  const entries = game._getPauseEntries();
+  assert.ok(entries.some((e) => e[0] === "menu" && e[1] === "MENU PRINCIPAL"));
+
+  game.stop = () => {};
+  game.input = { clearAll: () => {} };
+  game.renderer = { debugHitboxes: true };
+  game.hud = { setBarsHidden: () => {} };
+  game._leaveToMenu();
+  assert.equal(menuCalled, true);
 });

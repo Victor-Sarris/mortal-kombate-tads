@@ -254,6 +254,12 @@
       if (isScreenVisible("welcome-screen")) {
         return "welcome";
       }
+      if (isScreenVisible("main-menu-screen")) {
+        return "mainmenu";
+      }
+      if (isScreenVisible("match-rules-screen")) {
+        return "rules";
+      }
       if (isScreenVisible("character-select-screen")) {
         return "select";
       }
@@ -392,6 +398,22 @@
         return active;
       }
 
+      if (context === "mainmenu" || context === "rules") {
+        if (state.up) active.set("up", { code: "ArrowUp", repeatable: true });
+        if (state.down) active.set("down", { code: "ArrowDown", repeatable: true });
+        if (context === "rules") {
+          if (state.left) active.set("left", { code: "ArrowLeft", repeatable: true });
+          if (state.right) active.set("right", { code: "ArrowRight", repeatable: true });
+        }
+        if (state.a || state.start) {
+          active.set("confirm", { code: "Enter", repeatable: false });
+        }
+        if (state.b || state.back) {
+          active.set("back", { code: "Escape", repeatable: false });
+        }
+        return active;
+      }
+
       // Seleção de personagens ("select")
       for (let i = 0; i < DIR_KEYS.length; i++) {
         const dir = DIR_KEYS[i];
@@ -413,9 +435,6 @@
       }
       if (state.back) {
         active.set("back", { code: "Escape", repeatable: false });
-      }
-      if (state.lb) {
-        active.set("mode", { code: "Tab", repeatable: false });
       }
       if (state.rb || state.rt) {
         active.set("stage", { code: "KeyC", repeatable: false });
@@ -472,7 +491,11 @@
 
       const context = this._getContext();
       const isMenuContext =
-        context === "welcome" || context === "select" || context === "extras";
+        context === "welcome" ||
+        context === "mainmenu" ||
+        context === "rules" ||
+        context === "select" ||
+        context === "extras";
 
       if (this._lastContext !== null && this._lastContext !== context) {
         // Evita vazar botões segurados na transição de tela

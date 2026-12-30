@@ -50,6 +50,8 @@
       this.audio = cfg.audio || null;
       this.onBackToSelect =
         typeof cfg.onBackToSelect === "function" ? cfg.onBackToSelect : null;
+      this.onBackToMenu =
+        typeof cfg.onBackToMenu === "function" ? cfg.onBackToMenu : null;
 
       this.floor = Object.freeze({
         left: WORLD.FLOOR_LEFT,
@@ -189,7 +191,11 @@
       if (!gm.isCampaignMode()) {
         campaign.end();
       }
-      gm.roundsToWin = gm.isSurvival() ? 1 : 2;
+      if (typeof gm.applyMatchSettings === "function") {
+        gm.applyMatchSettings();
+      } else {
+        gm.roundsToWin = gm.isSurvival() ? 1 : 2;
+      }
       this.finisher = null;
       this.cine = null;
       this._slowmo.time = 0.0;
@@ -559,13 +565,13 @@
           break;
 
         case Phase.FIGHT:
-          if (!MK.GameManager.isTraining() || this.isNetMatch) {
+          if ((!MK.GameManager.isTraining() || this.isNetMatch) && Number.isFinite(this.roundTimer)) {
             this.roundTimer = Math.max(0.0, this.roundTimer - delta);
           }
           if (this.renderer && typeof this.renderer.setRoundTimer === "function") {
             this.renderer.setRoundTimer(this.roundTimer);
           }
-          if (this.roundTimer <= 0.0) {
+          if (Number.isFinite(this.roundTimer) && this.roundTimer <= 0.0) {
             this._onTimeOver();
           }
           break;
@@ -610,13 +616,19 @@
       }
     }
 
+    _getConfiguredRoundTime() {
+      const gm = MK.GameManager;
+      const limit = gm && typeof gm.getRoundTime === "function" ? gm.getRoundTime() : WORLD.ROUND_TIME;
+      return limit <= 0 ? Infinity : limit;
+    }
+
     _startRound() {
       this.roundNum += 1;
       this._fightCuePlayed = false;
       this._hitstopTimer = 0.0;
       this._roundDamaged = { p1: false, p2: false };
       this.projectiles = [];
-      this.roundTimer = WORLD.ROUND_TIME;
+      this.roundTimer = this._getConfiguredRoundTime();
       this.paused = false;
       this._syncPauseOverlay();
       if (this.renderer && typeof this.renderer.setRoundTimer === "function") {
@@ -1033,7 +1045,7 @@
       this._setControl(false);
       this.arena.reset(this.currentStage ? this.currentStage.id : "");
       this.renderer.clearVfx();
-      this.renderer.setRoundTimer(WORLD.ROUND_TIME);
+      this.renderer.setRoundTimer(this._getConfiguredRoundTime());
       this.hud.setCenter("");
       this.hud.setSubtitle("");
       this._resetFighter(this.p1, WORLD.P1_X);
@@ -1404,6 +1416,28 @@
       }
     }
 
+    _leaveToMenu() {
+      const net = MK.NetworkManager;
+      this.stop();
+      this.input.clearAll();
+      this.renderer.debugHitboxes = false;
+      this.hud.setBarsHidden(false);
+      if (MK.Campaign.isActive()) {
+        MK.GameManager.stageIndex = this._stageBefore | 0;
+      }
+      MK.Campaign.end();
+      this._ladderToken = (this._ladderToken || 0) + 1;
+      MK.GameManager.bossFight = false;
+      if (net && net.isOnline()) {
+        net.disconnect(false);
+      }
+      if (this.onBackToMenu) {
+        this.onBackToMenu();
+      } else if (this.onBackToSelect) {
+        this.onBackToSelect();
+      }
+    }
+
     /** Itens do menu de pausa: [ação, texto]. */
     _getPauseEntries() {
       const list = [["resume", "CONTINUAR"], ["moves", "LISTA DE GOLPES"]];
@@ -1412,6 +1446,9 @@
         list.push(["leave", "SAIR DA SALA"]);
       } else if (MK.Campaign.isActive()) {
         list.push(["select", "DESISTIR"]);
+        if (this.onBackToMenu) {
+          list.push(["menu", "MENU PRINCIPAL"]);
+        }
       } else {
         if (gm.isTraining() && !this.isNetMatch) {
           list.push(["dummy", "BONECO: " + DUMMY_LABELS[this.training.dummy]]);
@@ -1420,6 +1457,9 @@
           list.push(["restart", "REINICIAR LUTA"]);
         }
         list.push(["select", "TROCAR PERSONAGENS"]);
+        if (this.onBackToMenu) {
+          list.push(["menu", "MENU PRINCIPAL"]);
+        }
       }
       if (this.audio) {
         list.splice(2, 0, ["sound", this.audio.getSoundLabel()]);
@@ -1555,6 +1595,9 @@
           break;
         case "select":
           this._leaveToSelect();
+          break;
+        case "menu":
+          this._leaveToMenu();
           break;
         default:
           break;
@@ -1738,7 +1781,7 @@
         w2: this.p2Wins,
         rn: this.roundNum,
         ph: this.phase,
-        rt: Math.round(this.roundTimer * 10) / 10,
+        rt: Number.isFinite(this.roundTimer) ? Math.round(this.roundTimer * 10) / 10 : -1,
         ct: this.hud && this.hud.centerLabel ? this.hud.centerLabel.textContent : "",
         sb: this.hud && this.hud.subtitleLabel ? this.hud.subtitleLabel.textContent : "",
         en: [this.life.env.time, this.life.env.weather],
@@ -1763,7 +1806,12 @@
       this.p2Wins = snap.w2 | 0;
       this.roundNum = nextRound;
       this.phase = nextPhase;
-      this.roundTimer = typeof snap.rt === "number" ? snap.rt : this.roundTimer;
+      this.roundTimer =
+        snap.rt === -1
+          ? Infinity
+          : typeof snap.rt === "number"
+            ? snap.rt
+            : this.roundTimer;
       if (this.renderer && typeof this.renderer.setRoundTimer === "function") {
         this.renderer.setRoundTimer(this.roundTimer);
       }

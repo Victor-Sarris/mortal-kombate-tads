@@ -28,7 +28,7 @@
       unlocks: {},
       stats: { fights: 0, wins: 0, props: 0, cajuinas: 0, bestCombo: 0, bestComboDamage: 0, bestSurvival: 0, arcadeClears: 0, fatals: 0 },
       winners: {},
-      settings: { items: true, intros: true, turbo: false }
+      settings: { items: true, intros: true, turbo: false, roundsToWin: 2, roundTime: 99 }
     };
   }
 

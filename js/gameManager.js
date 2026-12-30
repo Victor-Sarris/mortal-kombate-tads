@@ -98,6 +98,7 @@
     p1Skin: 0,
     p2Skin: 0,
     roundsToWin: 2,
+    roundTime: 99,
     /** Verdadeiro na última luta do Arcade: o P2 vira o BUG.EXE. */
     bossFight: false,
     allowMirrorMatch: true,
@@ -129,12 +130,32 @@
       this.p2Index = clampIndex(this.p2Index, 0, this.roster.length - 1);
       this.selectedCharacters.p1 = this.characterCatalog[this.p1Index] || null;
       this.selectedCharacters.p2 = this.characterCatalog[this.p2Index] || null;
+      this.applyMatchSettings();
 
       const keys = Object.keys(INPUT_MAP);
       for (let i = 0; i < keys.length; i++) {
         const action = keys[i];
         inputManager.registerAction(action, INPUT_MAP[action]);
       }
+    },
+
+    applyMatchSettings: function () {
+      const savedRounds = MK.Save && typeof MK.Save.getSetting === "function"
+        ? Number(MK.Save.getSetting("roundsToWin"))
+        : 2;
+      const savedTime = MK.Save && typeof MK.Save.getSetting === "function"
+        ? Number(MK.Save.getSetting("roundTime"))
+        : 99;
+      const validRounds = savedRounds === 1 || savedRounds === 2 || savedRounds === 3 ? savedRounds : 2;
+      const validTime = savedTime === 0 || savedTime === 60 || savedTime === 99 ? savedTime : 99;
+      this.roundsToWin = this.isSurvival() ? 1 : validRounds;
+      this.roundTime = validTime;
+    },
+
+    getRoundTime: function () {
+      return this.roundTime === 0 || this.roundTime === 60 || this.roundTime === 99
+        ? this.roundTime
+        : 99;
     },
 
     /** Modos em que o P2 é controlado pelo computador e escolhido sozinho. */
