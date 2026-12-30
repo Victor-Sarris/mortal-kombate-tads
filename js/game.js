@@ -71,7 +71,7 @@
       this.cine = null;
       this._slowmo = { time: 0.0, scale: 1.0 };
       this.finishWinner = null;
-      this.training = { dummy: "idle", hitboxes: false, last: 0, combo: 0, total: 0, idle: 0.0 };
+      this.training = { dummy: "idle", hitboxes: false, last: 0, combo: 0, total: 0, idle: 0.0, frameAdv: null };
       this._matchStats = null;
       if (this.renderer) {
         this.renderer.scene = this;
@@ -758,6 +758,10 @@
 
     _onBlocked(fighter, detail) {
       const info = detail && typeof detail === "object" ? detail : {};
+      if (MK.GameManager.isTraining() && !this.isNetMatch && info.kind !== "tech") {
+        this.training.frameAdv = this._computeFrameAdvantage(info, true);
+        this.training.idle = 0.0;
+      }
       if (fighter && !info.perfect && (info.damage > 0 || fighter.health < fighter.data.maxHealth)) {
         if (this._roundDamaged) {
           this._roundDamaged[fighter === this.p1 ? "p1" : "p2"] = true;
@@ -791,6 +795,35 @@
       return !this._isGuest() && (f === this.p1 || (!this.ai && !this.isNetMatch));
     }
 
+    /** Calcula vantagem/desvantagem em frames (60 FPS) entre stun do defensor e recuperação do atacante. */
+    _computeFrameAdvantage(info, isBlock) {
+      if (!info || info.projectile || info.kind === "tech") {
+        return null;
+      }
+      const attacker = info.attacker;
+      const defender = info.defender;
+      const S = MK.FighterState;
+      if (!attacker || !defender || attacker.state !== S.ATTACK) {
+        return null;
+      }
+      let defenderRem = 0.0;
+      if (isBlock) {
+        defenderRem = Math.max(0.0, defender.blockstunTimer || 0.0);
+      } else if (defender.state === S.HURT && !defender.launched) {
+        defenderRem = Math.max(0.0, defender.hurtDuration || 0.0);
+      } else if (defender.state === S.DIZZY) {
+        defenderRem = Number.isFinite(defender.stunTimer) ? Math.max(0.0, defender.stunTimer) : 0.0;
+      } else {
+        return null;
+      }
+      const totalAttack =
+        (attacker.attackStartup || 0.0) +
+        (attacker.attackActive || 0.0) +
+        (attacker.attackRecovery || 0.0);
+      const attackerRem = Math.max(0.0, totalAttack - (attacker.stateTime || 0.0));
+      return Math.round((defenderRem - attackerRem) / WORLD.FIXED_DT);
+    }
+
     /** Recordes, conquistas e o "COMPILOU!" que aparece de vez em quando. */
     _trackCombo(info) {
       const training = MK.GameManager.isTraining() && !this.isNetMatch;
@@ -799,6 +832,7 @@
         t.last = info.damage | 0;
         t.combo = info.comboCount | 0;
         t.total = info.comboDamage | 0;
+        t.frameAdv = this._computeFrameAdvantage(info, false);
         t.idle = 0.0;
       }
       if (info.defender && this._roundDamaged) {
