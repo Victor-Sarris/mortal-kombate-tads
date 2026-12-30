@@ -1,6 +1,6 @@
 "use strict";
 
-const APP_CACHE_NAME = "mortal-kode-app-v3";
+const APP_CACHE_NAME = "mortal-kode-app-v4";
 const MEDIA_CACHE_NAME = "mortal-kode-media-v1";
 const MAX_MEDIA_ENTRIES = 120;
 const ACTIVE_CACHES = [APP_CACHE_NAME, MEDIA_CACHE_NAME];
@@ -23,6 +23,7 @@ const APP_SHELL = [
   "./css/online.css",
   "./css/touchControls.css",
   "./css/extras.css",
+  "./css/menuScreens.css",
   "./js/fighterData.js",
   "./js/roster.js",
   "./js/characterRoster.js",
@@ -56,6 +57,7 @@ const APP_SHELL = [
   "./js/audio.js",
   "./js/welcome.js",
   "./js/characterSelect.js",
+  "./js/menuScreens.js",
   "./js/main.js"
 ];
 

@@ -236,11 +236,6 @@
         this.sfxButton.addEventListener("click", this._boundSfxClick);
         this._syncSfxLabel();
       }
-      this._ensureModeButton();
-      if (this.modeButton) {
-        this.modeButton.addEventListener("click", this._boundModeClick);
-        this._syncModeLabel();
-      }
       this._ensureStageButton();
       if (this.stageButton) {
         this.stageButton.addEventListener("click", this._boundStageClick);
@@ -810,11 +805,6 @@
         return;
       }
 
-      if (code === "Tab") {
-        event.preventDefault();
-        this._handleModeClick();
-        return;
-      }
       if (code === "KeyC") {
         event.preventDefault();
         this._handleStageClick();

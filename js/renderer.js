@@ -325,6 +325,10 @@
     }
 
     setRoundTimer(seconds) {
+      if (seconds === Infinity || (typeof seconds === "number" && seconds < 0)) {
+        this._roundTimer = Infinity;
+        return;
+      }
       this._roundTimer = typeof seconds === "number" ? Math.max(0, Math.ceil(seconds)) : null;
     }
 
@@ -839,9 +843,10 @@
       const h = 32; // 16 * 2px
       const x = Math.round(cx - w * 0.5);
       const y = 14;
-      const lowTime = this._roundTimer <= 10;
+      const infinite = this._roundTimer === Infinity;
+      const lowTime = !infinite && this._roundTimer <= 10;
       const pulse = lowTime && Math.floor(this._animClock * 6) % 2 === 0;
-      const text = String(this._roundTimer).padStart(2, "0");
+      const text = infinite ? "∞" : String(this._roundTimer).padStart(2, "0");
 
       const outline = "#141013";
       const frameHi = lowTime && pulse ? "#ffb38a" : "#b89b86";
@@ -902,17 +907,49 @@
       ctx.fillStyle = lowTime ? (pulse ? "#ff5252" : "#b84a1e") : "#36262e";
       ctx.fillRect(ix, iy + ih - p, iw, p);
 
-      // 4. Dígitos pixel-art 5x7 em escala 2x (10x14px cada)
+      // 4. Dígitos pixel-art 5x7 em escala 2x (10x14px cada) ou símbolo ∞
       const digitScale = 2;
+      const topColor = lowTime ? (pulse ? "#ffe3e3" : "#fff0b3") : "#fff8dc";
+      const mainColor = lowTime ? (pulse ? "#ff4d4d" : "#ffb703") : "#f2c14e";
+
+      if (infinite) {
+        const infRows = [
+          "01110001110",
+          "11011011011",
+          "11001110011",
+          "11011011011",
+          "01110001110"
+        ];
+        const infW = infRows[0].length * digitScale;
+        const infH = infRows.length * digitScale;
+        const infX = Math.round(cx - infW * 0.5);
+        const infY = Math.round(iy + (ih - infH) * 0.5);
+        ctx.fillStyle = "#141013";
+        for (let r = 0; r < infRows.length; r++) {
+          for (let c = 0; c < infRows[r].length; c++) {
+            if (infRows[r][c] === "1") {
+              ctx.fillRect(infX + c * digitScale + digitScale, infY + r * digitScale + digitScale, digitScale, digitScale);
+            }
+          }
+        }
+        for (let r = 0; r < infRows.length; r++) {
+          ctx.fillStyle = r < 2 ? topColor : mainColor;
+          for (let c = 0; c < infRows[r].length; c++) {
+            if (infRows[r][c] === "1") {
+              ctx.fillRect(infX + c * digitScale, infY + r * digitScale, digitScale, digitScale);
+            }
+          }
+        }
+        ctx.restore();
+        return;
+      }
+
       const digitW = 5 * digitScale;
       const digitH = 7 * digitScale;
       const gap = 4;
       const totalW = digitW * text.length + gap * (text.length - 1);
       const startX = Math.round(cx - totalW * 0.5);
       const startY = Math.round(iy + (ih - digitH) * 0.5);
-
-      const topColor = lowTime ? (pulse ? "#ffe3e3" : "#fff0b3") : "#fff8dc";
-      const mainColor = lowTime ? (pulse ? "#ff4d4d" : "#ffb703") : "#f2c14e";
 
       for (let i = 0; i < text.length; i++) {
         this._drawPixelDigit(

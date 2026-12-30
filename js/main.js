@@ -42,7 +42,24 @@
     const selectElement = document.getElementById("character-select-screen");
 
     let welcome = null;
+    let mainMenu = null;
+    let matchRules = null;
     let characterSelect = null;
+
+    const MODES_WITH_RULES = { "2p": true, cpu: true, arcade: true, survival: true };
+
+    const showMainMenu = function () {
+      input.clearAll();
+      if (matchRules) matchRules.hide();
+      if (characterSelect) characterSelect.hide();
+      if (mainMenu) {
+        mainMenu.show();
+      } else if (characterSelect) {
+        characterSelect.show();
+      } else if (welcome) {
+        welcome.show();
+      }
+    };
 
     const game = new MK.Game(input, renderer, hud, {
       audio: audio,
@@ -50,11 +67,73 @@
         input.clearAll();
         if (characterSelect) {
           characterSelect.show();
-        } else if (welcome) {
-          welcome.show();
+        } else {
+          showMainMenu();
         }
+      },
+      onBackToMenu: function () {
+        showMainMenu();
       }
     });
+
+    if (MK.MainMenuScreen) {
+      mainMenu = new MK.MainMenuScreen({
+        stage: stage,
+        audio: audio,
+        onSelectMode: function (modeId) {
+          input.clearAll();
+          if (modeId === "extras") {
+            MK.Extras.open("moves");
+            return;
+          }
+          if (modeId === "options") {
+            MK.Extras.open("options");
+            return;
+          }
+          if (modeId === "online") {
+            if (MK.NetworkManager && typeof MK.NetworkManager.showModal === "function") {
+              MK.NetworkManager.showModal();
+            }
+            return;
+          }
+          MK.GameManager.setGameMode(modeId);
+          mainMenu.hide();
+          if (MODES_WITH_RULES[modeId] && matchRules) {
+            matchRules.show(modeId);
+          } else if (characterSelect) {
+            characterSelect.show();
+          } else {
+            game.start();
+          }
+        },
+        onBack: function () {
+          input.clearAll();
+          if (welcome) {
+            welcome.show();
+          }
+        }
+      });
+      window.mortalKodeMainMenu = mainMenu;
+    }
+
+    if (MK.MatchRulesScreen) {
+      matchRules = new MK.MatchRulesScreen({
+        stage: stage,
+        audio: audio,
+        onContinue: function () {
+          input.clearAll();
+          if (characterSelect) {
+            characterSelect.show();
+          } else {
+            game.start();
+          }
+        },
+        onBack: function () {
+          showMainMenu();
+        }
+      });
+      window.mortalKodeMatchRules = matchRules;
+    }
 
     if (selectElement && MK.CharacterSelectScreen) {
       characterSelect = new MK.CharacterSelectScreen({
@@ -96,7 +175,13 @@
         },
         onBack: function () {
           input.clearAll();
-          if (welcome) {
+          const isOnline = Boolean(MK.NetworkManager && MK.NetworkManager.isOnline());
+          const mode = MK.GameManager ? MK.GameManager.gameMode : "2p";
+          if (!isOnline && MODES_WITH_RULES[mode] && matchRules) {
+            matchRules.show(mode);
+          } else if (mainMenu) {
+            mainMenu.show();
+          } else if (welcome) {
             welcome.show();
           }
         }
@@ -118,7 +203,9 @@
         audio: audio,
         onStart: function () {
           input.clearAll();
-          if (characterSelect) {
+          if (mainMenu) {
+            mainMenu.show();
+          } else if (characterSelect) {
             characterSelect.show();
           } else {
             game.start();
@@ -127,6 +214,8 @@
       });
       welcome.show();
       window.mortalKodeWelcome = welcome;
+    } else if (mainMenu) {
+      mainMenu.show();
     } else if (characterSelect) {
       characterSelect.show();
     } else {
@@ -136,6 +225,16 @@
     if (MK.NetworkManager) {
       MK.NetworkManager.mountUi();
       MK.NetworkManager.onRoomReady = function () {
+        if (mainMenu && mainMenu.isActive()) {
+          mainMenu.hide();
+        }
+        if (matchRules && matchRules.isActive()) {
+          matchRules.hide();
+        }
+        if (characterSelect && !characterSelect._active) {
+          MK.NetworkManager.hideModal();
+          characterSelect.show();
+        }
         if (characterSelect && typeof characterSelect.syncLocalSelectionToPeer === "function") {
           characterSelect.syncLocalSelectionToPeer();
         }
@@ -163,6 +262,12 @@
           if (welcome) {
             welcome.destroy();
             welcomeElement.classList.add("is-hidden");
+          }
+          if (mainMenu) {
+            mainMenu.hide();
+          }
+          if (matchRules) {
+            matchRules.hide();
           }
           if (characterSelect) {
             characterSelect.hide();
@@ -213,6 +318,12 @@
     audio.onSoundChange = function () {
       if (welcome) {
         welcome._syncSfxLabel();
+      }
+      if (mainMenu) {
+        mainMenu.syncSfxLabel();
+      }
+      if (matchRules) {
+        matchRules.syncSfxLabel();
       }
       if (characterSelect) {
         characterSelect._syncSfxLabel();

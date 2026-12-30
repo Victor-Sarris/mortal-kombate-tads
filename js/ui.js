@@ -179,6 +179,11 @@
 
       const roundsToWin =
         (MK.GameManager && MK.GameManager.roundsToWin) || 2;
+      if (this._lastRoundsToWin !== roundsToWin) {
+        this._lastP1Wins = -1;
+        this._lastP2Wins = -1;
+        this._lastRoundsToWin = roundsToWin;
+      }
       if (this._lastP1Wins !== p1Wins) {
         this._renderWinPips(this.p1WinsEl, p1Wins, roundsToWin, false);
         this._lastP1Wins = p1Wins;
@@ -193,6 +198,7 @@
     resetPips() {
       this._lastP1Wins = -1;
       this._lastP2Wins = -1;
+      this._lastRoundsToWin = -1;
     }
 
     /** Esconde as barras nas telas cheias do Arcade. */

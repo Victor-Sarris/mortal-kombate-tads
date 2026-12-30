@@ -210,7 +210,7 @@ test("Service Worker separa cache de app e midia, limpa versoes antigas e respei
   await pending;
   assert.equal(store.has("mortal-kode-v1"), false);
   assert.equal(store.has("mortal-kode-v2"), false);
-  assert.equal(store.has("mortal-kode-app-v3"), true);
+  assert.equal(store.has("mortal-kode-app-v4"), true);
 
   // Ícone do APP_SHELL é servido do cache de app sem poluir o cache de mídia
   let respPromise;
@@ -281,4 +281,28 @@ test("Renderer._drawTraining exibe frame advantage com cores semanticas", () => 
   renderer._drawTraining(ctx, { last: 0, combo: 0, total: 0, frameAdv: null });
   assert.equal(drawn[1].text, "ADV --");
   assert.equal(drawn[1].color, "#7ef9ff");
+});
+
+test("Renderer.setRoundTimer suporta tempo infinito (Infinity / -1) e desenha simbolo infinito", () => {
+  const { MK } = loadGameModules(["js/renderer.js"]);
+  const renderer = Object.create(MK.Renderer.prototype);
+  renderer.world = { VIEW_W: 640, VIEW_H: 360, FLOOR_Y: 300 };
+  renderer._animClock = 0;
+
+  renderer.setRoundTimer(Infinity);
+  assert.equal(renderer._roundTimer, Infinity);
+
+  renderer.setRoundTimer(-1);
+  assert.equal(renderer._roundTimer, Infinity);
+
+  let rects = 0;
+  const ctx = {
+    save() {},
+    restore() {},
+    fillRect() { rects += 1; },
+    fillStyle: "",
+    imageSmoothingEnabled: true
+  };
+  renderer._drawRoundTimer(ctx);
+  assert.ok(rects > 20, "Deve desenhar a moldura e o glifo pixel-art de infinito");
 });
