@@ -262,3 +262,68 @@ test("_syncPauseOverlay exibe rotulo ao vivo apenas para Guest online", () => {
   const hostMenu = host.calls.find((c) => Array.isArray(c) && c[0] === "renderer.setPauseMenu")[1];
   assert.equal(hostMenu.modeLabel, "MODO: ONLINE 1V1");
 });
+
+test("Treino calcula frame advantage correto em acerto, defesa e ignora projetil/launch", () => {
+  const { game, MK } = createStubGame();
+  MK.FighterState = { ATTACK: 4, HURT: 6, DIZZY: 11, BLOCK: 5 };
+  MK.GameManager.isTraining = () => true;
+  game.isNetMatch = false;
+  game.training = { dummy: "idle", hitboxes: false, last: 0, combo: 0, total: 0, idle: 1.5, frameAdv: null };
+  game.audio = null;
+  game._sendNetFx = () => {};
+  game._hitstopTimer = 0;
+
+  const attacker = {
+    state: 4,
+    attackStartup: 0.06,
+    attackActive: 0.06,
+    attackRecovery: 0.14,
+    stateTime: 0.06
+  };
+  const defenderHit = {
+    state: 6,
+    launched: false,
+    hurtDuration: 0.28
+  };
+  // Hit: (0.28 - 0.20) / (1/60) = +4.8 -> +5F
+  assert.equal(
+    game._computeFrameAdvantage({ attacker, defender: defenderHit, projectile: false }, false),
+    5
+  );
+
+  const defenderBlock = {
+    state: 5,
+    blockstunTimer: 0.14,
+    health: 100,
+    data: { maxHealth: 100 }
+  };
+  // Block: (0.14 - 0.20) / (1/60) = -3.6 -> -4F
+  assert.equal(
+    game._computeFrameAdvantage({ attacker, defender: defenderBlock, projectile: false }, true),
+    -4
+  );
+
+  // _onBlocked no modo Treino atualiza training.frameAdv e zera idle
+  game._onBlocked(defenderBlock, {
+    kind: "punch",
+    damage: 0,
+    attacker,
+    defender: defenderBlock,
+    projectile: false
+  });
+  assert.equal(game.training.frameAdv, -4);
+  assert.equal(game.training.idle, 0.0);
+
+  // Projetil e launch retornam null
+  assert.equal(
+    game._computeFrameAdvantage({ attacker, defender: defenderHit, projectile: true }, false),
+    null
+  );
+  assert.equal(
+    game._computeFrameAdvantage(
+      { attacker, defender: { state: 6, launched: true, hurtDuration: 0.5 }, projectile: false },
+      false
+    ),
+    null
+  );
+});
