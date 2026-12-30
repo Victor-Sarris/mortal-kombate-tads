@@ -210,7 +210,7 @@ test("Service Worker separa cache de app e midia, limpa versoes antigas e respei
   await pending;
   assert.equal(store.has("mortal-kode-v1"), false);
   assert.equal(store.has("mortal-kode-v2"), false);
-  assert.equal(store.has("mortal-kode-app-v6"), true);
+  assert.equal(store.has("mortal-kode-app-v7"), true);
 
   // Ícone do APP_SHELL é servido do cache de app sem poluir o cache de mídia
   let respPromise;
