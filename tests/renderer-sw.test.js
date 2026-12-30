@@ -210,7 +210,7 @@ test("Service Worker separa cache de app e midia, limpa versoes antigas e respei
   await pending;
   assert.equal(store.has("mortal-kode-v1"), false);
   assert.equal(store.has("mortal-kode-v2"), false);
-  assert.equal(store.has("mortal-kode-app-v5"), true);
+  assert.equal(store.has("mortal-kode-app-v6"), true);
 
   // Ícone do APP_SHELL é servido do cache de app sem poluir o cache de mídia
   let respPromise;
@@ -305,4 +305,46 @@ test("Renderer.setRoundTimer suporta tempo infinito (Infinity / -1) e desenha si
   };
   renderer._drawRoundTimer(ctx);
   assert.ok(rects > 20, "Deve desenhar a moldura e o glifo pixel-art de infinito");
+});
+
+test("Renderer._drawBackground aplica overscan de parallax e _drawStageVignette desenha vinheta", () => {
+  const { MK } = loadGameModules(["js/renderer.js"]);
+  const renderer = Object.create(MK.Renderer.prototype);
+  renderer.world = { VIEW_W: 640, VIEW_H: 360, FLOOR_Y: 300 };
+  renderer._bgReady = true;
+  renderer._bgImage = { naturalWidth: 640, naturalHeight: 360 };
+
+  const calls = [];
+  const grad = { addColorStop() {} };
+  const ctx = {
+    imageSmoothingEnabled: true,
+    fillStyle: "",
+    drawImage(_img, _sx, _sy, _sw, _sh, dx, dy, dw, dh) {
+      calls.push({ kind: "drawImage", dx, dy, dw, dh });
+    },
+    createLinearGradient() { return grad; },
+    createRadialGradient() {
+      calls.push({ kind: "radialGrad" });
+      return grad;
+    },
+    fillRect(x, y, w, h) {
+      calls.push({ kind: "fillRect", x, y, w, h });
+    }
+  };
+
+  renderer._drawBackground(ctx, 4);
+  const bgCall = calls.find((c) => c.kind === "drawImage");
+  assert.ok(bgCall, "Deve chamar drawImage para o fundo");
+  assert.equal(bgCall.dx, -4);
+  assert.equal(bgCall.dw, 656, "Overscan horizontal deve ser +16px");
+
+  // Valores extremos são limitados a [-6, +6]
+  calls.length = 0;
+  renderer._drawBackground(ctx, 99);
+  assert.equal(calls.find((c) => c.kind === "drawImage").dx, -2);
+
+  calls.length = 0;
+  renderer._drawStageVignette(ctx);
+  assert.equal(calls[0].kind, "radialGrad");
+  assert.equal(calls[1].kind, "fillRect");
 });

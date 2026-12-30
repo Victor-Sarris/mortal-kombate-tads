@@ -5,14 +5,15 @@
   flex-shrink: 0;
   transform-origin: center center;
   overflow: hidden;
-  background-color: #1a1a2e;
+  background-color: var(--mk-bg-0);
 }
 
 #game-canvas {
   display: block;
   width: 640px;
   height: 360px;
-  image-rendering: auto;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
 }
 
 #hud {
@@ -23,7 +24,7 @@
 }
 
 /* =========================================================
-   ORNATE PIXEL-ART DARK FANTASY / MK HEALTH BARS
+   ORNATE PIXEL-ART BRONZE & CRIMSON HEALTH BARS
    ========================================================= */
 
 .health-bar-wrap {
@@ -62,12 +63,12 @@
   width: 52px;
   height: 52px;
   z-index: 2;
-  background-color: #241a18;
+  background-color: var(--mk-bg-1);
   overflow: hidden;
   border-radius: 50%;
   box-shadow:
-    inset 0 4px 0 rgba(255, 255, 255, 0.22),
-    inset 0 -4px 0 rgba(0, 0, 0, 0.45);
+    inset 0 4px 0 rgba(184, 155, 134, 0.28),
+    inset 0 -4px 0 rgba(0, 0, 0, 0.55);
 }
 
 .p1-side .medallion-core {
@@ -119,16 +120,16 @@
   inset: 0;
   background: linear-gradient(
     to bottom,
-    #1c0d10 0px,
-    #1c0d10 2px,
-    #2b1216 2px,
-    #2b1216 9px,
-    #16090b 9px,
-    #16090b 12px
+    #160408 0px,
+    #160408 2px,
+    #240709 2px,
+    #240709 9px,
+    #0b0204 9px,
+    #0b0204 12px
   );
 }
 
-/* Barra fantasma de dano (âmbar/dourada) */
+/* Barra fantasma de dano (carmesim-brasa) */
 .health-bar-damage {
   position: absolute;
   top: 0;
@@ -137,16 +138,16 @@
   height: 12px;
   background: linear-gradient(
     to bottom,
-    #ffe699 0px,
-    #ffe699 2px,
-    #ffb703 2px,
-    #ffb703 9px,
-    #c96a00 9px,
-    #c96a00 12px
+    #ff7d7d 0px,
+    #ff7d7d 2px,
+    var(--mk-dmg) 2px,
+    var(--mk-dmg) 9px,
+    #7a1212 9px,
+    #7a1212 12px
   );
 }
 
-/* Vida ativa em crimson-red pixelado */
+/* Vida ativa em gradiente ouro-arcade -> brasa */
 .health-bar-fill {
   position: absolute;
   top: 0;
@@ -155,14 +156,14 @@
   height: 12px;
   background: linear-gradient(
     to bottom,
-    #f05464 0px,
-    #f05464 2px,
-    #cc2b3d 2px,
-    #cc2b3d 4px,
-    #a81c2c 4px,
-    #a81c2c 9px,
-    #6e101c 9px,
-    #6e101c 12px
+    var(--mk-hp-hi) 0px,
+    var(--mk-hp-hi) 2px,
+    var(--mk-hp-a) 2px,
+    var(--mk-hp-a) 5px,
+    var(--mk-hp-b) 5px,
+    var(--mk-hp-b) 9px,
+    var(--mk-hp-lo) 9px,
+    var(--mk-hp-lo) 12px
   );
 }
 

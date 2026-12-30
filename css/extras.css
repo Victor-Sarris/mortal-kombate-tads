@@ -2,13 +2,13 @@
 .mk-extras {
   position: absolute;
   inset: 0;
-  z-index: 40;
+  z-index: var(--mk-z-extras);
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(8, 2, 4, 0.82);
-  color: #f8f0dc;
-  font-family: "Press Start 2P", "Courier New", monospace;
+  background: rgba(11, 2, 4, 0.88);
+  color: var(--mk-text);
+  font-family: var(--mk-font-display);
 }
 
 .mk-extras.is-hidden {
@@ -20,39 +20,41 @@
   height: 322px;
   display: flex;
   flex-direction: column;
-  background: #1a1216;
-  border: 2px solid #b89b86;
-  border-bottom-color: #6b5649;
-  border-right-color: #6b5649;
-  box-shadow: inset 0 0 0 2px #42332a, 0 0 0 2px #141013, 4px 4px 0 #000;
+  background: var(--mk-panel-bg);
+  border: 2px solid var(--mk-frame-hi);
+  border-bottom-color: var(--mk-frame-side);
+  border-right-color: var(--mk-frame-side);
+  box-shadow: var(--mk-pixel-panel-shadow);
 }
 
 .mk-extras-tabs {
   display: flex;
   gap: 3px;
   padding: 8px 10px 0;
-  border-bottom: 2px solid #42332a;
+  border-bottom: 2px solid var(--mk-frame-dark);
 }
 
 .mk-extras button {
-  font-family: inherit;
+  font-family: var(--mk-font-display);
   cursor: pointer;
 }
 
 .mk-extras-tab {
   flex: 1;
   padding: 6px 2px 5px;
-  font-size: 6.5px;
-  color: #a99bb8;
-  background: #120b0f;
-  border: 1px solid #42332a;
+  font-size: 5.8px;
+  color: var(--mk-text-muted);
+  background: var(--mk-bg-1);
+  border: 2px solid var(--mk-frame-dark);
   border-bottom: 0;
+  text-shadow: 1px 1px 0 #000000;
 }
 
 .mk-extras-tab.is-active {
-  color: #ffe259;
-  background: #332218;
-  border-color: #d9a441;
+  color: var(--mk-gold);
+  background: var(--mk-bg-2);
+  border-color: var(--mk-frame-hi);
+  border-right-color: var(--mk-frame-side);
 }
 
 .mk-extras-body {
@@ -60,8 +62,9 @@
   min-height: 0;
   padding: 10px 12px;
   overflow-y: auto;
+  font-family: var(--mk-font-display);
   scrollbar-width: thin;
-  scrollbar-color: #b89b86 #120b0f;
+  scrollbar-color: var(--mk-frame-mid) var(--mk-bg-0);
 }
 
 .mk-extras-foot {
@@ -69,23 +72,31 @@
   align-items: center;
   justify-content: space-between;
   padding: 6px 12px;
+  font-family: var(--mk-font-display);
+  font-weight: 400;
   font-size: 5.5px;
-  color: #8f82a3;
-  border-top: 2px solid #42332a;
+  color: var(--mk-text-muted);
+  border-top: 2px solid var(--mk-frame-dark);
+  text-shadow: 1px 1px 0 #000000;
 }
 
 .mk-extras-close {
   padding: 4px 8px;
   font-size: 6px;
-  color: #ffd782;
-  background: #2b0a0c;
-  border: 1px solid #b89b86;
+  color: var(--mk-gold);
+  background: var(--mk-ember-deep);
+  border: 2px solid var(--mk-frame-hi);
+  border-bottom-color: var(--mk-frame-side);
+  border-right-color: var(--mk-frame-side);
+  box-shadow: var(--mk-pixel-shadow);
+  text-shadow: 1px 1px 0 #000000;
 }
 
 .mk-extras-close:hover,
 .mk-opt:hover {
-  color: #fff;
-  background: #c84b11;
+  color: #ffffff;
+  background: var(--mk-ember-hot);
+  border-color: var(--mk-gold);
 }
 
 .mk-extras h3 {

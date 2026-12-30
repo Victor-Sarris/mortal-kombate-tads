@@ -3,12 +3,12 @@
   inset: 0;
   width: 640px;
   height: 360px;
-  z-index: 18;
+  z-index: var(--mk-z-select);
   overflow: hidden;
-  background-color: #100103;
+  background-color: var(--mk-bg-0);
   user-select: none;
-  color: #f8f0dc;
-  font-family: "Press Start 2P", "Courier New", monospace;
+  color: var(--mk-text);
+  font-family: var(--mk-font-display);
 }
 
 #character-select-screen.is-hidden {
@@ -35,10 +35,10 @@
     to bottom,
     rgba(0, 0, 0, 0) 0px,
     rgba(0, 0, 0, 0) 1px,
-    rgba(0, 0, 0, 0.2) 2px,
-    rgba(0, 0, 0, 0.2) 3px
+    rgba(0, 0, 0, 0.22) 2px,
+    rgba(0, 0, 0, 0.22) 3px
   );
-  opacity: 0.48;
+  opacity: 0.16;
 }
 
 .cs-vignette {
@@ -95,27 +95,29 @@
 
 .cs-top-btn {
   cursor: pointer;
-  background: #1a0709;
-  border: 1px solid #b89b86;
-  border-bottom-color: #6b5649;
-  border-right-color: #6b5649;
-  box-shadow: 0 0 0 1px #141013, 1px 1px 0 #000000;
-  color: #ffd782;
-  padding: 2px 3.5px;
-  font-family: inherit;
+  background: var(--mk-bg-2);
+  border: 2px solid var(--mk-frame-hi);
+  border-bottom-color: var(--mk-frame-side);
+  border-right-color: var(--mk-frame-side);
+  box-shadow: var(--mk-pixel-shadow);
+  color: var(--mk-gold-soft);
+  padding: 2px 5px;
+  font-family: var(--mk-font-display);
   font-size: 4.6px;
   font-weight: 400;
   letter-spacing: 0.02em;
   white-space: nowrap;
   text-shadow: 1px 1px 0 #000000;
-  transition: background-color 100ms steps(2), color 100ms steps(2), border-color 100ms steps(2);
+  transition: background 90ms steps(2), color 90ms steps(2), border-color 90ms steps(2);
 }
 
 .cs-top-btn:hover,
 .cs-top-btn:focus-visible {
   outline: none;
-  background: #c84b11;
-  border-color: #ffe38f;
+  background: var(--mk-ember-hot);
+  border-color: var(--mk-gold);
+  border-bottom-color: var(--mk-ember-deep);
+  border-right-color: var(--mk-ember-deep);
   color: #ffffff;
 }
 

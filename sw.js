@@ -1,6 +1,6 @@
 "use strict";
 
-const APP_CACHE_NAME = "mortal-kode-app-v5";
+const APP_CACHE_NAME = "mortal-kode-app-v6";
 const MEDIA_CACHE_NAME = "mortal-kode-media-v1";
 const MAX_MEDIA_ENTRIES = 120;
 const ACTIVE_CACHES = [APP_CACHE_NAME, MEDIA_CACHE_NAME];
@@ -16,6 +16,7 @@ const APP_SHELL = [
   "./assets/favicon.ico",
   "./assets/icons/icon-192.png",
   "./assets/icons/icon-512.png",
+  "./css/tokens.css",
   "./css/style.css",
   "./css/game.css",
   "./css/welcome.css",
