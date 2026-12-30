@@ -84,6 +84,7 @@
       this.phaseTime = 0.0;
       this._fightCuePlayed = false;
       this._hitstopTimer = 0.0;
+      this._physicsTick = 0;
       this.projectiles = [];
       this.roundTimer = WORLD.ROUND_TIME;
       this.paused = false;
@@ -340,7 +341,17 @@
         if (!this._running) {
           return;
         }
-        this.renderer.render([this.p1, this.p2], 0, this.projectiles);
+        const netPaused = MK.NetworkManager;
+        const guestLive = Boolean(netPaused && netPaused.isGuest());
+        if (guestLive) {
+          const snap = netPaused.consumeLatestState();
+          if (snap) {
+            this._applyNetSnapshot(snap);
+          }
+          this._consumeNetFx(netPaused.consumePendingFx());
+          this.hud.update(this.p1, this.p2, this.p1Wins, this.p2Wins);
+        }
+        this.renderer.render([this.p1, this.p2], guestLive ? frameDt : 0, this.projectiles);
         this._rafId = window.requestAnimationFrame(this._boundTick);
         return;
       }
@@ -348,6 +359,20 @@
       if (this._hitstopTimer > 0.0) {
         this._hitstopTimer = Math.max(0.0, this._hitstopTimer - frameDt);
         this.renderer.render([this.p1, this.p2], frameDt, this.projectiles);
+        this.input.endPhysicsTick();
+        if (this.ai && typeof this.ai.endPhysicsTick === "function") {
+          this.ai.endPhysicsTick();
+        }
+        const netHitstop = MK.NetworkManager;
+        if (
+          netHitstop &&
+          netHitstop.isHost() &&
+          netHitstop.remoteInput &&
+          typeof netHitstop.remoteInput.endPhysicsTick === "function"
+        ) {
+          netHitstop.remoteInput.endPhysicsTick();
+        }
+        this.input.endProcessFrame();
         this._rafId = window.requestAnimationFrame(this._boundTick);
         return;
       }
@@ -433,8 +458,15 @@
           this.ai.update(dt, this.p2, this.p1, this);
         }
       }
-      this.p1.physicsProcess(dt, this.floor);
-      this.p2.physicsProcess(dt, this.floor);
+      const p1First = (this._physicsTick & 1) === 0;
+      this._physicsTick = (this._physicsTick + 1) | 0;
+      if (p1First) {
+        this.p1.physicsProcess(dt, this.floor);
+        this.p2.physicsProcess(dt, this.floor);
+      } else {
+        this.p2.physicsProcess(dt, this.floor);
+        this.p1.physicsProcess(dt, this.floor);
+      }
       MK.Projectiles.update(this, dt);
       this.arena.update(dt);
       this._checkPet(this.p1);
@@ -1401,7 +1433,7 @@
         return;
       }
       const modeLabel = MK.NetworkManager && MK.NetworkManager.isOnline()
-        ? "MODO: ONLINE 1V1"
+        ? (this._isGuest() ? "ONLINE 1V1 · LUTA AO VIVO" : "MODO: ONLINE 1V1")
         : MK.GameManager && typeof MK.GameManager.getModeLabel === "function"
           ? MK.GameManager.getModeLabel()
           : "MODO: 2P LOCAL";
