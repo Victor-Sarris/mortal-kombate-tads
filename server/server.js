@@ -11,6 +11,42 @@ const DEFAULT_CLEANUP_INTERVAL_MS = Number(process.env.CLEANUP_INTERVAL_MS) || 6
 const DEFAULT_ROOM_IDLE_TIMEOUT_MS = Number(process.env.ROOM_IDLE_TIMEOUT_MS) || 30 * 60 * 1000;
 const DEFAULT_ROOM_WAITING_TIMEOUT_MS = Number(process.env.ROOM_WAITING_TIMEOUT_MS) || 15 * 60 * 1000;
 const DEFAULT_MAX_ROOMS = Number(process.env.MAX_ROOMS) || 100;
+const DEFAULT_ALLOWED_ORIGINS = Object.freeze([
+  "https://victor-sarris.github.io",
+  "https://pedrolucas2530.github.io"
+]);
+const LOCALHOST_ORIGIN_RE = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i;
+
+function normalizeOrigin(origin) {
+  return String(origin || "").trim().toLowerCase().replace(/\/+$/, "");
+}
+
+function parseAllowedOrigins(raw) {
+  if (Array.isArray(raw)) {
+    return raw.map(normalizeOrigin).filter(Boolean);
+  }
+  if (typeof raw === "string" && raw.trim()) {
+    return raw.split(",").map(normalizeOrigin).filter(Boolean);
+  }
+  return null;
+}
+
+function isOriginAllowed(origin, allowedOrigins) {
+  // Clientes CLI, health checks e testes automatizados (ws) não enviam cabeçalho Origin
+  if (!origin) {
+    return true;
+  }
+  const normalized = normalizeOrigin(origin);
+  const custom = Array.isArray(allowedOrigins) ? allowedOrigins : null;
+  const list = custom || DEFAULT_ALLOWED_ORIGINS;
+  if (list.includes("*")) {
+    return true;
+  }
+  if (list.includes(normalized)) {
+    return true;
+  }
+  return !custom && LOCALHOST_ORIGIN_RE.test(normalized);
+}
 
 function createServer(options = {}) {
   const heartbeatIntervalMs = options.heartbeatIntervalMs ?? DEFAULT_HEARTBEAT_INTERVAL_MS;
@@ -18,6 +54,9 @@ function createServer(options = {}) {
   const roomIdleTimeoutMs = options.roomIdleTimeoutMs ?? DEFAULT_ROOM_IDLE_TIMEOUT_MS;
   const roomWaitingTimeoutMs = options.roomWaitingTimeoutMs ?? DEFAULT_ROOM_WAITING_TIMEOUT_MS;
   const maxRooms = options.maxRooms ?? DEFAULT_MAX_ROOMS;
+  const allowedOrigins = parseAllowedOrigins(
+    options.allowedOrigins !== undefined ? options.allowedOrigins : process.env.ALLOWED_ORIGINS
+  );
 
   /** @type {Map<string, { code: string, host: WebSocket | null, guest: WebSocket | null, createdAt: number, lastActivity: number }>} */
   const rooms = new Map();
@@ -132,7 +171,17 @@ function createServer(options = {}) {
   });
 
   const maxPayload = options.maxPayload ?? 64 * 1024;
-  const wss = new WebSocketServer({ server, maxPayload });
+  const wss = new WebSocketServer({
+    server,
+    maxPayload,
+    verifyClient: (info, cb) => {
+      if (isOriginAllowed(info.origin, allowedOrigins)) {
+        cb(true);
+        return;
+      }
+      cb(false, 403, "Origin not allowed");
+    }
+  });
 
   wss.on("connection", (ws) => {
     ws._roomCode = null;
@@ -351,4 +400,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { createServer };
+module.exports = { createServer, isOriginAllowed };
