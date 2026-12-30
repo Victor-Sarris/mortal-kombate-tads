@@ -2,7 +2,30 @@
   "use strict";
 
   const STORAGE_KEY_URL = "mk_online_server_url";
-  const DEFAULT_SERVER_URL = "ws://localhost:3001";
+  const LOCAL_SERVER_URL = "ws://localhost:3001";
+  const PROD_SERVER_URL = "wss://mortal-kode-ws.fly.dev";
+  const STATE_SEND_INTERVAL_MS = 16;
+
+  function isLocalHost() {
+    try {
+      const host = window.location && window.location.hostname;
+      return !host || host === "localhost" || host === "127.0.0.1" || host === "::1";
+    } catch {
+      return true;
+    }
+  }
+
+  function isHttpsPage() {
+    try {
+      return Boolean(window.location && window.location.protocol === "https:");
+    } catch {
+      return false;
+    }
+  }
+
+  function getDefaultServerUrl() {
+    return isLocalHost() ? LOCAL_SERVER_URL : PROD_SERVER_URL;
+  }
 
   const MASK = Object.freeze({
     LEFT: 1 << 0,
@@ -133,16 +156,29 @@
       this._hudBadge = null;
     }
 
+    getDefaultServerUrl() {
+      return getDefaultServerUrl();
+    }
+
     getServerUrl() {
+      const fallback = getDefaultServerUrl();
       try {
-        return window.localStorage.getItem(STORAGE_KEY_URL) || DEFAULT_SERVER_URL;
+        const saved = window.localStorage.getItem(STORAGE_KEY_URL);
+        if (!saved) {
+          return fallback;
+        }
+        // Em HTTPS (ex.: GitHub Pages), o navegador bloqueia ws:// (Mixed Content)
+        if (isHttpsPage() && /^ws:\/\//i.test(saved)) {
+          return fallback;
+        }
+        return saved;
       } catch {
-        return DEFAULT_SERVER_URL;
+        return fallback;
       }
     }
 
     setServerUrl(url) {
-      const clean = String(url || "").trim() || DEFAULT_SERVER_URL;
+      const clean = String(url || "").trim() || getDefaultServerUrl();
       try {
         window.localStorage.setItem(STORAGE_KEY_URL, clean);
       } catch {
@@ -176,7 +212,13 @@
         return;
       }
       this.disconnect(true);
-      this._setStatus("CONECTANDO AO SERVIDOR...", "");
+      const isRemote = /^wss:\/\//i.test(url);
+      this._setStatus(
+        isRemote
+          ? "CONECTANDO... A PRIMEIRA PARTIDA PODE LEVAR ALGUNS SEGUNDOS."
+          : "CONECTANDO AO SERVIDOR...",
+        ""
+      );
       try {
         const ws = new WebSocket(url);
         this.ws = ws;
@@ -208,7 +250,10 @@
           if (this.ws !== ws) {
             return;
           }
-          this._setStatus("ERRO AO CONECTAR EM " + url + ". RODE: cd server && npm start", "is-error");
+          const hint = isRemote
+            ? " VERIFIQUE A CONEXÃO E TENTE NOVAMENTE."
+            : " RODE: cd server && npm start";
+          this._setStatus("ERRO AO CONECTAR EM " + url + "." + hint, "is-error");
         });
 
         ws.addEventListener("close", () => {
@@ -434,7 +479,7 @@
         return;
       }
       const now = performance.now();
-      if (now - this._lastStateSendAt < 30) {
+      if (now - this._lastStateSendAt < STATE_SEND_INTERVAL_MS) {
         return;
       }
       this._lastStateSendAt = now;
@@ -552,7 +597,7 @@
         '    <span class="mk-online-label">SALA ATIVA</span>' +
         '    <span class="mk-online-room-code" id="mk-online-room-code">----</span>' +
         "  </div>" +
-        '  <div class="mk-online-status" id="mk-online-status">MODO OFFLINE. RODE O SERVIDOR E CRIE OU ENTRE EM UMA SALA.</div>' +
+        '  <div class="mk-online-status" id="mk-online-status">MODO OFFLINE. CRIE UMA SALA (P1) OU ENTRE COM O CÓDIGO (P2).</div>' +
         "</div>";
 
       stage.appendChild(backdrop);

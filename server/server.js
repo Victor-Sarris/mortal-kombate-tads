@@ -10,12 +10,14 @@ const DEFAULT_HEARTBEAT_INTERVAL_MS = Number(process.env.HEARTBEAT_INTERVAL_MS) 
 const DEFAULT_CLEANUP_INTERVAL_MS = Number(process.env.CLEANUP_INTERVAL_MS) || 60_000;
 const DEFAULT_ROOM_IDLE_TIMEOUT_MS = Number(process.env.ROOM_IDLE_TIMEOUT_MS) || 30 * 60 * 1000;
 const DEFAULT_ROOM_WAITING_TIMEOUT_MS = Number(process.env.ROOM_WAITING_TIMEOUT_MS) || 15 * 60 * 1000;
+const DEFAULT_MAX_ROOMS = Number(process.env.MAX_ROOMS) || 100;
 
 function createServer(options = {}) {
   const heartbeatIntervalMs = options.heartbeatIntervalMs ?? DEFAULT_HEARTBEAT_INTERVAL_MS;
   const cleanupIntervalMs = options.cleanupIntervalMs ?? DEFAULT_CLEANUP_INTERVAL_MS;
   const roomIdleTimeoutMs = options.roomIdleTimeoutMs ?? DEFAULT_ROOM_IDLE_TIMEOUT_MS;
   const roomWaitingTimeoutMs = options.roomWaitingTimeoutMs ?? DEFAULT_ROOM_WAITING_TIMEOUT_MS;
+  const maxRooms = options.maxRooms ?? DEFAULT_MAX_ROOMS;
 
   /** @type {Map<string, { code: string, host: WebSocket | null, guest: WebSocket | null, createdAt: number, lastActivity: number }>} */
   const rooms = new Map();
@@ -43,7 +45,11 @@ function createServer(options = {}) {
 
   function sendJson(ws, payload) {
     if (ws && ws.readyState === WebSocket.OPEN) {
-      ws.send(JSON.stringify(payload));
+      try {
+        ws.send(JSON.stringify(payload));
+      } catch {
+        // socket pode fechar abruptamente entre checagem de readyState e envio
+      }
     }
   }
 
@@ -161,6 +167,13 @@ function createServer(options = {}) {
 
         case "create_room": {
           cleanupSocket(ws);
+          if (rooms.size >= maxRooms) {
+            sendJson(ws, {
+              type: "error",
+              message: "Servidor cheio no momento. Tente novamente em instantes."
+            });
+            return;
+          }
           const code = generateRoomCode();
           const now = Date.now();
           rooms.set(code, {
@@ -309,7 +322,30 @@ function createServer(options = {}) {
 }
 
 if (require.main === module) {
-  const { server } = createServer();
+  const { server, wss } = createServer();
+  let shuttingDown = false;
+  const shutdown = (signal) => {
+    if (shuttingDown) {
+      return;
+    }
+    shuttingDown = true;
+    console.log(`[Mortal-Kode Server] Encerrando (${signal})...`);
+    for (const client of wss.clients) {
+      try {
+        client.close(1001, "Servidor reiniciando");
+      } catch {
+        // ignore
+      }
+    }
+    const forceTimer = setTimeout(() => process.exit(0), 3000);
+    if (typeof forceTimer.unref === "function") {
+      forceTimer.unref();
+    }
+    server.close(() => process.exit(0));
+  };
+  process.on("SIGTERM", () => shutdown("SIGTERM"));
+  process.on("SIGINT", () => shutdown("SIGINT"));
+
   server.listen(PORT, () => {
     console.log(`[Mortal-Kode Server] WebSocket ativo na porta ${PORT}`);
   });
