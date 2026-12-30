@@ -210,7 +210,7 @@
     },
     sabrina: {
       strings: [
-        str("PKK", "SELECT TUDO", "multi", "spin"),
+        str("PKK", "SELECT TUDO", "multi", "spinkick"),
         str("PPU", "DROP TABLE", "launch"),
         str("KPKP", "INNER JOIN", "wall")
       ],
@@ -225,7 +225,7 @@
       strings: [
         str("KPK", "GIT CLONE", "wall"),
         str("KKU", "SALTO DA RAPOSA", "launch"),
-        str("PPKPK", "HOTFIX DE SEXTA", "multi", "spin")
+        str("PPKPK", "HOTFIX DE SEXTA", "multi", "spinkick")
       ],
       forward: move("pounce", "BOTE DA RAPOSA", "Pula em cima; só dá pra defender em pé"),
       down: move("fan", "TRÊS CAUDAS", "Solta três energias em leque"),
@@ -250,7 +250,7 @@
     izaque: {
       strings: [
         str("PPPPK", "LOOP WHILE", "wall"),
-        str("KKK", "DO / WHILE", "multi", "spin"),
+        str("KKK", "DO / WHILE", "multi", "spinkick"),
         str("PKU", "BREAK;", "launch")
       ],
       forward: move("slide", "SCROLL INFINITO", "Desliza no chão; defenda abaixado"),
@@ -263,7 +263,7 @@
     yasmim: {
       strings: [
         str("KKS", "SALTO DE LINHA", "trip"),
-        str("PPK", "RECURSÃO", "multi", "spin"),
+        str("PPK", "RECURSÃO", "multi", "spinkick"),
         str("PKKU", "BRASA VIVA", "launch")
       ],
       forward: move("spin", "CHUTE RECURSIVO", "Gira no ar acertando 4 vezes"),
@@ -320,7 +320,7 @@
     strings: [
       str("PPK", "NULL POINTER", "wall"),
       str("PKU", "MEMORY LEAK", "launch"),
-      str("KKPPK", "RACE CONDITION", "multi", "spin")
+      str("KKPPK", "RACE CONDITION", "multi", "spinkick")
     ],
     forward: move("teleport", "BUG INTERMITENTE", "Some e reaparece atrás"),
     down: move("pillar", "SEGMENTATION FAULT", "Erro que sobe do chão"),

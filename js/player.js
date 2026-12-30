@@ -703,6 +703,16 @@
       }
     }
 
+    _canAffordAttack(kind) {
+      if (kind === "special" || kind === "sig_f" || kind === "sig_d") {
+        return this.hasSegments(1);
+      }
+      if (kind === "super") {
+        return this.hasSegments(3);
+      }
+      return true;
+    }
+
     /** Dois botões quase juntos: o soco que já começou vira agarrão ou especial. */
     _tryKaraCancel(t) {
       const next = this._bufferedAttack;
@@ -710,7 +720,8 @@
         t > MK.Combat.CONSTANTS.KARA_WINDOW ||
         this.chain.length > 1 ||
         (this.attackKind !== "punch" && this.attackKind !== "kick") ||
-        (next !== "throw" && next !== "special" && next !== "sig_f" && next !== "sig_d")
+        (next !== "throw" && next !== "special" && next !== "sig_f" && next !== "sig_d") ||
+        !this._canAffordAttack(next)
       ) {
         return false;
       }
@@ -885,7 +896,11 @@
         letter && this.chain && !this.attackSpec.ender
           ? MK.Moves.nextStep(this.data, this.chain, letter)
           : null;
-      if (!step && !MK.Combat.canCancelInto(family, this._bufferedAttack)) {
+      if (
+        !step &&
+        (!MK.Combat.canCancelInto(family, this._bufferedAttack) ||
+          !this._canAffordAttack(this._bufferedAttack))
+      ) {
         return false;
       }
       const next = this._consumeBufferedAttack(false);
