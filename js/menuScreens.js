@@ -3,14 +3,46 @@
 
   function mkPixelArrow(dir) {
     const cls = dir === "left" ? "mk-px-arrow is-left" : "mk-px-arrow";
+    const rects =
+      dir === "left"
+        ? '<rect x="3" y="0" width="1" height="1" />' +
+          '<rect x="2" y="1" width="2" height="1" />' +
+          '<rect x="1" y="2" width="7" height="1" />' +
+          '<rect x="0" y="3" width="8" height="1" />' +
+          '<rect x="1" y="4" width="7" height="1" />' +
+          '<rect x="2" y="5" width="2" height="1" />' +
+          '<rect x="3" y="6" width="1" height="1" />'
+        : '<rect x="4" y="0" width="1" height="1" />' +
+          '<rect x="4" y="1" width="2" height="1" />' +
+          '<rect x="0" y="2" width="7" height="1" />' +
+          '<rect x="0" y="3" width="8" height="1" />' +
+          '<rect x="0" y="4" width="7" height="1" />' +
+          '<rect x="4" y="5" width="2" height="1" />' +
+          '<rect x="4" y="6" width="1" height="1" />';
     return (
-      '<svg class="' + cls + '" viewBox="0 0 7 7" width="8" height="8" shape-rendering="crispEdges" aria-hidden="true">' +
-      '<rect x="3" y="0" width="1" height="1" fill="currentColor" />' +
-      '<rect x="3" y="1" width="2" height="1" fill="currentColor" />' +
-      '<rect x="0" y="2" width="6" height="3" fill="currentColor" />' +
-      '<rect x="6" y="3" width="1" height="1" fill="currentColor" />' +
-      '<rect x="3" y="5" width="2" height="1" fill="currentColor" />' +
-      '<rect x="3" y="6" width="1" height="1" fill="currentColor" />' +
+      '<svg class="' + cls + '" viewBox="0 0 9 8" width="9" height="8" shape-rendering="crispEdges" aria-hidden="true">' +
+      '<g transform="translate(1,1)" fill="#000000">' + rects + "</g>" +
+      '<g fill="currentColor">' + rects + "</g>" +
+      "</svg>"
+    );
+  }
+
+  function mkPixelChevron(dir) {
+    const cls = dir === "left" ? "mk-px-arrow mk-px-chevron is-left" : "mk-px-arrow mk-px-chevron";
+    const rects =
+      dir === "left"
+        ? '<rect x="3" y="0" width="1" height="7" />' +
+          '<rect x="2" y="1" width="1" height="5" />' +
+          '<rect x="1" y="2" width="1" height="3" />' +
+          '<rect x="0" y="3" width="1" height="1" />'
+        : '<rect x="0" y="0" width="1" height="7" />' +
+          '<rect x="1" y="1" width="1" height="5" />' +
+          '<rect x="2" y="2" width="1" height="3" />' +
+          '<rect x="3" y="3" width="1" height="1" />';
+    return (
+      '<svg class="' + cls + '" viewBox="0 0 5 8" width="5" height="8" shape-rendering="crispEdges" aria-hidden="true">' +
+      '<g transform="translate(1,1)" fill="#000000">' + rects + "</g>" +
+      '<g fill="currentColor">' + rects + "</g>" +
       "</svg>"
     );
   }
@@ -612,7 +644,7 @@
         btn.dataset.mode = item.id;
         btn.setAttribute("role", "menuitem");
         btn.innerHTML =
-          '<span class="mk-menu-item-label"><span class="mk-menu-arrow">▶</span><span>' +
+          '<span class="mk-menu-item-label"><span class="mk-menu-arrow">' + mkPixelChevron("right") + '</span><span>' +
           item.label +
           '</span></span><span class="mk-menu-badge">' +
           item.badge +
@@ -1014,11 +1046,11 @@
           row.label +
           "</span>" +
           '<div class="mk-rule-controls">' +
-          '  <button type="button" class="mk-rule-step" data-dir="-1" aria-label="Anterior">◀</button>' +
+          '  <button type="button" class="mk-rule-step" data-dir="-1" aria-label="Anterior">' + mkPixelChevron("left") + '</button>' +
           '  <span class="mk-rule-value">' +
           row.getValue() +
           "</span>" +
-          '  <button type="button" class="mk-rule-step" data-dir="1" aria-label="Próximo">▶</button>' +
+          '  <button type="button" class="mk-rule-step" data-dir="1" aria-label="Próximo">' + mkPixelChevron("right") + '</button>' +
           "</div>";
 
         const valEl = wrap.querySelector(".mk-rule-value");
@@ -1185,7 +1217,7 @@
       root.innerHTML =
         SCREEN_BACKDROP_LAYERS +
         '<header class="mk-screen-top">' +
-        '  <button type="button" class="mk-screen-btn" id="ss-btn-back">← LUTADORES</button>' +
+        '  <button type="button" class="mk-screen-btn" id="ss-btn-back">' + mkPixelArrow("left") + '<span>LUTADORES</span></button>' +
         '  <div class="mk-screen-title-wrap">' +
         '    <span class="mk-screen-kicker" id="ss-kicker">COMBATE PRONTO</span>' +
         '    <h2 class="mk-screen-title">ESCOLHA DE ARENA</h2>' +
@@ -1207,7 +1239,7 @@
         '        <p class="mk-stage-desc" id="ss-desc"></p>' +
         "      </div>" +
         '      <span class="mk-stage-lock-badge" id="ss-lock-badge">BLOQUEADA</span>' +
-        '      <button type="button" class="mk-stage-confirm-btn" id="ss-btn-confirm">LUTAR ▶</button>' +
+        '      <button type="button" class="mk-stage-confirm-btn" id="ss-btn-confirm"><span>LUTAR</span>' + mkPixelChevron("right") + '</button>' +
         "    </div>" +
         "  </div>" +
         '  <div class="mk-stage-strip" id="ss-strip" role="listbox" aria-label="Arenas disponíveis"></div>' +
@@ -1221,7 +1253,7 @@
         '  <div class="mk-stage-vs-arena" id="ss-vs-arena">ARENA</div>' +
         "</div>" +
         '<footer class="mk-screen-foot">' +
-        "  <span>◀ ▶ ESCOLHER ARENA · ENTER CONFIRMAR</span>" +
+        '  <span>' + mkPixelChevron("left") + mkPixelChevron("right") + ' ESCOLHER ARENA · ENTER CONFIRMAR</span>' +
         "  <span>ESC VOLTAR AOS LUTADORES</span>" +
         "</footer>";
 
