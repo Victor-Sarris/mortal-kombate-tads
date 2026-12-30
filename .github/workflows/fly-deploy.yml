@@ -1,0 +1,62 @@
+name: Deploy servidor Fly.io
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "server/**"
+      - ".github/workflows/fly-deploy.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fly-deploy-mortal-kode-ws
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy mortal-kode-ws
+    runs-on: ubuntu-latest
+    # Só faz deploy quando o secret FLY_API_TOKEN estiver configurado no repositório
+    if: github.repository == 'Victor-Sarris/mortal-kombate-tads' || github.repository == 'pedrolucas2530/mortal-kombate-tads'
+
+    steps:
+      - name: Baixar repositório
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Instalar dependências e validar servidor
+        run: |
+          npm --prefix server ci --no-audit --no-fund
+          node --check server/server.js
+          node --test tests/online.test.js
+
+      - name: Configurar flyctl
+        uses: superfly/flyctl-actions/setup-flyctl@master
+
+      - name: Publicar no Fly.io (1 máquina, iad)
+        working-directory: server
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+        run: |
+          if [ -z "$FLY_API_TOKEN" ]; then
+            echo "::notice::FLY_API_TOKEN não configurado neste repositório; pulando deploy."
+            exit 0
+          fi
+          flyctl deploy --remote-only --ha=false --config fly.toml
+          flyctl scale count 1 --yes
+
+      - name: Validar endpoint /health
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+        run: |
+          if [ -z "$FLY_API_TOKEN" ]; then
+            exit 0
+          fi
+          curl -fsS --retry 3 --retry-delay 3 https://mortal-kode-ws.fly.dev/health
