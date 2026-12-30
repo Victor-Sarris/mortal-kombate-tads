@@ -1,6 +1,20 @@
 (function (MK) {
   "use strict";
 
+  function mkPixelArrow(dir) {
+    const cls = dir === "left" ? "mk-px-arrow is-left" : "mk-px-arrow";
+    return (
+      '<svg class="' + cls + '" viewBox="0 0 7 7" width="8" height="8" shape-rendering="crispEdges" aria-hidden="true">' +
+      '<rect x="3" y="0" width="1" height="1" fill="currentColor" />' +
+      '<rect x="3" y="1" width="2" height="1" fill="currentColor" />' +
+      '<rect x="0" y="2" width="6" height="3" fill="currentColor" />' +
+      '<rect x="6" y="3" width="1" height="1" fill="currentColor" />' +
+      '<rect x="3" y="5" width="2" height="1" fill="currentColor" />' +
+      '<rect x="3" y="6" width="1" height="1" fill="currentColor" />' +
+      "</svg>"
+    );
+  }
+
   const MAIN_MENU_ITEMS = Object.freeze([
     {
       id: "2p",
@@ -782,7 +796,7 @@
         "</div>" +
         '<div class="mk-rules-body" id="mr-body"></div>' +
         '<div class="mk-screen-foot">' +
-        '  <span>↑↓ OPÇÃO · ←→ ALTERAR · ENTER CONTINUAR</span>' +
+        '  <span>' + mkPixelArrow("left") + mkPixelArrow("right") + ' ALTERAR · ENTER CONTINUAR</span>' +
         '  <span>ESC VOLTAR AO MENU</span>' +
         "</div>";
 
@@ -953,7 +967,12 @@
         }
       });
 
-      rows.push({ id: "continue", isCta: true, label: "CONTINUAR → ESCOLHER LUTADORES" });
+      rows.push({
+        id: "continue",
+        isCta: true,
+        html: "<span>CONTINUAR</span>" + mkPixelArrow("right") + "<span>ESCOLHER LUTADORES</span>",
+        label: "CONTINUAR -> ESCOLHER LUTADORES"
+      });
       return rows;
     }
 
@@ -973,7 +992,7 @@
           const btn = document.createElement("button");
           btn.type = "button";
           btn.className = "mk-rule-cta" + (idx === self._selectedIndex ? " is-selected" : "");
-          btn.textContent = row.label;
+          btn.innerHTML = row.html || row.label;
           btn.addEventListener("mouseenter", function () {
             if (self._selectedIndex !== idx) {
               self._selectedIndex = idx;
@@ -1483,10 +1502,11 @@
         this.vsP2El.style.color = p2 && p2.accentColor ? p2.accentColor : "#7ef9ff";
       }
       if (this.vsArenaEl) {
-        this.vsArenaEl.textContent =
-          chosen.id === "random"
-            ? "ALEATÓRIO → " + resolvedStage.name
-            : "ARENA: " + resolvedStage.name;
+        if (chosen.id === "random") {
+          this.vsArenaEl.innerHTML = "<span>ALEATÓRIO</span>" + mkPixelArrow("right") + "<span>" + resolvedStage.name + "</span>";
+        } else {
+          this.vsArenaEl.textContent = "ARENA: " + resolvedStage.name;
+        }
       }
       if (this.vsEl) {
         this.vsEl.classList.add("is-visible");
