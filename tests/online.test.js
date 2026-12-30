@@ -381,3 +381,84 @@ test("Servidor WebSocket valida ALLOWED_ORIGINS e libera testes sem Origin", {
     await new Promise((resolve) => instance.server.close(resolve));
   }
 });
+
+test("Servidor WebSocket sanitiza e repassa regras de partida no start_match", {
+  skip: !WebSocket ? "Dependencia server/node_modules/ws nao instalada" : false
+}, async () => {
+  const { createServer } = require(path.join(ROOT_DIR, "server/server.js"));
+  const instance = createServer({ heartbeatIntervalMs: 0, cleanupIntervalMs: 0 });
+  await new Promise((resolve) => instance.server.listen(0, "127.0.0.1", resolve));
+  const wsUrl = `ws://127.0.0.1:${instance.server.address().port}`;
+
+  const connect = () => new Promise((resolve, reject) => {
+    const ws = new WebSocket(wsUrl);
+    ws._queue = [];
+    ws._waiters = [];
+    ws.on("message", (raw) => {
+      const parsed = JSON.parse(raw.toString());
+      if (ws._waiters.length > 0) {
+        ws._waiters.shift()(parsed);
+      } else {
+        ws._queue.push(parsed);
+      }
+    });
+    ws.nextMsg = () => new Promise((res) => {
+      if (ws._queue.length > 0) res(ws._queue.shift());
+      else ws._waiters.push(res);
+    });
+    ws.once("open", () => resolve(ws));
+    ws.once("error", reject);
+  });
+
+  const host = await connect();
+  const guest = await connect();
+  try {
+    host.send(JSON.stringify({ type: "create_room" }));
+    const created = await host.nextMsg();
+    guest.send(JSON.stringify({ type: "join_room", code: created.code }));
+    await host.nextMsg();
+    await guest.nextMsg();
+
+    // 1. Regras validas (MD5, tempo infinito, items=false, intros=false)
+    host.send(JSON.stringify({
+      type: "start_match",
+      p1Index: 1,
+      p2Index: 2,
+      p1Skin: 1,
+      p2Skin: 0,
+      stageIndex: 3,
+      roundsToWin: 3,
+      roundTime: 0,
+      items: false,
+      intros: false
+    }));
+    const msg1 = await guest.nextMsg();
+    assert.equal(msg1.type, "start_match");
+    assert.equal(msg1.stageIndex, 3);
+    assert.equal(msg1.roundsToWin, 3);
+    assert.equal(msg1.roundTime, 0);
+    assert.equal(msg1.items, false);
+    assert.equal(msg1.intros, false);
+
+    // 2. Valores invalidos caem no fallback seguro (MD3 / 99s / true)
+    host.send(JSON.stringify({
+      type: "start_match",
+      p1Index: 0,
+      p2Index: 1,
+      p1Skin: 0,
+      p2Skin: 0,
+      stageIndex: 0,
+      roundsToWin: 999,
+      roundTime: -50
+    }));
+    const msg2 = await guest.nextMsg();
+    assert.equal(msg2.roundsToWin, 2);
+    assert.equal(msg2.roundTime, 99);
+    assert.equal(msg2.items, true);
+    assert.equal(msg2.intros, true);
+  } finally {
+    host.close();
+    guest.close();
+    await new Promise((resolve) => instance.server.close(resolve));
+  }
+});
