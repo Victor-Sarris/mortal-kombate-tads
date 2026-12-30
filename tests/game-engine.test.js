@@ -428,3 +428,51 @@ test("Regras de partida: MD1/MD3/MD5, tempo 60/99/infinito e MENU PRINCIPAL na p
   game._leaveToMenu();
   assert.equal(menuCalled, true);
 });
+
+test("StageSelectScreen e regras online (override temporario sem sobrescrever save local)", () => {
+  const { MK, sandbox } = loadGameModules([
+    "js/save.js",
+    "js/gameManager.js",
+    "js/menuScreens.js"
+  ]);
+  const store = new Map();
+  sandbox.localStorage = {
+    getItem: (k) => (store.has(k) ? store.get(k) : null),
+    setItem: (k, v) => store.set(k, String(v))
+  };
+
+  assert.equal(typeof MK.StageSelectScreen, "function");
+  assert.equal(typeof MK.triggerScreenTransition, "function");
+
+  // Save local tem MD3 (2), 99s, items=true e intros=true
+  MK.Save.setSetting("roundsToWin", 2);
+  MK.Save.setSetting("roundTime", 99);
+  MK.Save.setSetting("items", true);
+  MK.Save.setSetting("intros", true);
+
+  // Simula Guest online recebendo regras do Host (MD5, 60s, items=false, intros=false)
+  let online = true;
+  MK.NetworkManager = { isOnline: () => online };
+  MK.GameManager.setOnlineMatchRules({
+    roundsToWin: 3,
+    roundTime: 60,
+    items: false,
+    intros: false
+  });
+  assert.equal(MK.GameManager.roundsToWin, 3);
+  assert.equal(MK.GameManager.getRoundTime(), 60);
+  assert.equal(MK.GameManager.getMatchRule("items"), false);
+  assert.equal(MK.GameManager.getMatchRule("intros"), false);
+
+  // Save local do Guest permanece intacto
+  assert.equal(MK.Save.getSetting("roundsToWin"), 2);
+  assert.equal(MK.Save.getSetting("roundTime"), 99);
+  assert.equal(MK.Save.getSetting("items"), true);
+
+  // Ao voltar ao offline, override e limpo automaticamente
+  online = false;
+  MK.GameManager.applyMatchSettings();
+  assert.equal(MK.GameManager.roundsToWin, 2);
+  assert.equal(MK.GameManager.getRoundTime(), 99);
+  assert.equal(MK.GameManager.getMatchRule("items"), true);
+});

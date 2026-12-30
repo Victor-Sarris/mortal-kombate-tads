@@ -226,7 +226,10 @@
       this._buildFighters();
       this._matchStats = { parries: 0, tookDamage: false };
       MK.Sprites.preload(MK.ArenaObjects.IMAGES);
-      this.arena.enabled = MK.Save.getSetting("items") !== false;
+      this.arena.enabled =
+        typeof gm.getMatchRule === "function"
+          ? gm.getMatchRule("items")
+          : MK.Save.getSetting("items") !== false;
       const stageId = this.currentStage ? this.currentStage.id : "";
       this.life.setStage(stageId, MK.StageLife.pickEnvironment(stageId));
       this._gatherCrowd();
@@ -239,7 +242,13 @@
       if (this._isGuest()) {
         this.phase = Phase.INTRO;
         this.phaseTime = 0.0;
-      } else if (this.isNetMatch || gm.isTraining() || MK.Save.getSetting("intros") === false) {
+      } else if (
+        this.isNetMatch ||
+        gm.isTraining() ||
+        (typeof gm.getMatchRule === "function"
+          ? !gm.getMatchRule("intros")
+          : MK.Save.getSetting("intros") === false)
+      ) {
         this._startRound();
       } else {
         this._startEntrance();

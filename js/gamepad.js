@@ -260,6 +260,9 @@
       if (isScreenVisible("match-rules-screen")) {
         return "rules";
       }
+      if (isScreenVisible("stage-select-screen")) {
+        return "stageselect";
+      }
       if (isScreenVisible("character-select-screen")) {
         return "select";
       }
@@ -398,10 +401,10 @@
         return active;
       }
 
-      if (context === "mainmenu" || context === "rules") {
+      if (context === "mainmenu" || context === "rules" || context === "stageselect") {
         if (state.up) active.set("up", { code: "ArrowUp", repeatable: true });
         if (state.down) active.set("down", { code: "ArrowDown", repeatable: true });
-        if (context === "rules") {
+        if (context === "rules" || context === "stageselect") {
           if (state.left) active.set("left", { code: "ArrowLeft", repeatable: true });
           if (state.right) active.set("right", { code: "ArrowRight", repeatable: true });
         }
@@ -494,6 +497,7 @@
         context === "welcome" ||
         context === "mainmenu" ||
         context === "rules" ||
+        context === "stageselect" ||
         context === "select" ||
         context === "extras";
 

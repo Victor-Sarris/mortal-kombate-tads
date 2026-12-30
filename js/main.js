@@ -45,12 +45,51 @@
     let mainMenu = null;
     let matchRules = null;
     let characterSelect = null;
+    let stageSelect = null;
 
     const MODES_WITH_RULES = { "2p": true, cpu: true, arcade: true, survival: true };
 
+    const shouldUseStageSelect = function () {
+      if (!stageSelect) {
+        return false;
+      }
+      if (MK.Campaign && MK.Campaign.isActive()) {
+        return false;
+      }
+      if (MK.NetworkManager && MK.NetworkManager.isGuest()) {
+        return false;
+      }
+      return true;
+    };
+
+    const launchMatchWithSync = function () {
+      input.clearAll();
+      if (typeof MK.triggerScreenTransition === "function") {
+        MK.triggerScreenTransition(canvas);
+      }
+      game.start();
+      if (MK.NetworkManager && MK.NetworkManager.isHost()) {
+        MK.NetworkManager.sendStartMatch({
+          p1Index: MK.GameManager.p1Index,
+          p2Index: MK.GameManager.p2Index,
+          p1Skin: MK.GameManager.p1Skin,
+          p2Skin: MK.GameManager.p2Skin,
+          stageIndex: MK.GameManager.getStages().indexOf(game.currentStage),
+          roundsToWin: MK.GameManager.roundsToWin,
+          roundTime: MK.GameManager.getRoundTime(),
+          items: MK.Save ? MK.Save.getSetting("items") !== false : true,
+          intros: MK.Save ? MK.Save.getSetting("intros") !== false : true
+        });
+      }
+    };
+
     const showMainMenu = function () {
       input.clearAll();
+      if (MK.GameManager && typeof MK.GameManager.setOnlineMatchRules === "function") {
+        MK.GameManager.setOnlineMatchRules(null);
+      }
       if (matchRules) matchRules.hide();
+      if (stageSelect) stageSelect.hide();
       if (characterSelect) characterSelect.hide();
       if (mainMenu) {
         mainMenu.show();
@@ -65,6 +104,7 @@
       audio: audio,
       onBackToSelect: function () {
         input.clearAll();
+        if (stageSelect) stageSelect.hide();
         if (characterSelect) {
           characterSelect.show();
         } else {
@@ -110,6 +150,9 @@
           input.clearAll();
           if (welcome) {
             welcome.show();
+            if (typeof MK.triggerScreenTransition === "function") {
+              MK.triggerScreenTransition(welcomeElement);
+            }
           }
         }
       });
@@ -135,6 +178,25 @@
       window.mortalKodeMatchRules = matchRules;
     }
 
+    if (MK.StageSelectScreen) {
+      stageSelect = new MK.StageSelectScreen({
+        stage: stage,
+        audio: audio,
+        onConfirm: function () {
+          launchMatchWithSync();
+        },
+        onBack: function () {
+          input.clearAll();
+          if (characterSelect) {
+            characterSelect.show();
+          } else {
+            showMainMenu();
+          }
+        }
+      });
+      window.mortalKodeStageSelect = stageSelect;
+    }
+
     if (selectElement && MK.CharacterSelectScreen) {
       characterSelect = new MK.CharacterSelectScreen({
         container: selectElement,
@@ -151,27 +213,25 @@
         p1Panel: document.getElementById("cs-p1-panel"),
         p2Panel: document.getElementById("cs-p2-panel"),
         audio: audio,
-        onConfirm: function () {
+        skipVsOnConfirm: shouldUseStageSelect,
+        onConfirm: function (data) {
           input.clearAll();
           if (MK.NetworkManager && MK.NetworkManager.isGuest()) {
             characterSelect.show();
             return;
           }
           if (MK.Campaign.isActive()) {
+            if (typeof MK.triggerScreenTransition === "function") {
+              MK.triggerScreenTransition(canvas);
+            }
             game.openCampaign();
             return;
           }
-          game.start();
-          if (MK.NetworkManager && MK.NetworkManager.isHost()) {
-            // Depois do start(): a arena aleatória já foi sorteada e vai igual para o P2
-            MK.NetworkManager.sendStartMatch({
-              p1Index: MK.GameManager.p1Index,
-              p2Index: MK.GameManager.p2Index,
-              p1Skin: MK.GameManager.p1Skin,
-              p2Skin: MK.GameManager.p2Skin,
-              stageIndex: MK.GameManager.getStages().indexOf(game.currentStage)
-            });
+          if (shouldUseStageSelect()) {
+            stageSelect.show({ preloadPromise: data && data.preloadPromise });
+            return;
           }
+          launchMatchWithSync();
         },
         onBack: function () {
           input.clearAll();
@@ -231,6 +291,9 @@
         if (matchRules && matchRules.isActive()) {
           matchRules.hide();
         }
+        if (stageSelect && stageSelect.isActive()) {
+          stageSelect.hide();
+        }
         if (characterSelect && !characterSelect._active) {
           MK.NetworkManager.hideModal();
           characterSelect.show();
@@ -253,6 +316,9 @@
         MK.GameManager.setLoadedAssets(1, null);
         MK.GameManager.setLoadedAssets(2, null);
         MK.GameManager.selectStage(payload.stageIndex);
+        if (typeof MK.GameManager.setOnlineMatchRules === "function") {
+          MK.GameManager.setOnlineMatchRules(payload);
+        }
 
         const startGuestBattle = function () {
           if (token !== startToken || !MK.NetworkManager.isGuest()) {
@@ -269,8 +335,14 @@
           if (matchRules) {
             matchRules.hide();
           }
+          if (stageSelect) {
+            stageSelect.hide();
+          }
           if (characterSelect) {
             characterSelect.hide();
+          }
+          if (typeof MK.triggerScreenTransition === "function") {
+            MK.triggerScreenTransition(canvas);
           }
           game.start();
         };
@@ -295,6 +367,12 @@
         startToken += 1;
         game.stop();
         input.clearAll();
+        if (MK.GameManager && typeof MK.GameManager.setOnlineMatchRules === "function") {
+          MK.GameManager.setOnlineMatchRules(null);
+        }
+        if (stageSelect) {
+          stageSelect.hide();
+        }
         if (characterSelect) {
           characterSelect.show();
         }
@@ -304,8 +382,15 @@
       // Adversário (ou servidor) caiu no meio da luta: volta à seleção mostrando o motivo
       MK.NetworkManager.onPeerLeft = function () {
         startToken += 1;
+        if (MK.GameManager && typeof MK.GameManager.setOnlineMatchRules === "function") {
+          MK.GameManager.setOnlineMatchRules(null);
+        }
         if (game.isNetMatch && game.isRunning()) {
           returnToSelect();
+          MK.NetworkManager.showModal();
+        } else if (stageSelect && stageSelect.isActive()) {
+          stageSelect.hide();
+          if (characterSelect) characterSelect.show();
           MK.NetworkManager.showModal();
         } else if (characterSelect && characterSelect.isTransitioning()) {
           characterSelect.hide();
@@ -324,6 +409,9 @@
       }
       if (matchRules) {
         matchRules.syncSfxLabel();
+      }
+      if (stageSelect) {
+        stageSelect.syncSfxLabel();
       }
       if (characterSelect) {
         characterSelect._syncSfxLabel();

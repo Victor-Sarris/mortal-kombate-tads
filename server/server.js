@@ -302,13 +302,34 @@ function createServer(options = {}) {
           break;
         }
 
-        case "fx":
-        case "start_match": {
+        case "fx": {
           const room = rooms.get(ws._roomCode);
           if (!room || ws._role !== 1 || !room.guest) {
             return;
           }
           sendJson(room.guest, msg);
+          break;
+        }
+
+        case "start_match": {
+          const room = rooms.get(ws._roomCode);
+          if (!room || ws._role !== 1 || !room.guest) {
+            return;
+          }
+          const r = Number(msg.roundsToWin);
+          const t = Number(msg.roundTime);
+          sendJson(room.guest, {
+            type: "start_match",
+            p1Index: msg.p1Index | 0,
+            p2Index: msg.p2Index | 0,
+            p1Skin: msg.p1Skin | 0,
+            p2Skin: msg.p2Skin | 0,
+            stageIndex: msg.stageIndex | 0,
+            roundsToWin: r === 1 || r === 2 || r === 3 ? r : 2,
+            roundTime: t === 0 || t === 60 || t === 99 ? t : 99,
+            items: msg.items !== false,
+            intros: msg.intros !== false
+          });
           break;
         }
 

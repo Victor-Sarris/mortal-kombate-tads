@@ -121,6 +121,7 @@
       this.audio = options.audio || null;
       this.onConfirm = typeof options.onConfirm === "function" ? options.onConfirm : null;
       this.onBack = typeof options.onBack === "function" ? options.onBack : null;
+      this.skipVsOnConfirm = typeof options.skipVsOnConfirm === "function" ? options.skipVsOnConfirm : null;
 
       if (this.ctx) {
         this.ctx.imageSmoothingEnabled = false;
@@ -222,6 +223,9 @@
       this._initDefaultCursors();
 
       this.container.classList.remove("is-hidden", "is-starting", "is-vs-ready");
+      if (typeof MK.triggerScreenTransition === "function") {
+        MK.triggerScreenTransition(this.container);
+      }
       if (this.audio && typeof this.audio.playMusic === "function") {
         this.audio.playMusic("intro");
       }
@@ -235,16 +239,6 @@
       if (this.sfxButton) {
         this.sfxButton.addEventListener("click", this._boundSfxClick);
         this._syncSfxLabel();
-      }
-      this._ensureStageButton();
-      if (this.stageButton) {
-        this.stageButton.addEventListener("click", this._boundStageClick);
-        this._syncStageLabel();
-      }
-      if (this.zoneEl) {
-        this.zoneEl.style.cursor = "pointer";
-        this.zoneEl.title = "Clique ou pressione C para trocar de cenário";
-        this.zoneEl.addEventListener("click", this._boundStageClick);
       }
       window.addEventListener("keydown", this._boundKeyDown, true);
 
@@ -805,12 +799,6 @@
         return;
       }
 
-      if (code === "KeyC") {
-        event.preventDefault();
-        this._handleStageClick();
-        return;
-      }
-
       if (
         (event.target === this.sfxButton || event.target === this.backButton || event.target === this.modeButton || event.target === this.stageButton) &&
         (code === "Enter" || code === "Space")
@@ -1198,6 +1186,28 @@
       MK.GameManager.selectCharacter(1, p1Entry.rosterIndex, p1Entry.skinIndex);
       MK.GameManager.selectCharacter(2, p2Entry.rosterIndex, p2Entry.skinIndex);
 
+      if (this.skipVsOnConfirm && this.skipVsOnConfirm()) {
+        const preloadPromise = MK.CharacterLoader
+          ? Promise.all([
+              MK.CharacterLoader.loadCharacterAssets(p1Entry),
+              MK.CharacterLoader.loadCharacterAssets(p2Entry)
+            ]).then(function (assetsPair) {
+              MK.GameManager.setLoadedAssets(1, assetsPair[0]);
+              MK.GameManager.setLoadedAssets(2, assetsPair[1]);
+              return assetsPair;
+            })
+          : Promise.resolve([null, null]);
+        this.hide();
+        if (this.onConfirm) {
+          this.onConfirm({
+            p1: p1Entry,
+            p2: p2Entry,
+            preloadPromise: preloadPromise
+          });
+        }
+        return;
+      }
+
       if (this.audio && typeof this.audio.playMatchReady === "function") {
         this.audio.playMatchReady();
       }
@@ -1527,7 +1537,7 @@
       } else {
         els.textEl.textContent = baseLabel;
       }
-      els.hintEl.style.display = stageName ? "" : "none";
+      els.hintEl.style.display = "none";
     }
 
     _tick(now) {

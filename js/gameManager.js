@@ -99,6 +99,7 @@
     p2Skin: 0,
     roundsToWin: 2,
     roundTime: 99,
+    onlineRulesOverride: null,
     /** Verdadeiro na última luta do Arcade: o P2 vira o BUG.EXE. */
     bossFight: false,
     allowMirrorMatch: true,
@@ -139,7 +140,39 @@
       }
     },
 
+    setOnlineMatchRules: function (rules) {
+      if (!rules || typeof rules !== "object") {
+        this.onlineRulesOverride = null;
+        this.applyMatchSettings();
+        return;
+      }
+      const r = Number(rules.roundsToWin);
+      const t = Number(rules.roundTime);
+      this.onlineRulesOverride = {
+        roundsToWin: r === 1 || r === 2 || r === 3 ? r : 2,
+        roundTime: t === 0 || t === 60 || t === 99 ? t : 99,
+        items: rules.items !== false,
+        intros: rules.intros !== false
+      };
+      this.applyMatchSettings();
+    },
+
+    getMatchRule: function (key) {
+      if (!this._isOffline() && this.onlineRulesOverride && typeof this.onlineRulesOverride[key] === "boolean") {
+        return this.onlineRulesOverride[key];
+      }
+      return !MK.Save || typeof MK.Save.getSetting !== "function" || MK.Save.getSetting(key) !== false;
+    },
+
     applyMatchSettings: function () {
+      if (!this._isOffline() && this.onlineRulesOverride) {
+        this.roundsToWin = this.onlineRulesOverride.roundsToWin;
+        this.roundTime = this.onlineRulesOverride.roundTime;
+        return;
+      }
+      if (this._isOffline()) {
+        this.onlineRulesOverride = null;
+      }
       const savedRounds = MK.Save && typeof MK.Save.getSetting === "function"
         ? Number(MK.Save.getSetting("roundsToWin"))
         : 2;

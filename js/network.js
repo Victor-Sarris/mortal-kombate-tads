@@ -503,13 +503,19 @@
       if (!this.isHost()) {
         return;
       }
+      const r = Number(payload.roundsToWin);
+      const t = Number(payload.roundTime);
       this._send({
         type: "start_match",
         p1Index: payload.p1Index | 0,
         p2Index: payload.p2Index | 0,
         p1Skin: payload.p1Skin | 0,
         p2Skin: payload.p2Skin | 0,
-        stageIndex: payload.stageIndex | 0
+        stageIndex: payload.stageIndex | 0,
+        roundsToWin: r === 1 || r === 2 || r === 3 ? r : 2,
+        roundTime: t === 0 || t === 60 || t === 99 ? t : 99,
+        items: payload.items !== false,
+        intros: payload.intros !== false
       });
     }
 
