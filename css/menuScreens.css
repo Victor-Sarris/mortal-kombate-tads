@@ -134,6 +134,10 @@
 
 .mk-screen-btn {
   appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
   border: 2px solid #b89b86;
   border-bottom-color: #6b5649;
   border-right-color: #6b5649;
@@ -152,6 +156,32 @@
     0 0 0 1px #141013,
     2px 2px 0 #000000;
   transition: background-color 80ms steps(2), border-color 80ms steps(2), color 80ms steps(2);
+}
+
+.mk-px-arrow {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  flex-shrink: 0;
+  vertical-align: middle;
+  image-rendering: pixelated;
+  filter: drop-shadow(1px 1px 0 #000000);
+}
+
+.mk-px-arrow.is-left {
+  transform: scaleX(-1);
+}
+
+.mk-screen-btn .mk-px-arrow {
+  width: 6px;
+  height: 6px;
+}
+
+.mk-screen-foot .mk-px-arrow {
+  width: 5px;
+  height: 5px;
+  margin-right: 2px;
+  vertical-align: -1px;
 }
 
 .mk-screen-btn:hover,
@@ -461,6 +491,10 @@
 
 .mk-rule-cta {
   appearance: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
   margin-top: 4px;
   width: 100%;
   box-sizing: border-box;
@@ -874,6 +908,10 @@
 }
 
 .mk-stage-vs-arena {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   font-family: "Press Start 2P", "Courier New", monospace;
   font-size: 7.5px;
   color: #2dff45;
