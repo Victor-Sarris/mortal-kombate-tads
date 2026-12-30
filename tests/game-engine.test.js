@@ -1,0 +1,264 @@
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { loadGameModules } = require("./helpers");
+
+function createStubGame(options) {
+  const opts = options || {};
+  const { MK, sandbox } = loadGameModules(["js/game.js"]);
+
+  const rafCalls = [];
+  sandbox.requestAnimationFrame = (cb) => {
+    rafCalls.push(cb);
+    return rafCalls.length;
+  };
+  sandbox.cancelAnimationFrame = () => {};
+
+  const calls = [];
+  MK.Extras = { isOpen: () => Boolean(opts.extrasOpen) };
+  MK.Projectiles = { update: () => {} };
+  MK.GameManager = {
+    isTraining: () => false,
+    getModeLabel: () => "MODO: 2P LOCAL"
+  };
+  MK.Campaign = { isActive: () => false };
+  MK.NetworkManager = opts.net || null;
+
+  const game = Object.create(MK.Game.prototype);
+  game._running = true;
+  game._lastTimestamp = 1000;
+  game._hitstopTimer = opts.hitstopTimer || 0;
+  game._physicsTick = 0;
+  game._physicsAccum = 0;
+  game.paused = Boolean(opts.paused);
+  game._pauseIndex = 0;
+  game.phase = MK.Phase.FIGHT;
+  game.p1Wins = 1;
+  game.p2Wins = 0;
+  game.projectiles = [];
+  game.floor = { left: -320, right: 960, top: 300 };
+  game.isNetMatch = Boolean(opts.net && opts.net.isOnline && opts.net.isOnline());
+  game.currentStage = { name: "Auditório" };
+  game._boundTick = () => {};
+  game.arena = { update: () => {} };
+  game._checkPet = () => {};
+  game._processPauseMenu = () => {
+    calls.push("processPauseMenu");
+    if (opts.onPauseMenu) {
+      opts.onPauseMenu(game);
+    }
+  };
+  game._applyNetSnapshot = (snap) => {
+    calls.push(["applyNetSnapshot", snap]);
+  };
+  game._consumeNetFx = (fx) => {
+    calls.push(["consumeNetFx", fx]);
+  };
+  game.hud = {
+    update: (...args) => calls.push(["hud.update", args]),
+    setOverlayHidden: (hidden) => calls.push(["hud.setOverlayHidden", hidden])
+  };
+  game.renderer = {
+    render: (fighters, dt, projectiles) => {
+      calls.push(["renderer.render", dt, fighters.length, projectiles.length]);
+    },
+    setPauseMenu: (menu) => calls.push(["renderer.setPauseMenu", menu])
+  };
+  game.input = {
+    isActionJustPressedProcess: () => false,
+    endPhysicsTick: () => calls.push("input.endPhysicsTick"),
+    endProcessFrame: () => calls.push("input.endProcessFrame"),
+    clearAll: () => calls.push("input.clearAll")
+  };
+  game.ai = opts.ai || null;
+  game.p1 = { physicsProcess: () => calls.push("p1.physicsProcess") };
+  game.p2 = { physicsProcess: () => calls.push("p2.physicsProcess") };
+  game._isGuest = () => Boolean(opts.net && opts.net.isGuest && opts.net.isGuest());
+
+  return { game, MK, calls, rafCalls };
+}
+
+test("hitstop limpa bordas de input local, IA e remoteInput do Host", () => {
+  const aiCalls = [];
+  const remoteCalls = [];
+  const hostNet = {
+    isOnline: () => true,
+    isHost: () => true,
+    isGuest: () => false,
+    remoteInput: {
+      endPhysicsTick: () => remoteCalls.push("remote.endPhysicsTick")
+    }
+  };
+
+  const { game, calls, rafCalls } = createStubGame({
+    hitstopTimer: 0.1,
+    ai: { endPhysicsTick: () => aiCalls.push("ai.endPhysicsTick") },
+    net: hostNet
+  });
+
+  game._tick(1016);
+
+  assert.ok(game._hitstopTimer < 0.1, "timer de hitstop deve decrementar");
+  assert.ok(calls.includes("input.endPhysicsTick"), "deve chamar input.endPhysicsTick()");
+  assert.ok(calls.includes("input.endProcessFrame"), "deve chamar input.endProcessFrame()");
+  assert.deepEqual(aiCalls, ["ai.endPhysicsTick"]);
+  assert.deepEqual(remoteCalls, ["remote.endPhysicsTick"]);
+  assert.equal(rafCalls.length, 1);
+});
+
+test("hitstop nao chama remoteInput.endPhysicsTick quando nao e Host", () => {
+  const remoteCalls = [];
+  const guestNet = {
+    isOnline: () => true,
+    isHost: () => false,
+    isGuest: () => true,
+    remoteInput: {
+      endPhysicsTick: () => remoteCalls.push("remote.endPhysicsTick")
+    }
+  };
+
+  const { game, calls } = createStubGame({
+    hitstopTimer: 0.1,
+    net: guestNet
+  });
+
+  game._tick(1016);
+
+  assert.ok(calls.includes("input.endPhysicsTick"));
+  assert.ok(calls.includes("input.endProcessFrame"));
+  assert.deepEqual(remoteCalls, []);
+});
+
+test("_physicsStep alterna prioridade de porta entre P1 e P2 a cada tick", () => {
+  const { game, calls } = createStubGame();
+
+  game._physicsStep(1 / 60);
+  game._physicsStep(1 / 60);
+  game._physicsStep(1 / 60);
+  game._physicsStep(1 / 60);
+
+  assert.deepEqual(calls, [
+    "p1.physicsProcess",
+    "p2.physicsProcess",
+    "p2.physicsProcess",
+    "p1.physicsProcess",
+    "p1.physicsProcess",
+    "p2.physicsProcess",
+    "p2.physicsProcess",
+    "p1.physicsProcess"
+  ]);
+});
+
+test("pausa do Guest mantem snapshots, FX, HUD e animacao ativos", () => {
+  const snapshot = { phase: 1, t: 90 };
+  const pendingFx = [{ type: "hit" }];
+  const guestNet = {
+    isOnline: () => true,
+    isHost: () => false,
+    isGuest: () => true,
+    consumeLatestState: () => snapshot,
+    consumePendingFx: () => pendingFx
+  };
+
+  const { game, calls, rafCalls } = createStubGame({
+    paused: true,
+    net: guestNet
+  });
+
+  game._tick(1020);
+
+  assert.ok(calls.includes("processPauseMenu"));
+  assert.ok(calls.includes("input.endPhysicsTick"));
+  assert.ok(calls.includes("input.endProcessFrame"));
+  assert.deepEqual(
+    calls.find((c) => Array.isArray(c) && c[0] === "applyNetSnapshot"),
+    ["applyNetSnapshot", snapshot]
+  );
+  assert.deepEqual(
+    calls.find((c) => Array.isArray(c) && c[0] === "consumeNetFx"),
+    ["consumeNetFx", pendingFx]
+  );
+  assert.deepEqual(
+    calls.find((c) => Array.isArray(c) && c[0] === "hud.update"),
+    ["hud.update", [game.p1, game.p2, 1, 0]]
+  );
+  const renderCall = calls.find((c) => Array.isArray(c) && c[0] === "renderer.render");
+  assert.ok(renderCall && renderCall[1] > 0, "Guest deve renderizar com frameDt > 0");
+  assert.equal(rafCalls.length, 1);
+});
+
+test("pausa local ou Host congela render (dt=0) e nao consome snapshots", () => {
+  let consumed = false;
+  const hostNet = {
+    isOnline: () => true,
+    isHost: () => true,
+    isGuest: () => false,
+    consumeLatestState: () => {
+      consumed = true;
+      return { phase: 1 };
+    },
+    consumePendingFx: () => {
+      consumed = true;
+      return [];
+    }
+  };
+
+  const { game, calls } = createStubGame({
+    paused: true,
+    net: hostNet
+  });
+
+  game._tick(1020);
+
+  assert.equal(consumed, false);
+  const renderCall = calls.find((c) => Array.isArray(c) && c[0] === "renderer.render");
+  assert.ok(renderCall && renderCall[1] === 0, "Host/local deve renderizar com dt = 0 na pausa");
+});
+
+test("sair da sala durante pausa do Guest encerra o loop sem consumir snapshot", () => {
+  let consumed = false;
+  const guestNet = {
+    isOnline: () => true,
+    isHost: () => false,
+    isGuest: () => true,
+    consumeLatestState: () => {
+      consumed = true;
+      return { phase: 1 };
+    },
+    consumePendingFx: () => []
+  };
+
+  const { game, calls, rafCalls } = createStubGame({
+    paused: true,
+    net: guestNet,
+    onPauseMenu: (g) => {
+      g._running = false;
+    }
+  });
+
+  game._tick(1020);
+
+  assert.equal(consumed, false);
+  assert.ok(calls.includes("input.endPhysicsTick"));
+  assert.ok(calls.includes("input.endProcessFrame"));
+  assert.equal(rafCalls.length, 0);
+});
+
+test("_syncPauseOverlay exibe rotulo ao vivo apenas para Guest online", () => {
+  const guest = createStubGame({
+    paused: true,
+    net: { isOnline: () => true, isHost: () => false, isGuest: () => true }
+  });
+  guest.game._syncPauseOverlay();
+  const guestMenu = guest.calls.find((c) => Array.isArray(c) && c[0] === "renderer.setPauseMenu")[1];
+  assert.equal(guestMenu.modeLabel, "ONLINE 1V1 · LUTA AO VIVO");
+
+  const host = createStubGame({
+    paused: true,
+    net: { isOnline: () => true, isHost: () => true, isGuest: () => false }
+  });
+  host.game._syncPauseOverlay();
+  const hostMenu = host.calls.find((c) => Array.isArray(c) && c[0] === "renderer.setPauseMenu")[1];
+  assert.equal(hostMenu.modeLabel, "MODO: ONLINE 1V1");
+});
