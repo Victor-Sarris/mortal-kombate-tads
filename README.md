@@ -203,7 +203,13 @@ cd mortal-kombate-tads
 
 ### 3. Modo Multiplayer Online (opcional)
 
-Para jogar em rede (duas abas, LAN ou internet), inicie o servidor WebSocket incluído em `server/`:
+No **GitHub Pages (`https://`)**, o jogo já se conecta automaticamente ao servidor oficial em produção no Fly.io:
+
+- **WebSocket:** `wss://mortal-kode-ws.fly.dev`
+- **Health check:** `https://mortal-kode-ws.fly.dev/health`
+- **Região / plano:** Ashburn, EUA (`iad`), 1 única máquina `shared-cpu-1x` (`256mb`), `auto_stop_machines = "stop"` e IPv4 compartilhado.
+
+Para testar **localmente** (ou em LAN), inicie o servidor incluído em `server/`:
 
 ```bash
 cd server
@@ -211,7 +217,7 @@ npm install
 npm start
 ```
 
-Depois clique em **ONLINE** na tela de seleção de personagens para criar ou entrar em uma sala com código de 4 caracteres. Tanto o **Host (P1)** quanto o **Guest (P2)** podem escolher lutador, trocar skin e confirmar/desfazer em tempo real (a partida inicia assim que ambos confirmam). O servidor mantém heartbeat WebSocket (`ping`/`pong` a cada 30s) e remove automaticamente salas ociosas (15 min aguardando Guest / 30 min sem atividade). Para publicar o servidor na nuvem com `wss://` (Fly.io em São Paulo, Render ou Railway), siga o passo a passo em [`server/README.md`](server/README.md).
+Depois clique em **ONLINE** na tela de seleção de personagens para criar ou entrar em uma sala com código de 4 caracteres. Em `localhost`, o modal usa `ws://localhost:3001`; em HTTPS, ignora valores `ws://` antigos salvos no `localStorage` para evitar bloqueio de *Mixed Content*. Tanto o **Host (P1)** quanto o **Guest (P2)** escolhem lutador, skin e confirmam em tempo real, com snapshots enviados a **~60 Hz (`16 ms`)**. O servidor mantém heartbeat WebSocket (`ping`/`pong` a cada 30s), limite `MAX_ROOMS`, encerramento gracioso (`SIGTERM`) e limpeza automática de salas ociosas (15 min aguardando Guest / 30 min sem atividade). Detalhes completos de deploy e CI em [`server/README.md`](server/README.md).
 
 ---
 
@@ -219,10 +225,10 @@ Depois clique em **ONLINE** na tela de seleção de personagens para criar ou en
 
 O projeto possui uma suíte em Node.js (`node:test`, sem dependências externas para os testes de jogo) validando combate, colisões, movesets, online e integridade de sintaxe/assets (`.webp`, cenários e músicas).
 
-### Como executar (Node.js 18+)
+### Como executar (Node.js 20+)
 
 ```bash
-# Instala a dependência ws (necessária apenas para o teste real do servidor WebSocket)
+# Instala a dependência ws (necessária apenas para os testes reais do servidor WebSocket)
 npm --prefix server install
 
 # Roda toda a suíte
@@ -238,7 +244,8 @@ node --test tests/*.test.js
 ```text
 mortal-kombate-tads/
 ├── .github/workflows/
-│   └── tests.yml               # CI (GitHub Actions) rodando testes em push e PR
+│   ├── tests.yml               # CI (GitHub Actions) rodando testes em push e PR
+│   └── fly-deploy.yml          # Deploy seguro de server/ no Fly.io (1 máquina, iad)
 ├── index.html                  # Estrutura principal, SVGs pixel-art e scripts
 ├── license.md                  # Licenciamento duplo (MIT + CC BY-NC 4.0)
 ├── README.md                   # Documentação principal
@@ -247,14 +254,14 @@ mortal-kombate-tads/
 │   ├── combat.test.js          # Regras de combate, defesa, cancel e scaling
 │   ├── collision.test.js       # Hitboxes e colisão com o chão
 │   ├── moves.test.js           # Movesets, combos e frame data
-│   ├── online.test.js          # Sincronização select_sync e limpeza de salas
+│   ├── online.test.js          # Sincronização, URL HTTPS/local, 60Hz e limites WS
 │   └── assets.test.js          # Sintaxe JS e integridade de WebP/cenários/MP3
 ├── server/
-│   ├── server.js               # Servidor WebSocket (Node.js + ws), heartbeat e limpeza de salas
-│   ├── package.json            # Dependências do servidor
-│   ├── Dockerfile              # Imagem pronta para deploy em nuvem
-│   ├── fly.toml                # Configuração Fly.io (região São Paulo - gru)
-│   └── README.md               # Guia de execução local, LAN e deploy
+│   ├── server.js               # Servidor WebSocket (Node.js + ws), heartbeat, MAX_ROOMS e SIGTERM
+│   ├── package.json            # Dependências e engine (Node.js >= 20)
+│   ├── Dockerfile              # Imagem não-root com npm ci pronta para deploy
+│   ├── fly.toml                # Configuração Fly.io (iad, auto-stop, shared-cpu-1x 256mb)
+│   └── README.md               # Guia de execução local, LAN e deploy no Fly.io
 ├── css/
 │   ├── style.css               # Estilos globais e suporte a tela cheia (100dvh)
 │   ├── welcome.css             # Tela inicial pixel-art
