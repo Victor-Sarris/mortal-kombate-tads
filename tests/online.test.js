@@ -262,3 +262,122 @@ test("Servidor WebSocket rejeita novas salas ao atingir maxRooms", {
     await new Promise((resolve) => instance.server.close(resolve));
   }
 });
+
+test("NetworkManager faz 1 retry automatico no cold start wss:// e cancela no disconnect", () => {
+  const { MK, sandbox } = loadGameModules(["js/network.js"]);
+  const net = MK.NetworkManager;
+
+  const createdSockets = [];
+  class FakeWebSocket {
+    constructor(url) {
+      this.url = url;
+      this.readyState = 0;
+      this._listeners = {};
+      createdSockets.push(this);
+    }
+    addEventListener(type, fn) {
+      this._listeners[type] = this._listeners[type] || [];
+      this._listeners[type].push(fn);
+    }
+    emit(type, ev) {
+      (this._listeners[type] || []).forEach((fn) => fn(ev || {}));
+    }
+    send() {}
+    close() {
+      this.readyState = 3;
+    }
+  }
+  FakeWebSocket.OPEN = 1;
+  sandbox.WebSocket = FakeWebSocket;
+  sandbox.performance = { now: () => 0 };
+  sandbox.setInterval = () => 1;
+  sandbox.clearInterval = () => {};
+
+  const timers = [];
+  const cleared = [];
+  sandbox.setTimeout = (fn, ms) => {
+    const id = timers.length + 1;
+    timers.push({ id, fn, ms });
+    return id;
+  };
+  sandbox.clearTimeout = (id) => cleared.push(id);
+
+  // 1. Falha no primeiro handshake wss:// agenda 1 retry em 1500 ms
+  let openedCount = 0;
+  net.connectAndRun("wss://mortal-kode-ws.fly.dev", () => { openedCount += 1; });
+  assert.equal(createdSockets.length, 1);
+  createdSockets[0].emit("error");
+  createdSockets[0].emit("close");
+  assert.equal(timers.length, 1, "Deve agendar exatamente 1 retry (nao duplicar em error+close)");
+  assert.equal(timers[0].ms, 1500);
+
+  // Executa o retry e simula conexao bem-sucedida
+  timers[0].fn();
+  assert.equal(createdSockets.length, 2);
+  createdSockets[1].readyState = 1;
+  createdSockets[1].emit("open");
+  assert.equal(openedCount, 1);
+
+  // 2. disconnect() cancela retry pendente
+  net.disconnect(true);
+  net.connectAndRun("wss://mortal-kode-ws.fly.dev", () => {});
+  createdSockets[2].emit("error");
+  assert.equal(timers.length, 2);
+  net.disconnect(true);
+  assert.ok(cleared.includes(timers[1].id), "disconnect() deve cancelar timer de retry");
+  timers[1].fn();
+  assert.equal(createdSockets.length, 3, "Retry cancelado nao deve abrir novo socket");
+
+  // 3. URL local ws:// nao faz retry automatico
+  net.disconnect(true);
+  net.connectAndRun("ws://localhost:3001", () => {});
+  createdSockets[3].emit("error");
+  assert.equal(timers.length, 2, "ws:// local nao deve agendar retry de cold start");
+});
+
+test("Servidor WebSocket valida ALLOWED_ORIGINS e libera testes sem Origin", {
+  skip: !WebSocket ? "Dependencia server/node_modules/ws nao instalada" : false
+}, async () => {
+  const { createServer, isOriginAllowed } = require(path.join(ROOT_DIR, "server/server.js"));
+
+  assert.equal(isOriginAllowed(undefined), true);
+  assert.equal(isOriginAllowed("https://victor-sarris.github.io"), true);
+  assert.equal(isOriginAllowed("https://pedrolucas2530.github.io/"), true);
+  assert.equal(isOriginAllowed("http://localhost:5500"), true);
+  assert.equal(isOriginAllowed("http://127.0.0.1:8080"), true);
+  assert.equal(isOriginAllowed("https://evil.example.com"), false);
+  assert.equal(isOriginAllowed("https://evil.example.com", ["*"]), true);
+  assert.equal(isOriginAllowed("https://custom.example", ["https://custom.example"]), true);
+  assert.equal(isOriginAllowed("http://localhost:5500", ["https://custom.example"]), false);
+
+  const instance = createServer({ heartbeatIntervalMs: 0, cleanupIntervalMs: 0 });
+  await new Promise((resolve) => instance.server.listen(0, "127.0.0.1", resolve));
+  const wsUrl = `ws://127.0.0.1:${instance.server.address().port}`;
+
+  try {
+    // Origem autorizada conecta normalmente
+    const allowed = new WebSocket(wsUrl, { origin: "https://victor-sarris.github.io" });
+    await new Promise((resolve, reject) => {
+      allowed.once("open", resolve);
+      allowed.once("error", reject);
+    });
+    allowed.close();
+
+    // Origem desconhecida e rejeitada com HTTP 403
+    const rejectedStatus = await new Promise((resolve, reject) => {
+      const blocked = new WebSocket(wsUrl, { origin: "https://evil.example.com" });
+      blocked.once("unexpected-response", (_req, res) => {
+        res.resume();
+        resolve(res.statusCode);
+      });
+      blocked.once("open", () => {
+        blocked.close();
+        reject(new Error("Origem bloqueada nao deveria abrir conexao"));
+      });
+      blocked.once("error", () => {});
+    });
+    assert.equal(rejectedStatus, 403);
+  } finally {
+    await new Promise((resolve) => instance.server.close(resolve));
+  }
+});

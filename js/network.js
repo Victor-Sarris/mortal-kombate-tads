@@ -5,6 +5,8 @@
   const LOCAL_SERVER_URL = "ws://localhost:3001";
   const PROD_SERVER_URL = "wss://mortal-kode-ws.fly.dev";
   const STATE_SEND_INTERVAL_MS = 16;
+  const COLD_START_RETRY_DELAY_MS = 1500;
+  const MAX_HANDSHAKE_RETRIES = 1;
 
   function isLocalHost() {
     try {
@@ -145,6 +147,8 @@
       this._latestState = null;
       this._pendingFx = [];
       this._pingTimer = null;
+      this._retryTimer = null;
+      this._connectToken = 0;
 
       this.onStartMatch = null;
       this.onBackToSelect = null;
@@ -205,20 +209,49 @@
       }
     }
 
-    connectAndRun(serverUrl, onOpen) {
+    _clearRetryTimer() {
+      if (this._retryTimer !== null) {
+        window.clearTimeout(this._retryTimer);
+        this._retryTimer = null;
+      }
+    }
+
+    connectAndRun(serverUrl, onOpen, _attempt) {
       const url = this.setServerUrl(serverUrl);
+      const attempt = _attempt | 0;
       if (this.ws && this.ws.readyState === WebSocket.OPEN && this._connectedUrl === url) {
         onOpen();
         return;
       }
       this.disconnect(true);
+      const token = ++this._connectToken;
       const isRemote = /^wss:\/\//i.test(url);
       this._setStatus(
-        isRemote
-          ? "CONECTANDO... A PRIMEIRA PARTIDA PODE LEVAR ALGUNS SEGUNDOS."
-          : "CONECTANDO AO SERVIDOR...",
+        attempt > 0
+          ? "SERVIDOR ACORDANDO... TENTANDO NOVAMENTE..."
+          : isRemote
+            ? "CONECTANDO... A PRIMEIRA PARTIDA PODE LEVAR ALGUNS SEGUNDOS."
+            : "CONECTANDO AO SERVIDOR...",
         ""
       );
+      let opened = false;
+      let retrying = false;
+      const scheduleRetry = () => {
+        if (opened || retrying || !isRemote || attempt >= MAX_HANDSHAKE_RETRIES) {
+          return false;
+        }
+        retrying = true;
+        this._setStatus("SERVIDOR ACORDANDO... TENTANDO NOVAMENTE...", "");
+        this._clearRetryTimer();
+        this._retryTimer = window.setTimeout(() => {
+          this._retryTimer = null;
+          if (this._connectToken !== token) {
+            return;
+          }
+          this.connectAndRun(url, onOpen, attempt + 1);
+        }, COLD_START_RETRY_DELAY_MS);
+        return true;
+      };
       try {
         const ws = new WebSocket(url);
         this.ws = ws;
@@ -229,6 +262,8 @@
           if (this.ws !== ws) {
             return;
           }
+          opened = true;
+          this._clearRetryTimer();
           this._startPingLoop();
           onOpen();
         });
@@ -250,6 +285,9 @@
           if (this.ws !== ws) {
             return;
           }
+          if (scheduleRetry()) {
+            return;
+          }
           const hint = isRemote
             ? " VERIFIQUE A CONEXÃO E TENTE NOVAMENTE."
             : " RODE: cd server && npm start";
@@ -258,6 +296,12 @@
 
         ws.addEventListener("close", () => {
           if (this.ws !== ws) {
+            return;
+          }
+          if (!opened && scheduleRetry()) {
+            return;
+          }
+          if (retrying) {
             return;
           }
           const wasOnline = this.role !== 0;
@@ -298,6 +342,8 @@
     }
 
     disconnect(silent) {
+      this._connectToken += 1;
+      this._clearRetryTimer();
       this._stopPingLoop();
       if (this.ws) {
         try {

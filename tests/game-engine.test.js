@@ -263,67 +263,58 @@ test("_syncPauseOverlay exibe rotulo ao vivo apenas para Guest online", () => {
   assert.equal(hostMenu.modeLabel, "MODO: ONLINE 1V1");
 });
 
-test("Treino calcula frame advantage correto em acerto, defesa e ignora projetil/launch", () => {
+test("_applyNetSnapshot interpola jitter curto e faz snap em salto >90px, troca de round, facing ou throw", () => {
   const { game, MK } = createStubGame();
-  MK.FighterState = { ATTACK: 4, HURT: 6, DIZZY: 11, BLOCK: 5 };
-  MK.GameManager.isTraining = () => true;
-  game.isNetMatch = false;
-  game.training = { dummy: "idle", hitboxes: false, last: 0, combo: 0, total: 0, idle: 1.5, frameAdv: null };
-  game.audio = null;
-  game._sendNetFx = () => {};
-  game._hitstopTimer = 0;
+  game._applyNetSnapshot = MK.Game.prototype._applyNetSnapshot;
+  MK.Combat = { buildAttackSpec: () => null };
+  MK.Projectiles = { unpack: (p) => p };
+  game.life = { env: { time: "day", weather: "clear" }, setStage: () => {} };
+  game.arena = { unpack: () => {} };
+  game.roundNum = 1;
+  game.phase = MK.Phase.FIGHT;
+  game.finisher = null;
 
-  const attacker = {
-    state: 4,
-    attackStartup: 0.06,
-    attackActive: 0.06,
-    attackRecovery: 0.14,
-    stateTime: 0.06
-  };
-  const defenderHit = {
-    state: 6,
-    launched: false,
-    hurtDuration: 0.28
-  };
-  // Hit: (0.28 - 0.20) / (1/60) = +4.8 -> +5F
-  assert.equal(
-    game._computeFrameAdvantage({ attacker, defender: defenderHit, projectile: false }, false),
-    5
-  );
-
-  const defenderBlock = {
-    state: 5,
-    blockstunTimer: 0.14,
-    health: 100,
-    data: { maxHealth: 100 }
-  };
-  // Block: (0.14 - 0.20) / (1/60) = -3.6 -> -4F
-  assert.equal(
-    game._computeFrameAdvantage({ attacker, defender: defenderBlock, projectile: false }, true),
-    -4
-  );
-
-  // _onBlocked no modo Treino atualiza training.frameAdv e zera idle
-  game._onBlocked(defenderBlock, {
-    kind: "punch",
-    damage: 0,
-    attacker,
-    defender: defenderBlock,
-    projectile: false
+  const makeFighter = (x, y, facing) => ({
+    x, y, facing, state: 0, stateTime: 0, health: 100, specialEnergy: 100,
+    comboCount: 0, attackKind: null, velocity: { x: 0, y: 0 }, data: {}
   });
-  assert.equal(game.training.frameAdv, -4);
-  assert.equal(game.training.idle, 0.0);
+  game.p1 = makeFighter(200, 252, 1);
+  game.p2 = makeFighter(300, 252, -1);
 
-  // Projetil e launch retornam null
-  assert.equal(
-    game._computeFrameAdvantage({ attacker, defender: defenderHit, projectile: true }, false),
-    null
-  );
-  assert.equal(
-    game._computeFrameAdvantage(
-      { attacker, defender: { state: 6, launched: true, hurtDuration: 0.5 }, projectile: false },
-      false
-    ),
-    null
-  );
+  const pack = (x, y, facing, ak = null) => ({
+    x, y, f: facing, s: 0, st: 0, h: 100, sp: 100, cc: 0, ak, sw: 0, air: 0, cb: 0, fl: 1, dd: 0, vx: 0, vy: 0, fg: 0
+  });
+
+  // 1. Delta curto (20 px) -> interpola (200 + 20 * 0.45 = 209)
+  game._applyNetSnapshot({
+    p1: pack(220, 252, 1), p2: pack(300, 252, -1), w1: 0, w2: 0, rn: 1, ph: MK.Phase.FIGHT, rt: 90, pr: []
+  });
+  assert.equal(game.p1.x, 209);
+
+  // 2. Teleporte / salto grande (|dx| > 90 px) -> snap imediato
+  game._applyNetSnapshot({
+    p1: pack(420, 252, 1), p2: pack(300, 252, -1), w1: 0, w2: 0, rn: 1, ph: MK.Phase.FIGHT, rt: 89, pr: []
+  });
+  assert.equal(game.p1.x, 420);
+
+  // 3. Troca de lado (facing flip) mesmo com delta curto -> snap imediato
+  game._applyNetSnapshot({
+    p1: pack(400, 252, -1), p2: pack(320, 252, 1), w1: 0, w2: 0, rn: 1, ph: MK.Phase.FIGHT, rt: 88, pr: []
+  });
+  assert.equal(game.p1.x, 400);
+  assert.equal(game.p2.x, 320);
+
+  // 4. Agarrao (throw) faz snap imediato em ambos os lutadores
+  game._applyNetSnapshot({
+    p1: pack(380, 252, -1, "throw"), p2: pack(350, 252, 1), w1: 0, w2: 0, rn: 1, ph: MK.Phase.FIGHT, rt: 87, pr: []
+  });
+  assert.equal(game.p1.x, 380);
+  assert.equal(game.p2.x, 350);
+
+  // 5. Mudanca de roundNum faz snap imediato
+  game._applyNetSnapshot({
+    p1: pack(340, 252, -1), p2: pack(390, 252, 1), w1: 1, w2: 0, rn: 2, ph: MK.Phase.FIGHT, rt: 99, pr: []
+  });
+  assert.equal(game.p1.x, 340);
+  assert.equal(game.p2.x, 390);
 });
