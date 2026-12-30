@@ -1105,7 +1105,32 @@
       const radiusY = 6.5 * airFactor;
 
       const p = 2;
-      const sx = Math.round(fighter.x / p) * p;
+      const S = MK.FighterState;
+      const isGroundedFall =
+        S &&
+        ((fighter.state === S.KO && fighter.isOnFloor) ||
+          fighter.state === S.DOWN ||
+          fighter.state === S.GETUP);
+      let shadowBaseX = fighter.x;
+      if (isGroundedFall && fighter.assets && MK.Animator) {
+        const defeatFrames =
+          fighter.assets.animations && fighter.assets.animations.defeat;
+        const lastDefeat =
+          Array.isArray(defeatFrames) && defeatFrames.length > 0
+            ? defeatFrames[defeatFrames.length - 1]
+            : null;
+        if (lastDefeat) {
+          const refH = MK.Animator.analyze(fighter.assets).refH;
+          if (refH > 0) {
+            const natW = lastDefeat.naturalWidth || lastDefeat.width || 0;
+            if (natW > 0) {
+              const drawW = Math.round(natW * (MK.Animator.TARGET_HEIGHT / refH));
+              shadowBaseX = clampKoRenderX(shadowBaseX, drawW, this.world.VIEW_W);
+            }
+          }
+        }
+      }
+      const sx = Math.round(shadowBaseX / p) * p;
       const sy = Math.round((this.world.FLOOR_Y + 2.0) / p) * p;
       const rw = Math.max(p * 4, Math.round(radiusX / p) * p);
       ctx.save();
@@ -1143,7 +1168,14 @@
       const drawW = Math.round(natW * scale);
       const flip = fighter.facing < 0 !== pose.flip;
       const dir = fighter.facing < 0 ? -1 : 1;
-      const feetX = Math.round(fighter.x + pose.dx * dir);
+      let feetX = Math.round(fighter.x + pose.dx * dir);
+      const isGroundedFall =
+        (fighter.state === S.KO && fighter.isOnFloor) ||
+        fighter.state === S.DOWN ||
+        fighter.state === S.GETUP;
+      if (isGroundedFall) {
+        feetX = clampKoRenderX(feetX, drawW, this.world.VIEW_W);
+      }
       const feetY = Math.round(fighter.y + bodyH * 0.5 + FEET_OFFSET_Y + pose.dy + (fighter.cineY || 0));
       const rot = pose.rot * MK.Animator.DEG;
 
@@ -1393,5 +1425,19 @@
     }
   }
 
+  const KO_EDGE_PAD = 4;
+
+  function clampKoRenderX(x, drawW, viewW, pad) {
+    const margin = typeof pad === "number" ? pad : KO_EDGE_PAD;
+    const halfW = Math.round(drawW * 0.5);
+    const minX = halfW + margin;
+    const maxX = viewW - halfW - margin;
+    if (minX > maxX) {
+      return Math.round(viewW * 0.5);
+    }
+    return Math.max(minX, Math.min(maxX, x));
+  }
+
+  Renderer.clampKoRenderX = clampKoRenderX;
   MK.Renderer = Renderer;
 })((window.MortalKode = window.MortalKode || {}));

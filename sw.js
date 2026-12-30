@@ -1,10 +1,13 @@
 "use strict";
 
-const CACHE_NAME = "mortal-kode-v2";
+const APP_CACHE_NAME = "mortal-kode-app-v3";
+const MEDIA_CACHE_NAME = "mortal-kode-media-v1";
+const MAX_MEDIA_ENTRIES = 120;
+const ACTIVE_CACHES = [APP_CACHE_NAME, MEDIA_CACHE_NAME];
 
 /**
  * Núcleo leve (app shell) pré-cacheado na instalação.
- * Sprites e músicas entram em cache sob demanda (runtime) para não pesar o primeiro acesso.
+ * Sprites e músicas entram em um cache separado sob demanda, com limite de entradas.
  */
 const APP_SHELL = [
   "./",
@@ -58,10 +61,23 @@ const APP_SHELL = [
 
 const RUNTIME_ASSET_EXT = /\.(?:webp|png|jpe?g|ico|mp3|ogg|woff2?)$/i;
 
+async function trimCache(cacheName, maxEntries) {
+  const cache = await caches.open(cacheName);
+  const keys = await cache.keys();
+  if (keys.length <= maxEntries) {
+    return 0;
+  }
+  const excess = keys.length - maxEntries;
+  for (let i = 0; i < excess; i++) {
+    await cache.delete(keys[i]);
+  }
+  return excess;
+}
+
 self.addEventListener("install", (event) => {
   event.waitUntil(
     caches
-      .open(CACHE_NAME)
+      .open(APP_CACHE_NAME)
       .then((cache) => cache.addAll(APP_SHELL))
       .then(() => self.skipWaiting())
   );
@@ -74,16 +90,17 @@ self.addEventListener("activate", (event) => {
       .then((keys) =>
         Promise.all(
           keys
-            .filter((key) => key !== CACHE_NAME)
+            .filter((key) => !ACTIVE_CACHES.includes(key))
             .map((key) => caches.delete(key))
         )
       )
+      .then(() => trimCache(MEDIA_CACHE_NAME, MAX_MEDIA_ENTRIES))
       .then(() => self.clients.claim())
   );
 });
 
 async function networkFirst(request) {
-  const cache = await caches.open(CACHE_NAME);
+  const cache = await caches.open(APP_CACHE_NAME);
   try {
     const response = await fetch(request);
     if (response && response.ok && response.type === "basic") {
@@ -96,7 +113,7 @@ async function networkFirst(request) {
       return cached;
     }
     if (request.mode === "navigate") {
-      const fallback = await caches.match("./index.html");
+      const fallback = await cache.match("./index.html");
       if (fallback) {
         return fallback;
       }
@@ -106,15 +123,23 @@ async function networkFirst(request) {
 }
 
 async function cacheFirst(request) {
-  const cached = await caches.match(request);
+  // Ícones pré-cacheados no app shell não duplicam nem ocupam espaço no cache de mídia
+  const appCache = await caches.open(APP_CACHE_NAME);
+  const inApp = await appCache.match(request);
+  if (inApp) {
+    return inApp;
+  }
+
+  const mediaCache = await caches.open(MEDIA_CACHE_NAME);
+  const cached = await mediaCache.match(request);
   if (cached) {
     return cached;
   }
   try {
     const response = await fetch(request);
     if (response && response.ok && response.type === "basic") {
-      const cache = await caches.open(CACHE_NAME);
-      cache.put(request, response.clone());
+      await mediaCache.put(request, response.clone());
+      await trimCache(MEDIA_CACHE_NAME, MAX_MEDIA_ENTRIES);
     }
     return response;
   } catch {
