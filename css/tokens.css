@@ -1,0 +1,59 @@
+/* ==========================================================================
+   Mortal-Kode · Design Tokens — Arcade 16-bit Pixel-Art (DNA Welcome + HUD)
+   Fonte única de verdade para paleta carmesim/bronze, tipografia 100% pixel,
+   sombras/bisel duros e hierarquia padronizada de z-index.
+   ========================================================================== */
+
+:root {
+  /* Fundos carmesim / obsidiana da Welcome */
+  --mk-bg-0: #0b0204;
+  --mk-bg-1: #160408;
+  --mk-bg-2: #240709;
+  --mk-panel-bg: #1a0d12;
+  --mk-panel-inset: #12060a;
+
+  /* Molduras pedra / bronze pixel-art (HUD + Welcome) */
+  --mk-frame-outline: #141013;
+  --mk-frame-hi: #b89b86;
+  --mk-frame-mid: #7d6556;
+  --mk-frame-side: #6b5649;
+  --mk-frame-dark: #42332a;
+
+  /* Destaques arcade Welcome */
+  --mk-gold: #ffe259;
+  --mk-gold-soft: #ffd782;
+  --mk-ember: #ff9d2e;
+  --mk-ember-hot: #c84b11;
+  --mk-ember-deep: #6e1410;
+  --mk-green: #2dff45;
+  --mk-green-soft: #7dff8b;
+  --mk-cyan: #53f3ff;
+  --mk-danger: #ff4b52;
+  --mk-text: #f8f0dc;
+  --mk-text-muted: #c8b6a6;
+
+  /* Barras da HUD */
+  --mk-hp-hi: #fff2b2;
+  --mk-hp-a: #ffe259;
+  --mk-hp-b: #e86b24;
+  --mk-hp-lo: #8c260d;
+  --mk-dmg: #c92626;
+
+  /* Tipografia 100% pixel-art */
+  --mk-font-display: "Press Start 2P", "Courier New", monospace;
+  --mk-font-ui: "Press Start 2P", "Courier New", monospace;
+
+  /* Sombras e bisel pixelado duro (sem blur/clip-path liso) */
+  --mk-pixel-shadow: 0 0 0 1px #141013, 2px 2px 0 #000000;
+  --mk-pixel-panel-shadow: inset 0 0 0 2px #42332a, 0 0 0 2px #141013, 4px 4px 0 #000000;
+  --mk-text-shadow: 1px 1px 0 #000000;
+
+  /* CRT sutil + hierarquia padronizada de z-index */
+  --mk-scanline-opacity: 0.16;
+  --mk-z-select: 18;
+  --mk-z-welcome: 20;
+  --mk-z-menu: 42;
+  --mk-z-touch: 48;
+  --mk-z-online: 55;
+  --mk-z-extras: 60;
+}

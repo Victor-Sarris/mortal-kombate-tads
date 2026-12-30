@@ -8,12 +8,12 @@
 .mk-online-backdrop {
   position: absolute;
   inset: 0;
-  z-index: 30;
+  z-index: var(--mk-z-online);
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(8, 2, 4, 0.78);
-  font-family: "Press Start 2P", "Courier New", monospace;
+  background: rgba(11, 2, 4, 0.86);
+  font-family: var(--mk-font-display);
 }
 
 .mk-online-backdrop.is-hidden {
@@ -21,17 +21,14 @@
 }
 
 .mk-online-modal {
-  width: 344px;
-  padding: 12px 14px 10px;
-  background: #1a1216;
-  border: 2px solid #b89b86;
-  border-bottom-color: #6b5649;
-  border-right-color: #6b5649;
-  box-shadow:
-    inset 0 0 0 2px #42332a,
-    0 0 0 2px #141013,
-    4px 4px 0 #000000;
-  color: #f8f0dc;
+  width: 356px;
+  padding: 13px 15px 11px;
+  background: var(--mk-panel-bg);
+  border: 2px solid var(--mk-frame-hi);
+  border-bottom-color: var(--mk-frame-side);
+  border-right-color: var(--mk-frame-side);
+  box-shadow: var(--mk-pixel-panel-shadow);
+  color: var(--mk-text);
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -41,7 +38,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  border-bottom: 2px solid #42332a;
+  border-bottom: 2px solid var(--mk-frame-dark);
   padding-bottom: 6px;
 }
 
@@ -49,23 +46,29 @@
   margin: 0;
   font-size: 8.5px;
   font-weight: 400;
-  color: #ffe259;
-  text-shadow: 1px 1px 0 #000000;
+  color: var(--mk-gold);
+  text-shadow: 2px 2px 0 #000000;
 }
 
 .mk-online-close {
   cursor: pointer;
-  background: #2b0a0c;
-  border: 1px solid #b89b86;
-  color: #ffd782;
-  font-family: inherit;
+  background: var(--mk-ember-deep);
+  border: 2px solid var(--mk-frame-hi);
+  border-bottom-color: var(--mk-frame-side);
+  border-right-color: var(--mk-frame-side);
+  box-shadow: var(--mk-pixel-shadow);
+  color: var(--mk-gold-soft);
+  font-family: var(--mk-font-display);
   font-size: 6px;
-  padding: 2px 5px;
-  box-shadow: 1px 1px 0 #000000;
+  padding: 3px 6px;
+  text-shadow: 1px 1px 0 #000000;
 }
 
 .mk-online-close:hover {
-  background: #c84b11;
+  background: var(--mk-ember-hot);
+  border-color: var(--mk-gold);
+  border-bottom-color: var(--mk-ember-deep);
+  border-right-color: var(--mk-ember-deep);
   color: #ffffff;
 }
 

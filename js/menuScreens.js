@@ -100,6 +100,416 @@
     return md + " · " + tLabel + (turbo ? " · TURBO" : "");
   }
 
+  const BACKDROP_CODE_TOKENS = Object.freeze([
+    "0",
+    "1",
+    "01",
+    "10",
+    "{}",
+    "=>",
+    "if",
+    "KO",
+    "++",
+    "&&",
+    "0x",
+    ";;",
+    "<>",
+    "fn"
+  ]);
+
+  const BACKDROP_PCB_PATHS = Object.freeze([
+    [
+      [24, 78],
+      [74, 78],
+      [98, 102],
+      [138, 102]
+    ],
+    [
+      [24, 272],
+      [82, 272],
+      [112, 242],
+      [152, 242]
+    ],
+    [
+      [616, 78],
+      [566, 78],
+      [542, 102],
+      [502, 102]
+    ],
+    [
+      [616, 272],
+      [558, 272],
+      [528, 242],
+      [488, 242]
+    ]
+  ]);
+
+  const ARCADE_FRAME_SVG =
+    '<svg class="mk-arcade-frame" viewBox="0 0 640 360" width="640" height="360" shape-rendering="crispEdges" aria-hidden="true">' +
+    // Contorno externo escuro (#141013)
+    '<rect x="4" y="4" width="632" height="2" fill="#141013"/>' +
+    '<rect x="4" y="354" width="632" height="2" fill="#141013"/>' +
+    '<rect x="4" y="6" width="2" height="348" fill="#141013"/>' +
+    '<rect x="634" y="6" width="2" height="348" fill="#141013"/>' +
+    // Moldura pedra/bronze biselada (topo/esquerda claros, base/direita sombreados)
+    '<rect x="6" y="6" width="628" height="2" fill="#b89b86"/>' +
+    '<rect x="6" y="8" width="628" height="2" fill="#7d6556"/>' +
+    '<rect x="6" y="6" width="2" height="348" fill="#b89b86"/>' +
+    '<rect x="8" y="8" width="2" height="344" fill="#7d6556"/>' +
+    '<rect x="6" y="352" width="628" height="2" fill="#42332a"/>' +
+    '<rect x="8" y="350" width="624" height="2" fill="#6b5649"/>' +
+    '<rect x="632" y="6" width="2" height="348" fill="#42332a"/>' +
+    '<rect x="630" y="8" width="2" height="344" fill="#6b5649"/>' +
+    // Contorno interno escuro (#141013)
+    '<rect x="10" y="10" width="620" height="2" fill="#141013"/>' +
+    '<rect x="10" y="348" width="620" height="2" fill="#141013"/>' +
+    '<rect x="10" y="12" width="2" height="336" fill="#141013"/>' +
+    '<rect x="628" y="12" width="2" height="336" fill="#141013"/>' +
+    // Cantoneira superior esquerda + rebite
+    '<rect x="2" y="2" width="16" height="16" fill="#141013"/>' +
+    '<rect x="4" y="4" width="12" height="12" fill="#7d6556"/>' +
+    '<rect x="4" y="4" width="12" height="2" fill="#b89b86"/>' +
+    '<rect x="4" y="4" width="2" height="12" fill="#b89b86"/>' +
+    '<rect x="4" y="14" width="12" height="2" fill="#42332a"/>' +
+    '<rect x="14" y="4" width="2" height="12" fill="#6b5649"/>' +
+    '<rect x="8" y="8" width="4" height="4" fill="#ffe259"/>' +
+    '<rect x="10" y="10" width="2" height="2" fill="#c84b11"/>' +
+    // Cantoneira superior direita + rebite
+    '<rect x="622" y="2" width="16" height="16" fill="#141013"/>' +
+    '<rect x="624" y="4" width="12" height="12" fill="#7d6556"/>' +
+    '<rect x="624" y="4" width="12" height="2" fill="#b89b86"/>' +
+    '<rect x="624" y="4" width="2" height="12" fill="#b89b86"/>' +
+    '<rect x="624" y="14" width="12" height="2" fill="#42332a"/>' +
+    '<rect x="634" y="4" width="2" height="12" fill="#6b5649"/>' +
+    '<rect x="628" y="8" width="4" height="4" fill="#ffe259"/>' +
+    '<rect x="630" y="10" width="2" height="2" fill="#c84b11"/>' +
+    // Cantoneira inferior esquerda + rebite
+    '<rect x="2" y="342" width="16" height="16" fill="#141013"/>' +
+    '<rect x="4" y="344" width="12" height="12" fill="#7d6556"/>' +
+    '<rect x="4" y="344" width="12" height="2" fill="#b89b86"/>' +
+    '<rect x="4" y="344" width="2" height="12" fill="#b89b86"/>' +
+    '<rect x="4" y="354" width="12" height="2" fill="#42332a"/>' +
+    '<rect x="14" y="344" width="2" height="12" fill="#6b5649"/>' +
+    '<rect x="8" y="348" width="4" height="4" fill="#ffe259"/>' +
+    '<rect x="10" y="350" width="2" height="2" fill="#c84b11"/>' +
+    // Cantoneira inferior direita + rebite
+    '<rect x="622" y="342" width="16" height="16" fill="#141013"/>' +
+    '<rect x="624" y="344" width="12" height="12" fill="#7d6556"/>' +
+    '<rect x="624" y="344" width="12" height="2" fill="#b89b86"/>' +
+    '<rect x="624" y="344" width="2" height="12" fill="#b89b86"/>' +
+    '<rect x="624" y="354" width="12" height="2" fill="#42332a"/>' +
+    '<rect x="634" y="344" width="2" height="12" fill="#6b5649"/>' +
+    '<rect x="628" y="348" width="4" height="4" fill="#ffe259"/>' +
+    '<rect x="630" y="350" width="2" height="2" fill="#c84b11"/>' +
+    // Rebites decorativos nos pontos médios das bordas
+    '<rect x="316" y="6" width="8" height="4" fill="#42332a"/>' +
+    '<rect x="318" y="6" width="4" height="2" fill="#ffe259"/>' +
+    '<rect x="316" y="350" width="8" height="4" fill="#42332a"/>' +
+    '<rect x="318" y="350" width="4" height="2" fill="#ffe259"/>' +
+    '<rect x="6" y="176" width="4" height="8" fill="#42332a"/>' +
+    '<rect x="6" y="178" width="2" height="4" fill="#ffe259"/>' +
+    '<rect x="630" y="176" width="4" height="8" fill="#42332a"/>' +
+    '<rect x="632" y="178" width="2" height="4" fill="#ffe259"/>' +
+    "</svg>";
+
+  const SCREEN_BACKDROP_LAYERS =
+    '<canvas class="mk-screen-canvas" width="640" height="360" aria-hidden="true"></canvas>' +
+    '<div class="mk-screen-scanlines" aria-hidden="true"></div>' +
+    '<div class="mk-screen-vignette" aria-hidden="true"></div>' +
+    ARCADE_FRAME_SVG;
+
+  /**
+   * Fundo pixel-art animado 16-bit (gradiente carmesim-fogo, grade quente,
+   * trilhas PCB, código caindo, fogo cintilante na base e brasas 2-3px).
+   * Roda apenas enquanto a tela está ativa e é seguro em Node/vm sem canvas.
+   */
+  class ArcadeBackdrop {
+    constructor(canvas) {
+      this.canvas = canvas || null;
+      this.ctx = null;
+      this.width = (canvas && canvas.width) || 640;
+      this.height = (canvas && canvas.height) || 360;
+
+      if (this.canvas && typeof this.canvas.getContext === "function") {
+        try {
+          this.ctx = this.canvas.getContext("2d");
+          if (this.ctx) {
+            this.ctx.imageSmoothingEnabled = false;
+          }
+        } catch (_err) {
+          this.ctx = null;
+        }
+      }
+
+      this._active = false;
+      this._rafId = null;
+      this._lastTime = 0;
+      this._elapsed = 0;
+      this._reducedMotion = Boolean(
+        typeof window !== "undefined" &&
+          typeof window.matchMedia === "function" &&
+          window.matchMedia("(prefers-reduced-motion: reduce)").matches
+      );
+
+      this._embers = this._createEmbers(38);
+      this._streams = this._createStreams();
+      this._pulses = this._createPulses();
+      this._boundTick = this._tick.bind(this);
+    }
+
+    _createEmbers(count) {
+      const list = [];
+      for (let i = 0; i < count; i++) {
+        list.push(this._resetEmber({}, true));
+      }
+      return list;
+    }
+
+    _resetEmber(e, randomY) {
+      e.x = 20 + Math.random() * (this.width - 40);
+      e.y = randomY
+        ? Math.random() * this.height
+        : this.height + 6 + Math.random() * 24;
+      e.speed = 16 + Math.random() * 38;
+      e.drift = (Math.random() - 0.5) * 12;
+      e.phase = Math.random() * Math.PI * 2;
+      e.size = Math.random() < 0.72 ? 2 : 3;
+      e.alpha = 0.42 + Math.random() * 0.52;
+      e.temp = Math.random();
+      return e;
+    }
+
+    _createStreams() {
+      const cols = [28, 52, 76, 564, 588, 612];
+      return cols.map(function (x, i) {
+        return {
+          x: x,
+          y: -Math.random() * 240,
+          speed: 14 + (i % 3) * 6 + Math.random() * 6,
+          len: 7 + (i % 3) * 2,
+          seed: i * 19
+        };
+      });
+    }
+
+    _createPulses() {
+      return BACKDROP_PCB_PATHS.map(function (pts, idx) {
+        return {
+          pts: pts,
+          t: (idx * 0.29) % 1,
+          speed: 0.22 + (idx % 3) * 0.07
+        };
+      });
+    }
+
+    start() {
+      if (!this.ctx) {
+        return;
+      }
+      if (this._active) {
+        return;
+      }
+      this._active = true;
+      this._drawFrame(this._elapsed);
+      if (
+        !this._reducedMotion &&
+        typeof window !== "undefined" &&
+        typeof window.requestAnimationFrame === "function"
+      ) {
+        this._lastTime =
+          typeof performance !== "undefined" && typeof performance.now === "function"
+            ? performance.now()
+            : Date.now();
+        this._rafId = window.requestAnimationFrame(this._boundTick);
+      }
+    }
+
+    stop() {
+      this._active = false;
+      if (
+        this._rafId !== null &&
+        typeof window !== "undefined" &&
+        typeof window.cancelAnimationFrame === "function"
+      ) {
+        window.cancelAnimationFrame(this._rafId);
+      }
+      this._rafId = null;
+    }
+
+    _tick(now) {
+      if (!this._active || !this.ctx) {
+        return;
+      }
+      const ts = typeof now === "number" ? now : Date.now();
+      const dt = Math.min(0.05, Math.max(0.0, (ts - this._lastTime) / 1000));
+      this._lastTime = ts;
+      this._elapsed += dt;
+
+      this._update(dt);
+      this._drawFrame(this._elapsed);
+      this._rafId = window.requestAnimationFrame(this._boundTick);
+    }
+
+    _update(dt) {
+      for (let i = 0; i < this._embers.length; i++) {
+        const e = this._embers[i];
+        e.y -= e.speed * dt;
+        e.x += Math.sin(this._elapsed * 2.0 + e.phase) * e.drift * dt;
+        if (e.y < -8 || e.x < -10 || e.x > this.width + 10) {
+          this._resetEmber(e, false);
+        }
+      }
+      for (let i = 0; i < this._streams.length; i++) {
+        const s = this._streams[i];
+        s.y += s.speed * dt;
+        if (s.y - s.len * 13 > this.height + 20) {
+          s.y = -20 - Math.random() * 60;
+        }
+      }
+      for (let i = 0; i < this._pulses.length; i++) {
+        const p = this._pulses[i];
+        p.t = (p.t + p.speed * dt) % 1;
+      }
+    }
+
+    _drawFrame(t) {
+      const ctx = this.ctx;
+      if (!ctx) {
+        return;
+      }
+      const w = this.width;
+      const h = this.height;
+
+      // Gradiente radial carmesim-fogo (padrão Welcome / Seleção)
+      const bg = ctx.createRadialGradient(
+        w * 0.5,
+        h * 0.42,
+        24,
+        w * 0.5,
+        h * 0.48,
+        380
+      );
+      bg.addColorStop(0.0, "#750d0c");
+      bg.addColorStop(0.38, "#3e0508");
+      bg.addColorStop(0.75, "#190205");
+      bg.addColorStop(1.0, "#080103");
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, w, h);
+
+      // Grade sutil quente
+      ctx.save();
+      ctx.strokeStyle = "rgba(255, 160, 50, 0.055)";
+      ctx.lineWidth = 1;
+      for (let x = 20; x < w; x += 28) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, h);
+        ctx.stroke();
+      }
+      for (let y = 20; y < h; y += 28) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(w, y);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // Streams sutis de código caindo nas laterais
+      ctx.save();
+      ctx.font = "6px 'Press Start 2P', monospace";
+      ctx.textAlign = "center";
+      for (let i = 0; i < this._streams.length; i++) {
+        const s = this._streams[i];
+        for (let j = 0; j < s.len; j++) {
+          const yy = s.y - j * 13;
+          if (yy < 22 || yy > 338) {
+            continue;
+          }
+          const fade = (1 - j / s.len) * 0.14;
+          const idx = (s.seed + j + Math.floor(t * 2)) % BACKDROP_CODE_TOKENS.length;
+          ctx.fillStyle =
+            j === 0
+              ? "rgba(255, 208, 108, " + (fade * 1.45).toFixed(3) + ")"
+              : "rgba(220, 82, 24, " + fade.toFixed(3) + ")";
+          ctx.fillText(BACKDROP_CODE_TOKENS[idx], s.x, Math.round(yy));
+        }
+      }
+      ctx.restore();
+
+      // Trilhas sutis de PCB + pulsos dourados
+      ctx.save();
+      ctx.lineWidth = 1.25;
+      for (let i = 0; i < BACKDROP_PCB_PATHS.length; i++) {
+        const pts = BACKDROP_PCB_PATHS[i];
+        ctx.strokeStyle = "rgba(255, 132, 34, 0.14)";
+        ctx.beginPath();
+        ctx.moveTo(pts[0][0], pts[0][1]);
+        for (let k = 1; k < pts.length; k++) {
+          ctx.lineTo(pts[k][0], pts[k][1]);
+        }
+        ctx.stroke();
+        const end = pts[pts.length - 1];
+        ctx.fillStyle = "rgba(255, 168, 60, 0.24)";
+        ctx.fillRect(end[0] - 2, end[1] - 2, 4, 4);
+      }
+      for (let i = 0; i < this._pulses.length; i++) {
+        const p = this._pulses[i];
+        const pos = this._samplePolyline(p.pts, p.t);
+        ctx.fillStyle = "rgba(255, 212, 98, 0.72)";
+        ctx.fillRect(Math.round(pos.x - 1.5), Math.round(pos.y - 1.5), 3, 3);
+      }
+      ctx.restore();
+
+      // Fogo cintilante na base
+      const fire = ctx.createLinearGradient(0, h, 0, 236);
+      const flick = 0.88 + Math.sin(t * 6.5) * 0.08 + Math.sin(t * 11.7) * 0.04;
+      fire.addColorStop(0, "rgba(235, 62, 10, " + (0.32 * flick).toFixed(3) + ")");
+      fire.addColorStop(0.45, "rgba(140, 18, 6, " + (0.13 * flick).toFixed(3) + ")");
+      fire.addColorStop(1, "rgba(0, 0, 0, 0)");
+      ctx.fillStyle = fire;
+      ctx.fillRect(0, 236, w, h - 236);
+
+      // Brasas quadradas de 2-3px subindo
+      for (let i = 0; i < this._embers.length; i++) {
+        const e = this._embers[i];
+        const a = e.alpha * Math.min(1, e.y / 65);
+        if (a <= 0.04) {
+          continue;
+        }
+        if (e.temp > 0.65) {
+          ctx.fillStyle = "rgba(255, 226, 120, " + a.toFixed(3) + ")";
+        } else if (e.temp > 0.28) {
+          ctx.fillStyle = "rgba(255, 118, 22, " + a.toFixed(3) + ")";
+        } else {
+          ctx.fillStyle = "rgba(218, 42, 14, " + a.toFixed(3) + ")";
+        }
+        ctx.fillRect(Math.round(e.x), Math.round(e.y), e.size, e.size);
+      }
+    }
+
+    _samplePolyline(pts, t) {
+      const segs = [];
+      let total = 0;
+      for (let i = 0; i < pts.length - 1; i++) {
+        const d = Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]);
+        segs.push(d);
+        total += d;
+      }
+      let target = t * total;
+      for (let i = 0; i < segs.length; i++) {
+        if (target <= segs[i] || i === segs.length - 1) {
+          const r = segs[i] > 0 ? target / segs[i] : 0;
+          return {
+            x: pts[i][0] + (pts[i + 1][0] - pts[i][0]) * r,
+            y: pts[i][1] + (pts[i + 1][1] - pts[i][1]) * r
+          };
+        }
+        target -= segs[i];
+      }
+      return { x: pts[0][0], y: pts[0][1] };
+    }
+  }
+
   /** Menu Principal vertical estilo arcade (entre Welcome e Regras/Seleção). */
   class MainMenuScreen {
     constructor(options) {
@@ -112,6 +522,7 @@
       this._active = false;
       this._selectedIndex = 0;
       this._itemEls = [];
+      this._backdrop = null;
       this._boundKeyDown = this._handleKeyDown.bind(this);
 
       this.container = this._mount();
@@ -130,6 +541,7 @@
         this.stage.appendChild(root);
       }
       root.innerHTML =
+        SCREEN_BACKDROP_LAYERS +
         '<div class="mk-screen-top">' +
         '  <button type="button" class="mk-screen-btn" id="mm-btn-back">ESC: INÍCIO</button>' +
         '  <div class="mk-screen-title-wrap">' +
@@ -157,6 +569,7 @@
         '  <span>ESC VOLTAR · M SOM</span>' +
         "</div>";
 
+      this._backdrop = new ArcadeBackdrop(root.querySelector(".mk-screen-canvas"));
       this.backBtn = root.querySelector("#mm-btn-back");
       this.sfxBtn = root.querySelector("#mm-btn-sfx");
       this.listEl = root.querySelector("#mm-list");
@@ -222,6 +635,9 @@
       this.container.classList.add("is-entering");
       this.syncSfxLabel();
       this._renderSelection(false);
+      if (this._backdrop) {
+        this._backdrop.start();
+      }
       window.addEventListener("keydown", this._boundKeyDown, true);
       if (this.audio && typeof this.audio.playMusic === "function") {
         this.audio.playMusic("select");
@@ -230,6 +646,9 @@
 
     hide() {
       this._active = false;
+      if (this._backdrop) {
+        this._backdrop.stop();
+      }
       window.removeEventListener("keydown", this._boundKeyDown, true);
       if (this.container) {
         this.container.classList.add("is-hidden");
@@ -333,6 +752,7 @@
       this._mode = "2p";
       this._selectedIndex = 0;
       this._rows = [];
+      this._backdrop = null;
       this._boundKeyDown = this._handleKeyDown.bind(this);
 
       this.container = this._mount();
@@ -351,6 +771,7 @@
         this.stage.appendChild(root);
       }
       root.innerHTML =
+        SCREEN_BACKDROP_LAYERS +
         '<div class="mk-screen-top">' +
         '  <button type="button" class="mk-screen-btn" id="mr-btn-back">ESC: MENU</button>' +
         '  <div class="mk-screen-title-wrap">' +
@@ -365,6 +786,7 @@
         '  <span>ESC VOLTAR AO MENU</span>' +
         "</div>";
 
+      this._backdrop = new ArcadeBackdrop(root.querySelector(".mk-screen-canvas"));
       this.backBtn = root.querySelector("#mr-btn-back");
       this.sfxBtn = root.querySelector("#mr-btn-sfx");
       this.kickerEl = root.querySelector("#mr-kicker");
@@ -408,11 +830,17 @@
       this.container.classList.add("is-entering");
       this.syncSfxLabel();
       this._renderRows();
+      if (this._backdrop) {
+        this._backdrop.start();
+      }
       window.addEventListener("keydown", this._boundKeyDown, true);
     }
 
     hide() {
       this._active = false;
+      if (this._backdrop) {
+        this._backdrop.stop();
+      }
       window.removeEventListener("keydown", this._boundKeyDown, true);
       if (this.container) {
         this.container.classList.add("is-hidden");
@@ -723,6 +1151,7 @@
       this._stages = [];
       this._cards = [];
       this._preloadPromise = null;
+      this._backdrop = null;
 
       this._boundKeyDown = this._handleKeyDown.bind(this);
       this._mount();
@@ -735,6 +1164,7 @@
       root.setAttribute("aria-label", "Escolha de Arena");
 
       root.innerHTML =
+        SCREEN_BACKDROP_LAYERS +
         '<header class="mk-screen-top">' +
         '  <button type="button" class="mk-screen-btn" id="ss-btn-back">← LUTADORES</button>' +
         '  <div class="mk-screen-title-wrap">' +
@@ -777,6 +1207,7 @@
         "</footer>";
 
       this.container = root;
+      this._backdrop = new ArcadeBackdrop(root.querySelector(".mk-screen-canvas"));
       this.kickerEl = root.querySelector("#ss-kicker");
       this.sfxBtn = root.querySelector("#ss-btn-sfx");
       this.backBtn = root.querySelector("#ss-btn-back");
@@ -890,6 +1321,9 @@
       void this.container.offsetWidth;
       this.container.classList.add("is-entering");
 
+      if (this._backdrop) {
+        this._backdrop.start();
+      }
       window.addEventListener("keydown", this._boundKeyDown, true);
     }
 
@@ -897,6 +1331,9 @@
       this._active = false;
       this._transitioning = false;
       this._sessionToken += 1;
+      if (this._backdrop) {
+        this._backdrop.stop();
+      }
       this.container.classList.add("is-hidden");
       this.container.classList.remove("is-entering");
       if (this.vsEl) {

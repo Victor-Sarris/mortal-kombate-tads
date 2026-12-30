@@ -4,19 +4,19 @@
   const DEFAULT_STAGE_BG = "assets/cenarios/estacionamento.webp";
 
   const PALETTE = Object.freeze({
-    BACKGROUND: "#1a1a2e",
-    FLOOR: "#3a2f2a",
-    FACE: "rgba(0, 0, 0, 0.5)",
-    SWING: "rgba(255, 255, 255, 0.85)",
-    SHADOW: "rgba(0, 0, 0, 0.42)"
+    BACKGROUND: "#0b090d",
+    FLOOR: "#241c1a",
+    FACE: "rgba(0, 0, 0, 0.52)",
+    SWING: "rgba(255, 242, 178, 0.88)",
+    SHADOW: "rgba(0, 0, 0, 0.54)"
   });
 
   const FEET_OFFSET_Y = 2.0;
 
   const SPARK_COLORS = Object.freeze({
-    hit: ["#fff7b2", "#ffcc33", "#ff6b35", "#ff2e4c"],
-    special: ["#ffffff", "#7ef9ff", "#d291ff", "#ff4fd8"],
-    block: ["#ffffff", "#bfe9ff", "#5cc8ff"]
+    hit: ["#fff2b2", "#ffcf54", "#ff6a26", "#c92626"],
+    special: ["#ffffff", "#53f3ff", "#f2b45b", "#ff6a26"],
+    block: ["#ffffff", "#9cfaff", "#53f3ff"]
   });
 
   const tintCache = new WeakMap();
@@ -780,17 +780,17 @@
 
         ctx.font = "14px 'Press Start 2P', 'Courier New', monospace";
         ctx.lineWidth = 4;
-        ctx.strokeStyle = "#141013";
+        ctx.strokeStyle = "#0b090d";
         ctx.strokeText(String(b.count) + " HITS!", 0, 0);
-        ctx.fillStyle = b.count >= 4 ? "#ff4fd8" : b.count >= 3 ? "#ff8c2b" : "#ffe047";
+        ctx.fillStyle = b.count >= 4 ? "#53f3ff" : b.count >= 3 ? "#ff6a26" : "#f2b45b";
         ctx.fillText(String(b.count) + " HITS!", 0, 0);
 
         ctx.font = "7px 'Press Start 2P', 'Courier New', monospace";
-        ctx.strokeStyle = "#141013";
+        ctx.strokeStyle = "#0b090d";
         ctx.lineWidth = 3;
         const label = b.damage > 0 ? "DANO " + b.damage : "COMBO";
         ctx.strokeText(label, 0, 16);
-        ctx.fillStyle = "#ffffff";
+        ctx.fillStyle = "#f7ebd7";
         ctx.fillText(label, 0, 16);
         ctx.restore();
       }
@@ -848,13 +848,13 @@
       const pulse = lowTime && Math.floor(this._animClock * 6) % 2 === 0;
       const text = infinite ? "∞" : String(this._roundTimer).padStart(2, "0");
 
-      const outline = "#141013";
-      const frameHi = lowTime && pulse ? "#ffb38a" : "#b89b86";
-      const frameMid = lowTime && pulse ? "#9c4333" : "#7d6556";
-      const frameSide = lowTime && pulse ? "#7a3024" : "#6b5649";
-      const frameDark = lowTime && pulse ? "#4f1a14" : "#42332a";
-      const innerBg = lowTime && pulse ? "#2b0c12" : "#181016";
-      const innerTop = lowTime && pulse ? "#1a060a" : "#100a0e";
+      const outline = "#0b090d";
+      const frameHi = lowTime && pulse ? "#ffb38a" : "#f2b45b";
+      const frameMid = lowTime && pulse ? "#ff6a26" : "#8e6742";
+      const frameSide = lowTime && pulse ? "#7a2114" : "#6b4b32";
+      const frameDark = lowTime && pulse ? "#4f1a14" : "#4a3425";
+      const innerBg = lowTime && pulse ? "#2b0c12" : "#16111a";
+      const innerTop = lowTime && pulse ? "#1a060a" : "#0b090d";
 
       ctx.save();
       ctx.imageSmoothingEnabled = false;
@@ -978,22 +978,24 @@
       const cx = Math.round(w * 0.5);
       const boxW = 328;
       const count = (menu.options || []).length;
-      const boxH = 114 + count * 26;
+      const rowH = count >= 6 ? 21 : 24;
+      const boxH = 92 + count * rowH;
       const bx = Math.round(cx - boxW * 0.5);
-      const by = Math.round(h * 0.5 - boxH * 0.5);
+      // Mantém a caixa abaixo da HUD HTML (barras, retratos e runas ocupam até y=78)
+      const by = Math.max(82, Math.min(h - boxH - 8, Math.round(h * 0.5 - boxH * 0.5 + 24)));
 
-      const outline = "#141013";
-      const frameHi = "#b89b86";
-      const frameMid = "#7d6556";
-      const frameSide = "#6b5649";
-      const frameDark = "#42332a";
+      const outline = "#0b090d";
+      const frameHi = "#f2b45b";
+      const frameMid = "#8e6742";
+      const frameSide = "#6b4b32";
+      const frameDark = "#4a3425";
 
       ctx.save();
       ctx.imageSmoothingEnabled = false;
-      ctx.fillStyle = "rgba(8, 4, 12, 0.78)";
+      ctx.fillStyle = "rgba(11, 9, 13, 0.82)";
       ctx.fillRect(0, 0, w, h);
 
-      // Moldura externa chanfrada pixel-art (mesmo padrão da HUD e timer 99)
+      // Moldura externa chanfrada pixel-art (Forja & Silício)
       ctx.fillStyle = outline;
       ctx.fillRect(bx + 2 * p, by, boxW - 4 * p, boxH);
       ctx.fillRect(bx + p, by + p, boxW - 2 * p, boxH - 2 * p);
@@ -1026,57 +1028,58 @@
       const ih = boxH - 8 * p;
       ctx.fillStyle = outline;
       ctx.fillRect(ix - p, iy - p, iw + 2 * p, ih + 2 * p);
-      ctx.fillStyle = "#181018";
+      ctx.fillStyle = "#16111a";
       ctx.fillRect(ix, iy, iw, ih);
-      ctx.fillStyle = "#100910";
+      ctx.fillStyle = "#0b090d";
       ctx.fillRect(ix, iy, iw, p);
 
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
 
-      ctx.font = "14px 'Press Start 2P', 'Courier New', monospace";
-      ctx.fillStyle = "#141013";
-      ctx.fillText("PAUSADO", cx + 2, by + 32 + 2);
-      ctx.fillStyle = "#ffe066";
-      ctx.fillText("PAUSADO", cx, by + 32);
+      ctx.font = "13px 'Press Start 2P', 'Courier New', monospace";
+      ctx.fillStyle = "#0b090d";
+      ctx.fillText("PAUSADO", cx + 2, by + 26 + 2);
+      ctx.fillStyle = "#f2b45b";
+      ctx.fillText("PAUSADO", cx, by + 26);
 
       const meta = [menu.modeLabel, menu.stageName ? "ARENA: " + menu.stageName : ""]
         .filter(Boolean)
         .join(" · ");
       if (meta) {
         ctx.font = "6px 'Press Start 2P', 'Courier New', monospace";
-        ctx.fillStyle = "#c9b8d9";
-        ctx.fillText(meta, cx, by + 54);
+        ctx.fillStyle = "#53f3ff";
+        ctx.fillText(meta, cx, by + 45);
       }
 
       const options = menu.options || [];
       for (let i = 0; i < options.length; i++) {
-        const oy = by + 86 + i * 26;
+        const oy = by + 72 + i * rowH;
         const selected = i === menu.selectedIndex;
         if (selected) {
-          const sx = bx + 28;
-          const sw = boxW - 56;
+          const sx = bx + 26;
+          const sw = boxW - 52;
           ctx.fillStyle = outline;
-          ctx.fillRect(sx - 2, oy - 12, sw + 4, 24);
-          ctx.fillStyle = "#d9a441";
-          ctx.fillRect(sx, oy - 10, sw, 20);
-          ctx.fillStyle = "#332218";
-          ctx.fillRect(sx + 2, oy - 8, sw - 4, 16);
+          ctx.fillRect(sx - 2, oy - 10, sw + 4, 20);
+          ctx.fillStyle = "#f2b45b";
+          ctx.fillRect(sx, oy - 8, sw, 16);
+          ctx.fillStyle = "#7a2114";
+          ctx.fillRect(sx + 2, oy - 6, sw - 4, 12);
         }
-        ctx.font = "9px 'Press Start 2P', 'Courier New', monospace";
-        ctx.fillStyle = selected ? "#fff6d6" : "#a99bb8";
+        ctx.font = count >= 6 ? "8px 'Press Start 2P', 'Courier New', monospace" : "9px 'Press Start 2P', 'Courier New', monospace";
+        ctx.fillStyle = selected ? "#fff6dc" : "#b8a38b";
         ctx.fillText((selected ? "> " : "") + options[i], cx, oy);
       }
 
       ctx.font = "5.5px 'Press Start 2P', 'Courier New', monospace";
-      ctx.fillStyle = "#8f82a3";
-      ctx.fillText("W/S: NAVEGAR · ENTER: OK · ESC: VOLTAR", cx, by + boxH - 18);
+      ctx.fillStyle = "#b8a38b";
+      ctx.fillText("W/S: NAVEGAR · ENTER: OK · ESC: VOLTAR", cx, by + boxH - 16);
       ctx.restore();
     }
 
-    _drawBackground(ctx) {
+    _drawBackground(ctx, parallaxX) {
       const w = this.world.VIEW_W;
       const h = this.world.VIEW_H;
+      const shiftX = typeof parallaxX === "number" ? Math.max(-6, Math.min(6, parallaxX)) : 0;
 
       if (this._bgReady && this._bgImage && this._bgImage.naturalWidth > 0) {
         const img = this._bgImage;
@@ -1097,11 +1100,12 @@
         }
 
         ctx.imageSmoothingEnabled = false;
-        ctx.drawImage(img, sx, sy, sw, sh, 0, 0, w, h);
+        // Overscan horizontal de 16px evita bordas vazias durante o parallax sutil
+        ctx.drawImage(img, sx, sy, sw, sh, -8 + shiftX, 0, w + 16, h);
 
         const grad = ctx.createLinearGradient(0, this.world.FLOOR_Y - 24, 0, h);
-        grad.addColorStop(0, "rgba(0, 0, 0, 0)");
-        grad.addColorStop(1, "rgba(0, 0, 0, 0.35)");
+        grad.addColorStop(0, "rgba(11, 9, 13, 0)");
+        grad.addColorStop(1, "rgba(11, 9, 13, 0.38)");
         ctx.fillStyle = grad;
         ctx.fillRect(0, this.world.FLOOR_Y - 24, w, h - (this.world.FLOOR_Y - 24));
         return;
@@ -1112,6 +1116,19 @@
 
       ctx.fillStyle = PALETTE.FLOOR;
       ctx.fillRect(0, this.world.FLOOR_Y, w, h - this.world.FLOOR_Y);
+    }
+
+    _drawStageVignette(ctx) {
+      const w = this.world.VIEW_W;
+      const h = this.world.VIEW_H;
+      if (typeof ctx.createRadialGradient !== "function") {
+        return;
+      }
+      const vig = ctx.createRadialGradient(w * 0.5, h * 0.5, w * 0.28, w * 0.5, h * 0.5, w * 0.66);
+      vig.addColorStop(0, "rgba(11, 9, 13, 0)");
+      vig.addColorStop(1, "rgba(11, 9, 13, 0.36)");
+      ctx.fillStyle = vig;
+      ctx.fillRect(0, 0, w, h);
     }
 
     _ensureFighterAssets(fighter) {

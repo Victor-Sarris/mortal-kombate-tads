@@ -1,15 +1,15 @@
-/* Controles virtuais mobile em pixel-art (visíveis em telas touch durante a luta) */
+/* Controles virtuais mobile em pixel-art arcade autêntico (visíveis em telas touch durante a luta) */
 .mk-touch-layer {
   position: fixed;
   inset: 0;
-  z-index: 40;
+  z-index: var(--mk-z-touch);
   pointer-events: none;
   display: none;
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
   touch-action: none;
-  font-family: "Press Start 2P", "Courier New", monospace;
+  font-family: var(--mk-font-display);
 }
 
 body.mk-touch-active.mk-in-battle .mk-touch-layer {
@@ -30,24 +30,32 @@ body.mk-touch-active.mk-in-battle .mk-touch-layer {
 
 .mk-touch-pill {
   appearance: none;
-  background: rgba(26, 18, 22, 0.72);
-  border: 2px solid #b89b86;
-  border-bottom-color: #6b5649;
-  border-right-color: #6b5649;
-  box-shadow: 0 0 0 1px #141013, 2px 2px 0 rgba(0, 0, 0, 0.85);
-  color: #ffd782;
-  font-family: inherit;
-  font-size: 8px;
-  padding: 6px 10px;
+  background: rgba(36, 7, 9, 0.92);
+  border: 2px solid var(--mk-frame-hi);
+  border-bottom-color: var(--mk-frame-side);
+  border-right-color: var(--mk-frame-side);
+  box-shadow:
+    inset 0 0 0 1px var(--mk-frame-dark),
+    0 0 0 1px var(--mk-frame-outline),
+    2px 2px 0 #000000;
+  color: var(--mk-gold);
+  font-family: var(--mk-font-display);
+  font-size: 7.5px;
+  padding: 6px 11px;
   letter-spacing: 0.04em;
   text-shadow: 1px 1px 0 #000000;
   touch-action: none;
 }
 
 .mk-touch-pill.is-pressed {
-  background: rgba(200, 75, 17, 0.9);
-  border-color: #ffe259;
+  background: var(--mk-ember-hot);
+  border-color: var(--mk-gold);
+  border-bottom-color: var(--mk-ember-deep);
+  border-right-color: var(--mk-ember-deep);
   color: #ffffff;
+  box-shadow:
+    0 0 0 1px var(--mk-frame-outline),
+    1px 1px 0 #000000;
   transform: translate(1px, 1px);
 }
 
@@ -71,13 +79,16 @@ body.mk-touch-active.mk-in-battle .mk-touch-layer {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(26, 18, 22, 0.68);
-  border: 2px solid #b89b86;
-  border-bottom-color: #6b5649;
-  border-right-color: #6b5649;
-  box-shadow: 0 0 0 1px #141013, 2px 2px 0 rgba(0, 0, 0, 0.85);
-  color: #f8f0dc;
-  font-family: inherit;
+  background: rgba(26, 13, 18, 0.88);
+  border: 2px solid var(--mk-frame-hi);
+  border-bottom-color: var(--mk-frame-side);
+  border-right-color: var(--mk-frame-side);
+  box-shadow:
+    inset 0 0 0 1px var(--mk-frame-dark),
+    0 0 0 1px var(--mk-frame-outline),
+    2px 2px 0 #000000;
+  color: var(--mk-gold-soft);
+  font-family: var(--mk-font-display);
   font-size: 13px;
   text-shadow: 1px 1px 0 #000000;
   touch-action: none;
@@ -88,22 +99,27 @@ body.mk-touch-active.mk-in-battle .mk-touch-layer {
 .mk-dpad-center {
   grid-column: 2;
   grid-row: 2;
-  background: rgba(20, 14, 18, 0.55);
-  border: 2px solid #42332a;
+  background: rgba(22, 4, 8, 0.82);
+  border: 2px solid var(--mk-frame-dark);
+  box-shadow: 0 0 0 1px var(--mk-frame-outline);
   pointer-events: none;
 }
 .mk-dpad-right { grid-column: 3; grid-row: 2; }
 .mk-dpad-down { grid-column: 2; grid-row: 3; }
 
 .mk-dpad-btn.is-pressed {
-  background: rgba(217, 164, 65, 0.88);
-  border-color: #fff2b2;
-  color: #140808;
-  text-shadow: none;
+  background: var(--mk-ember-hot);
+  border-color: var(--mk-gold);
+  border-bottom-color: var(--mk-ember-deep);
+  border-right-color: var(--mk-ember-deep);
+  color: #ffffff;
+  box-shadow:
+    0 0 0 1px var(--mk-frame-outline),
+    1px 1px 0 #000000;
   transform: translate(1px, 1px);
 }
 
-/* Botões de ação à direita (formato de cruz com botões circulares, simétrico ao D-pad) */
+/* Botões de ação à direita (pixel-art arcade com cores vibrantes por ação) */
 .mk-touch-actions {
   position: absolute;
   right: max(14px, env(safe-area-inset-right));
@@ -122,16 +138,20 @@ body.mk-touch-active.mk-in-battle .mk-touch-layer {
   appearance: none;
   width: 100%;
   height: 100%;
-  border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(26, 18, 22, 0.76);
-  border: 2px solid #b89b86;
-  box-shadow: 0 0 0 1px #141013, 2px 2px 0 rgba(0, 0, 0, 0.85);
-  color: #fff2cc;
-  font-family: inherit;
-  font-size: 6.5px;
+  background: rgba(26, 13, 18, 0.9);
+  border: 2px solid var(--mk-frame-hi);
+  border-bottom-color: var(--mk-frame-side);
+  border-right-color: var(--mk-frame-side);
+  box-shadow:
+    inset 0 0 0 1px var(--mk-frame-dark),
+    0 0 0 1px var(--mk-frame-outline),
+    2px 2px 0 #000000;
+  color: var(--mk-text);
+  font-family: var(--mk-font-display);
+  font-size: 6px;
   letter-spacing: 0.01em;
   text-shadow: 1px 1px 0 #000000;
   touch-action: none;
@@ -140,41 +160,51 @@ body.mk-touch-active.mk-in-battle .mk-touch-layer {
 .mk-act-special {
   grid-column: 2;
   grid-row: 1;
-  background: rgba(94, 24, 118, 0.78);
-  border-color: #e28cff;
-  color: #fbe6ff;
+  background: rgba(168, 56, 16, 0.92);
+  border-color: var(--mk-gold);
+  border-bottom-color: var(--mk-ember-deep);
+  border-right-color: var(--mk-ember-deep);
+  color: #fff6dc;
 }
 
 .mk-act-punch {
   grid-column: 1;
   grid-row: 2;
-  background: rgba(140, 74, 12, 0.78);
-  border-color: #ffcf5c;
+  background: rgba(128, 78, 18, 0.92);
+  border-color: var(--mk-gold);
+  border-bottom-color: #4f2f08;
+  border-right-color: #4f2f08;
   color: #fff5cc;
 }
 
 .mk-act-kick {
   grid-column: 3;
   grid-row: 2;
-  background: rgba(140, 22, 26, 0.78);
-  border-color: #ff6b70;
-  color: #ffe0e0;
+  background: rgba(140, 22, 22, 0.92);
+  border-color: var(--mk-ember);
+  border-bottom-color: #4e0a0c;
+  border-right-color: #4e0a0c;
+  color: #ffe8e0;
 }
 
 .mk-act-block {
   grid-column: 2;
   grid-row: 3;
-  background: rgba(24, 68, 102, 0.78);
-  border-color: #7cc4ff;
-  color: #e0f2ff;
+  background: rgba(16, 73, 102, 0.92);
+  border-color: var(--mk-cyan);
+  border-bottom-color: #082738;
+  border-right-color: #082738;
+  color: #e4fbff;
 }
 
 .mk-act-super {
   grid-column: 3;
   grid-row: 1;
-  background: rgba(150, 104, 8, 0.82);
-  border-color: #ffe259;
-  color: #fff8d0;
+  background: rgba(20, 92, 36, 0.92);
+  border-color: var(--mk-green);
+  border-bottom-color: #0b3314;
+  border-right-color: #0b3314;
+  color: #dcffe2;
   font-size: 5.5px;
 }
 
@@ -184,13 +214,22 @@ body.mk-touch-active.mk-in-battle .mk-touch-layer {
   width: 78%;
   height: 78%;
   place-self: center;
+  background: rgba(36, 7, 9, 0.9);
+  border-color: var(--mk-frame-hi);
+  border-bottom-color: var(--mk-frame-side);
+  border-right-color: var(--mk-frame-side);
+  color: var(--mk-gold-soft);
   font-size: 5px;
-  opacity: 0.85;
 }
 
 .mk-act-btn.is-pressed {
-  filter: brightness(1.32);
+  filter: brightness(1.3);
   border-color: #ffffff;
+  border-bottom-color: var(--mk-frame-outline);
+  border-right-color: var(--mk-frame-outline);
+  box-shadow:
+    0 0 0 1px var(--mk-frame-outline),
+    1px 1px 0 #000000;
   transform: translate(1px, 1px);
 }
 
@@ -200,17 +239,19 @@ body.mk-touch-active.mk-in-battle .mk-touch-layer {
   top: max(8px, env(safe-area-inset-top));
   left: 50%;
   transform: translateX(-50%);
-  z-index: 45;
+  z-index: calc(var(--mk-z-touch) + 2);
   display: none;
   pointer-events: none;
   white-space: nowrap;
-  padding: 6px 10px;
-  background: rgba(26, 18, 22, 0.92);
-  border: 2px solid #ffe259;
-  box-shadow: 0 0 0 1px #141013, 2px 2px 0 #000000;
-  color: #ffe259;
-  font-family: "Press Start 2P", "Courier New", monospace;
-  font-size: 7px;
+  padding: 6px 12px;
+  background: rgba(26, 13, 18, 0.95);
+  border: 2px solid var(--mk-frame-hi);
+  border-bottom-color: var(--mk-frame-side);
+  border-right-color: var(--mk-frame-side);
+  box-shadow: var(--mk-pixel-shadow);
+  color: var(--mk-gold);
+  font-family: var(--mk-font-display);
+  font-size: 6.5px;
   text-shadow: 1px 1px 0 #000000;
 }
 
